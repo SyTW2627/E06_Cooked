@@ -1,5 +1,6 @@
 import express from 'express';
 import { pool } from './db.js';
+import authRoutes from './routes/auth.routes.js';
 
 import recetasRoutes from './routes/recetas.routes.js';
 
@@ -31,6 +32,7 @@ app.get('/cook', async (req, res) => {
 });
 
 app.use('/api/recetas', recetasRoutes);
+app.use('/api/auth', authRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);
