@@ -1,6 +1,8 @@
 import express from 'express';
 import { pool } from './db.js';
 
+import recetasRoutes from './routes/recetas.routes.js';
+
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
 
@@ -26,6 +28,13 @@ app.get('/cook', async (req, res) => {
       message: 'No se pudo conectar con PostgreSQL'
     });
   }
+});
+
+app.use('/api/recetas', recetasRoutes);
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Error interno' });
 });
 
 app.listen(port, () => {
