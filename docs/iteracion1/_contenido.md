@@ -37,6 +37,19 @@ Durante la configuración se corrigió la dirección de conexión del backend pa
 El trabajo se desarrolla en la rama `feature/SCRUM-8-registro-usuarios`. Quedan pendientes la revisión e integración mediante pull request. El inicio de sesión y la gestión de JWT se abordarán en sus tareas correspondientes.
 
 
+## Inicio de sesión — SCRUM-12
+
+Se ha implementado `POST /api/auth/login` para comprobar el correo y la contraseña del usuario mediante PostgreSQL y `argon2.verify`. Se utiliza un hash de apoyo para reducir las diferencias de tiempo cuando el usuario no existe.
+
+Las pruebas manuales con Thunder Client han confirmado:
+
+- Credenciales correctas: `200 OK`.
+- Contraseña incorrecta: `401 Unauthorized`.
+- Correo inexistente: `401 Unauthorized`, con el mismo mensaje.
+- Campos obligatorios ausentes: `400 Bad Request`.
+
+La gestión de JWT queda pendiente de su tarea correspondiente.
+
 
 # Frontend
 

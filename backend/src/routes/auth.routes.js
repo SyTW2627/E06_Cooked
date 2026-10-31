@@ -4,6 +4,8 @@ import {pool} from '../db.js';
 
 const router = Router();
 
+// ############################# REGISTER ###########################################
+
 router.post('/register', async (req, res, next) => {
     const datos = req.body ?? {};
     const {
@@ -95,3 +97,97 @@ router.post('/register', async (req, res, next) => {
 
 
 export default router;
+
+
+
+// ############################# LOGIN ###########################################
+
+
+
+// Se genera una sola vez al cargar el módulo.
+// Permite realizar una comprobación aunque el usuario no exista.
+const hashDeApoyoLogin = await argon2.hash(
+    'Cooked-comprobacion-de-acceso',
+    { type: argon2.argon2id }
+);
+
+router.post('/login', async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+
+    const { correo, contrasena } = req.body ?? {};
+
+    if (
+        typeof correo !== 'string' ||
+        typeof contrasena !== 'string'
+    ) {
+        return res.status(400).json({
+            error: 'Correo y contraseña son obligatorios.'
+        });
+    }
+
+    const correoNormalizado = correo.trim().toLowerCase();
+
+    if (
+        correoNormalizado.length > 255 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoNormalizado)
+    ) {
+        return res.status(400).json({
+            error: 'Introduce un correo válido.'
+        });
+    }
+
+    const longitudContrasena = [...contrasena].length;
+
+    if (longitudContrasena === 0 || longitudContrasena > 128) {
+        return res.status(400).json({
+            error: 'La contraseña debe tener entre 1 y 128 caracteres.'
+        });
+    }
+
+    try {
+        const resultado = await pool.query(
+            `SELECT id, correo, nombre_usuario,
+                    nombre_visible, contrasena_hash
+             FROM public.usuarios
+             WHERE lower(correo) = $1
+             LIMIT 1`,
+            [correoNormalizado]
+        );
+
+        const usuario = resultado.rows[0];
+        const hashGuardado = usuario?.contrasena_hash;
+
+        const hashCompatible =
+            typeof hashGuardado === 'string' &&
+            hashGuardado.startsWith('$argon2id$');
+
+        let hashParaVerificar = hashDeApoyoLogin;
+
+        if (hashCompatible) {
+            hashParaVerificar = hashGuardado;
+        }
+
+        const contrasenaCorrecta = await argon2.verify(
+            hashParaVerificar,
+            contrasena
+        );
+
+        if (!usuario || !hashCompatible || !contrasenaCorrecta) {
+            return res.status(401).json({
+                error: 'Correo o contraseña incorrectos.'
+            });
+        }
+
+        return res.status(200).json({
+            message: 'Credenciales verificadas correctamente',
+            usuario: {
+                id: usuario.id,
+                correo: usuario.correo,
+                nombre_usuario: usuario.nombre_usuario,
+                nombre_visible: usuario.nombre_visible
+            }
+        });
+    } catch (error) {
+        return next(error);
+    }
+});
