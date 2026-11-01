@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
 import { RecetaDetalle } from './pages/receta-detalle/receta-detalle';
+import { Home } from './pages/home/home';
 
 export const routes: Routes = [
-    { path: 'recetas/:id', component: RecetaDetalle },
+  { path: '', component: Home },
+  { path: 'recetas/:id', component: RecetaDetalle },
 ];

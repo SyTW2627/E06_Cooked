@@ -1,0 +1,177 @@
+<header class="navbar">
+  <a class="navbar__logo" routerLink="/">
+    <img src="../../images/Cooked-logo.svg" alt="Logo de Cooked" />
+  </a>
+
+  <nav class="navbar__links">
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
+    <a routerLink="/recetas">Recetas</a>
+    <a routerLink="/despensa">Mi despensa</a>
+    <a routerLink="/planificador">Planificador</a>
+    <a routerLink="/recomiendame">Recomiéndame</a>
+  </nav>
+
+  <button class="navbar__create">
+    + Crear receta
+  </button>
+
+  <button class="navbar__profile">
+    <img src="../../images/avatar-default.svg" alt="Imagen de usuario" />
+    <span>⌄</span>
+  </button>
+</header>
+
+<main class="home">
+  <section class="home__welcome">
+    <div class="home__welcome-text">
+        <p>Hola, [Nombre del usuario].</p>
+        <h1 id="home-title">¿Qué cocinamos hoy?</h1>
+        <p>Ideas para ti, con lo que ya tienes.</p>
+    </div>
+
+    <div class="home__search">
+        <span class="home__search-icon" aria-hidden="true">⌕</span>
+        <input
+        type="search"
+        placeholder="Buscar recetas o ingredientes"
+        aria-label="Buscar recetas o ingredientes"
+        />
+    </div>
+  </section>
+  
+  <section class="home__content">
+    <div class="home__recommended">
+    <div class="home__recommended-image">
+        <img
+        src="IMAGEN DE RECETA"
+        alt="IMAGEN DE RECETA"
+        />
+        <button
+            class="home__favorite"
+            type="button"
+            aria-label="Guardar receta en favoritos"
+            title="Guardar en favoritos"
+        >
+        ♡
+        </button>
+    </div>
+    
+    <div class="home__recommended-content">
+        <span class="home__recommended-label">
+        RECETA DEL DÍA
+        </span>
+
+        <h2>Pollo al horno con verduras</h2>
+
+        <p>Una receta deliciosa y sencilla para disfrutar de una comida casera.</p>
+
+        <div class="home__recommended-info">
+        <span class="home__recommended-item">
+            <span class="home__recommended-icon" aria-hiwelcomedden="true">◷</span>
+            <span>45 min</span>
+        </span>
+
+        <span class="home__recommended-item">
+            <span class="home__recommended-icon" aria-hidden="true">♨</span>
+            <span>Fácil</span>
+        </span>
+
+        <span class="home__recommended-item">
+            <span class="home__recommended-icon" aria-hidden="true">★</span>
+            <span>4.8</span>
+        </span>
+        </div>
+      
+
+      <div class="home__nutrition">
+        <div
+            class="home__nutrition-chart"
+            role="img">
+            <div class="home__nutrition-center">
+            </div>
+        </div>
+
+        <div class="home__nutrition-legend">
+            <div class="home__nutrition-item">
+            <span class="home__nutrition-dot home__nutrition-dot--calories"></span>
+            <span>Calorías <strong>420 kcal</strong></span>
+            </div>
+
+            <div class="home__nutrition-item">
+            <span class="home__nutrition-dot home__nutrition-dot--sugar"></span>
+            <span>Azúcares <strong>8 g</strong></span>
+            </div>
+
+            <div class="home__nutrition-item">
+            <span class="home__nutrition-dot home__nutrition-dot--fat"></span>
+            <span>Grasas <strong>14 g</strong></span>
+            </div>
+        </div>
+      </div>
+
+        <button class="home__recommended-button">
+        Ver receta
+        <span class="home__arrow-icon" aria-hidden="true">➜</span>
+        </button>
+    </div>
+    </div>
+
+    <div class="home__pantry">
+      <div class="home__pantry-header">
+        <div>
+          <h2>De tu despensa a tu plato</h2>
+          <p>Aprobecha lo que ya tienes en casa.</p>
+      </div>
+          <a class="pantry__logo" routerLink="/">
+            <img src="../../images/Logotipo_Frasco.svg" alt="Logo de despensa"/>
+          </a>
+      </div>
+ 
+      <ul class="home__pantry-list">
+        <li>
+          <button class="home__pantry-item" type="button" aria-label="Eliminar tomates">
+            <span>Tomates</span>
+            <span class="home__pantry-remove" aria-hidden="true">×</span>
+          </button>
+        </li>
+
+        <li>
+          <button class="home__pantry-item" type="button" aria-label="Eliminar arroz">
+            <span>Arroz</span>
+            <span class="home__pantry-remove" aria-hidden="true">×</span>
+          </button>
+        </li>
+
+        <li>
+          <button class="home__pantry-item" type="button" aria-label="Eliminar huevos">
+            <span>Huevos</span>
+            <span class="home__pantry-remove" aria-hidden="true">×</span>
+          </button>
+        </li>
+
+        <li>
+          <button class="home__pantry-item" type="button" aria-label="Eliminar leche">
+            <span>Leche</span>
+            <span class="home__pantry-remove" aria-hidden="true">×</span>
+          </button>
+        </li>
+      </ul>
+
+      <div class="home__pantry-form">
+        <input
+          class="home__pantry-input"
+          type="text"
+          placeholder="+ Añadir ingrediente"
+          aria-label="Añadir un ingrediente"
+        />
+      </div>
+
+      <button class="home__pantry-button">
+        Ver qué puedo cocinar
+        <span class="home__arrow-icon" aria-hidden="true">➜</span>
+        </button>
+    </div>
+
+  </section>
+
+</main>
