@@ -51,6 +51,36 @@ Las pruebas manuales con Thunder Client han confirmado:
 La gestión de JWT queda pendiente de su tarea correspondiente.
 
 
+## Autenticación mediante JWT — SCRUM-17
+
+Se ha ampliado `POST /api/auth/login` para devolver un JWT firmado
+con HS256 y una validez de 15 minutos. El cliente envía este token
+en la cabecera `Authorization: Bearer`.
+
+Se ha implementado un middleware que verifica la firma, la caducidad,
+el emisor y el destinatario del token, y comprueba que el usuario
+sigue existiendo en PostgreSQL. La clave de firma se obtiene de la
+variable de entorno `JWT_SECRET`.
+
+La ruta protegida `GET /api/usuario/me` devuelve el perfil del usuario
+identificado por el token, excluyendo el hash de su contraseña.
+
+### Comprobaciones realizadas
+
+Se han realizado pruebas con Thunder Client y una comprobación
+programática de la caducidad.
+
+| Caso | Resultado |
+|---|---|
+| Token válido | 200 y datos del perfil |
+| Sin token | 401 |
+| Token mal formado | 401 |
+| Firma modificada | 401 |
+| Token caducado | 401 |
+
+La integración con Angular y el cierre de sesión con invalidación
+del token quedan pendientes de sus tareas correspondientes.
+
 # Frontend
 
 **Responsable:** [Nombre del integrante].
