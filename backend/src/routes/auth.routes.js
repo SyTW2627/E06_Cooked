@@ -4,6 +4,11 @@ import {pool} from '../db.js';
 
 const router = Router();
 
+import {
+    crearTokenAcceso,
+    duracionTokenSegundos
+} from '../services/tokens.service.js';
+
 // ############################# REGISTER ###########################################
 
 router.post('/register', async (req, res, next) => {
@@ -178,8 +183,13 @@ router.post('/login', async (req, res, next) => {
             });
         }
 
+        const token = crearTokenAcceso(usuario.id);
+
         return res.status(200).json({
-            message: 'Credenciales verificadas correctamente',
+            message: 'Sesión iniciada correctamente',
+            token,
+            token_type: 'Bearer',
+            expires_in: duracionTokenSegundos,
             usuario: {
                 id: usuario.id,
                 correo: usuario.correo,
@@ -187,6 +197,8 @@ router.post('/login', async (req, res, next) => {
                 nombre_visible: usuario.nombre_visible
             }
         });
+
+
     } catch (error) {
         return next(error);
     }

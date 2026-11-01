@@ -15,7 +15,7 @@ const clave = Buffer.from(secreto, 'hex');
 const emisor = 'cooked';
 const audiencia = 'cooked-api';
 
-export const duracionTokenSegundos = 15 * 60;
+export const duracionTokenSegundos = 15 * 60; // expira en 15 minutos
 
 export function crearTokenAcceso(idUsuario) {
     return jwt.sign(

@@ -1,17 +1,18 @@
 import express from 'express';
 import { pool } from './db.js';
 import authRoutes from './routes/auth.routes.js';
-import cookieParser from 'cookie-parser';
 import recetasRoutes from './routes/recetas.routes.js';
 import categoriasRoutes from './routes/categorias.routes.js';
+import usuariosRoutes from './routes/usuario.routes.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
 
 
 app.use(express.json());
-app.use(cookieParser());
 app.use('/api/categorias', categoriasRoutes);
+app.use('/api/usuario', usuariosRoutes);
+
 
 app.get('/cook', async (req, res) => {
   try {
