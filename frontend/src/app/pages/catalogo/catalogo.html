@@ -1,0 +1,93 @@
+@let f = filtros();
+@let e = estado();
+
+<header class="cabecera">
+  <h1>Recetas</h1>
+  <div class="buscador">
+    <input
+      #buscador
+      type="search"
+      placeholder="Buscar por nombre"
+      [value]="f.q"
+      (keyup.enter)="buscar(buscador.value)"
+    />
+    <button type="button" (click)="buscar(buscador.value)">Buscar</button>
+  </div>
+</header>
+
+<section class="filtros">
+  <ul class="chips">
+    @for (c of categorias(); track c.id) {
+      <li>
+        <button
+          type="button"
+          class="chip"
+          [class.chip--activo]="f.categorias.includes(c.id)"
+          [attr.aria-pressed]="f.categorias.includes(c.id)"
+          (click)="alternarCategoria(c.id)"
+        >
+          {{ c.nombre }}
+        </button>
+        
+      </li>
+    }
+  </ul>
+
+  <label class="tiempo">
+    Tiempo
+    <select #tiempo (change)="cambiarTiempo(tiempo.value)">
+      @for (op of opcionesTiempo; track op.valor) {
+        <option [value]="op.valor" [selected]="f.tiempoMax === op.valor">{{ op.texto }}</option>
+      }
+    </select>
+  </label>
+</section>
+
+@if (e.cargando) {
+  <p class="aviso">Cargando recetas…</p>
+} @else if (e.error) {
+  <p class="aviso aviso--error">{{ e.error }}</p>
+} @else if (e.datos; as d) {
+  @if (d.items.length === 0) {
+    <div class="aviso">
+      <p>No hay recetas que coincidan con tu búsqueda.</p>
+      <button type="button" (click)="limpiar()">Quitar filtros</button>
+    </div>
+  } @else {
+    <p class="total">{{ d.total }} {{ d.total === 1 ? 'receta' : 'recetas' }}</p>
+
+    <ul class="rejilla">
+      @for (r of d.items; track r.id) {
+        <li>
+          <a class="tarjeta" [routerLink]="['/recetas', r.id]">
+            @if (r.imagen_url) {
+              <img [src]="r.imagen_url" [alt]="r.titulo" />
+            } @else {
+              <div class="tarjeta__sin-imagen" aria-hidden="true">🍽️</div>
+            }
+            <h2>{{ r.titulo }}</h2>
+            <p class="tarjeta__meta">
+              {{ r.tiempo_preparacion_min }} min, {{ etiquetaDificultad[r.dificultad] }}
+              @if (r.num_resenas > 0) {
+                , ★ {{ r.valoracion_media.toFixed(1) }}
+              }
+            </p>
+          </a>
+        </li>
+      }
+    </ul>
+
+    @let paginas = totalPaginas(d);
+    @if (paginas > 1) {
+      <nav class="paginador">
+        <button type="button" [disabled]="f.pagina <= 1" (click)="irAPagina(f.pagina - 1)">
+          ← Anterior
+        </button>
+        <span>Página {{ f.pagina }} de {{ paginas }}</span>
+        <button type="button" [disabled]="f.pagina >= paginas" (click)="irAPagina(f.pagina + 1)">
+          Siguiente →
+        </button>
+      </nav>
+    }
+  }
+}

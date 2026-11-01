@@ -1,5 +1,7 @@
-import { pool } from '../db.js';
+import { pool } from '../db.js';   
 
+
+// GET
 export async function obtenerReceta(id) {
   const { rows } = await pool.query(
     `SELECT r.id, r.titulo, r.descripcion, r.imagen_url, r.raciones,
@@ -33,3 +35,29 @@ export async function obtenerReceta(id) {
 }
 
 //module.exports = { obtenerReceta };
+
+export async function listarRecetas({ q, categorias, tiempoMax, pagina, limite }) {
+  const texto = q ? q.replace(/[\\%_]/g, '\\$&') : null;
+
+  const { rows } = await pool.query(
+    `SELECT r.id, r.titulo, r.imagen_url, r.tiempo_preparacion_min, r.dificultad,
+            r.valoracion_media::float8 AS valoracion_media, r.num_resenas,
+            COUNT(*) OVER() AS total
+       FROM recetas r
+      WHERE ($1::text IS NULL OR r.titulo ILIKE '%' || $1 || '%')
+        AND ($2::int IS NULL OR r.tiempo_preparacion_min <= $2)
+        AND ($3::int[] IS NULL OR EXISTS (
+              SELECT 1 FROM receta_categorias rc
+               WHERE rc.receta_id = r.id AND rc.categoria_id = ANY($3)))
+      ORDER BY r.valoracion_media DESC, r.num_resenas DESC, r.id
+      LIMIT $4 OFFSET $5`,
+    [texto, tiempoMax, categorias, limite, (pagina - 1) * limite]
+  );
+
+  return {
+    items: rows.map(({ total, ...receta }) => receta),
+    total: rows[0]?.total ?? 0,
+    pagina,
+    limite,
+  };
+}
