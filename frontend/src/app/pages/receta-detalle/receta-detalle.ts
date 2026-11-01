@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { Receta } from '../../models/receta';
 import { RecetasService } from '../../services/recetas.service';
@@ -13,6 +13,7 @@ interface Estado {
 
 @Component({
   selector: 'app-receta-detalle',
+  imports: [RouterLink],
   templateUrl: './receta-detalle.html',
   styleUrl: './receta-detalle.scss',
 })
