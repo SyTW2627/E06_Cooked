@@ -6,6 +6,7 @@
   <p class="aviso aviso--error">{{ e.error }}</p>
 } @else if (e.receta; as r) {
   <article class="receta">
+    <a routerLink="/recetas" class="volver">← Volver al catálogo</a>
     @if (r.imagen_url) {
       <img class="receta__imagen" [src]="r.imagen_url" [alt]="r.titulo" />
     }

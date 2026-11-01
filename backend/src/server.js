@@ -3,11 +3,13 @@ import { pool } from './db.js';
 import authRoutes from './routes/auth.routes.js';
 
 import recetasRoutes from './routes/recetas.routes.js';
+import categoriasRoutes from './routes/categorias.routes.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
 
 app.use(express.json());
+app.use('/api/categorias', categoriasRoutes);
 
 app.get('/cook', async (req, res) => {
   try {
