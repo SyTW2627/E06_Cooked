@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Receta } from '../models/receta';
+import { FiltrosCatalogo, Pagina, RecetaResumen } from '../models/catalogo';
 
 @Injectable({ providedIn: 'root' })
 export class RecetasService {
@@ -8,5 +9,14 @@ export class RecetasService {
 
   obtener(id: number) {
     return this.http.get<Receta>(`/api/recetas/${id}`);
+  }
+
+  listar(f: FiltrosCatalogo) {
+    let params = new HttpParams().set('pagina', f.pagina).set('limite', 4);
+    if (f.q) params = params.set('q', f.q);
+    if (f.tiempoMax) params = params.set('tiempo_max', f.tiempoMax);
+    for (const id of f.categorias) params = params.append('categoria', id);
+
+    return this.http.get<Pagina<RecetaResumen>>('/api/recetas', { params });
   }
 }
