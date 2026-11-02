@@ -1,34 +1,40 @@
 import { Router } from 'express';
-import { obtenerReceta, listarRecetas } from '../services/recetas.service.js';
+import { obtenerReceta, listarRecetas, crearReceta } from '../services/recetas.service.js';
+
+import { requerirAutenticacion } from '../middleware/auth.middleware.js';
 
 const router = Router();
+
+function esEnteroPositivo(n) {
+    return Number.isInteger(n) && n > 0;
+}
+
 router.get('/', async (req, res) => {
-  const { q, categoria, tiempo_max, pagina, limite } = req.query;
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const pagina = Number(req.query.pagina ?? 1);
+  const limite = Number(req.query.limite ?? 4);
+  const tiempoMax = req.query.tiempo_max === undefined ? null : Number(req.query.tiempo_max);
 
-  const enteroPositivo = (valor, porDefecto) => {
-    if (valor === undefined) return porDefecto;
-    const n = Number(valor);
-    return Number.isInteger(n) && n > 0 ? n : null;
-  };
+  let categorias = req.query.categoria ?? [];
+  if (!Array.isArray(categorias)) categorias = [categorias];
+  categorias = categorias.map(Number);
 
-  const idsCategoria = categoria === undefined ? null : [].concat(categoria).map(Number);
-  if (idsCategoria && !idsCategoria.every((n) => Number.isInteger(n) && n > 0)) {
+  if (!esEnteroPositivo(pagina) || !esEnteroPositivo(limite)) {
+    return res.status(400).json({ error: 'parámetros numéricos inválidos' });
+  }
+  if (tiempoMax !== null && !esEnteroPositivo(tiempoMax)) {
+    return res.status(400).json({ error: 'parámetros numéricos inválidos' });
+  }
+  if (!categorias.every(esEnteroPositivo)) {
     return res.status(400).json({ error: 'categoria inválida' });
   }
 
-  const tiempoMax = enteroPositivo(tiempo_max, undefined);
-  const paginaNum = enteroPositivo(pagina, 1);
-  const limiteNum = enteroPositivo(limite, 12);
-  if (tiempoMax === null || paginaNum === null || limiteNum === null) {
-    return res.status(400).json({ error: 'parámetros numéricos inválidos' });
-  }
-
   const resultado = await listarRecetas({
-    q: typeof q === 'string' && q.trim() ? q.trim() : null,
-    categorias: idsCategoria,
-    tiempoMax: tiempoMax ?? null,
-    pagina: paginaNum,
-    limite: Math.min(limiteNum, 50),
+    q,
+    categorias,
+    tiempoMax,
+    pagina,
+    limite: Math.min(limite, 50),
   });
   res.json(resultado);
 });
@@ -45,6 +51,35 @@ router.get('/:id', async (req, res) => {
     return res.status(404).json({ error: 'Receta no encontrada' });
   }
   res.json(receta);
+});
+
+router.post('/', requerirAutenticacion, async (req, res) => {
+  const { titulo, descripcion, raciones, tiempo_preparacion_min, dificultad } = req.body ?? {};
+
+  if (typeof titulo !== 'string' || titulo.trim() === '' || titulo.trim().length > 200) {
+    return res.status(400).json({ error: 'El título es obligatorio y tiene un máximo de 200 caracteres' });
+  }
+  if (!Number.isInteger(raciones) || raciones < 1 || raciones > 100) {
+    return res.status(400).json({ error: 'Las raciones deben ser un entero entre 1 y 100' });
+  }
+  if (!Number.isInteger(tiempo_preparacion_min) || tiempo_preparacion_min < 0 || tiempo_preparacion_min > 10000) {
+    return res.status(400).json({ error: 'El tiempo debe ser un entero entre 0 y 10000 minutos' });
+  }
+  if (!['facil', 'media', 'dificil'].includes(dificultad)) {
+    return res.status(400).json({ error: 'La dificultad debe ser facil, media o dificil' });
+  }
+
+  //const autorId = Number(req.usuario.id);
+
+  const id = await crearReceta(req.usuario.id, {
+    titulo: titulo.trim(),
+    descripcion: typeof descripcion === 'string' && descripcion.trim() !== '' ? descripcion.trim() : null,
+    raciones,
+    tiempo_preparacion_min,
+    dificultad,
+  });
+
+  res.status(201).json({ id });
 });
 
 export default router;
