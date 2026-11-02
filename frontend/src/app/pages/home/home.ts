@@ -7,4 +7,11 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   styleUrl: './home.scss',
   templateUrl: './home.html',
 })
-export class Home {}
+export class Home {
+  currentStep = 3;
+  totalSteps = 7;
+
+  get progress(): number {
+    return (this.currentStep / this.totalSteps) * 100;
+  }
+}

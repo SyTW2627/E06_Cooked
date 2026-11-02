@@ -1,7 +1,5 @@
-/* Estilos globales de Cooked */
-
 :root {
-  --fuente-titulos: 'Playfair Display';
+  --fuente-titulos: 'Playfair Display', serif;
 }
 
 html,
@@ -10,7 +8,7 @@ body {
   padding: 0;
   width: 100%;
   min-height: 100vh;
-  background-color: #FCF8F0;
+  background-color: #fcf8f0;
 }
 
 h1,
