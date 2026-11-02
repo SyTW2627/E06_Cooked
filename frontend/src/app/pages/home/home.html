@@ -122,9 +122,9 @@
           <h2>De tu despensa a tu plato</h2>
           <p>Aprobecha lo que ya tienes en casa.</p>
       </div>
-          <a class="pantry__logo" routerLink="/">
+          <div class="pantry__logo">
             <img src="../../images/Logotipo_Frasco.svg" alt="Logo de despensa"/>
-          </a>
+          </div>
       </div>
  
       <ul class="home__pantry-list">
@@ -171,7 +171,114 @@
         <span class="home__arrow-icon" aria-hidden="true">➜</span>
         </button>
     </div>
+  </section>
 
+  <section class="home__content-bottom">
+    <div class="home__planning">
+      <div class="home__planning-icon">
+        <img src="../../images/Icono_Calendario.svg" alt="Logo de calendario para planificador"/>
+      </div>
+      <span class="home__planning-text">
+        <h2>Tu semana, a tu gusto</h2>
+        <p>Planifica tus comidas y come mejor cada día.</p>
+      </span>
+      <button class="home__planning-button" routerLink="/despensa">
+        Organizar menú
+        <span class="home__arrow-icon" aria-hidden="true">➜</span>
+      </button>
+
+      <div class="home__planning-recipes">
+        <div class="home__planning-day">
+          <h3 class="home__planning-day-name">LUN</h3>
+          <div class="home__planning-day-content">
+            <img src="RUTA/receta1.jpg" alt="Pasta al pesto"/>
+            <span class="home__planning-day-meal">Pasta al pesto</span>
+          </div>
+        </div>
+
+        <div class="home__planning-day">
+          <h3 class="home__planning-day-name">MAR</h3>
+          <div class="home__planning-day-content">
+            <img src="RUTA/receta2.jpg" alt="Crema de calabaza"/>
+            <span class="home__planning-day-meal">Crema de calabaza</span>
+          </div>
+        </div>
+
+        <div class="home__planning-day">
+          <h3 class="home__planning-day-name">MIÉ</h3>
+          <div class="home__planning-day-content">
+            <img src="RUTA/receta3.jpg" alt="Tortilla de espinacas"/>
+            <span class="home__planning-day-meal">Tortilla de espinacas</span>
+          </div>
+        </div>
+
+        <div class="home__planning-day">
+          <h3 class="home__planning-day-name">JUE</h3>
+          <div class="home__planning-day-content">
+            <img src="RUTA/receta4.jpg" alt="Salmón al horno"/>
+            <span class="home__planning-day-meal">Salmón al horno</span>
+          </div>
+        </div>
+
+        <div class="home__planning-day">
+          <h3 class="home__planning-day-name">VIE</h3>
+          <div class="home__planning-day-content">
+            <img src="RUTA/receta5.jpg" alt="Tacos de garbanzos"/>
+            <span class="home__planning-day-meal">Tacos de garbanzos</span>
+          </div>
+        </div>
+
+        <!-- Días vacíos para añadir comidas -->
+        <div class="home__planning-day">
+          <h3 class="home__planning-day-name">SAB</h3>
+          <div class="home__planning-day-content">
+            <button class="home__planning-add" type="button" aria-label="Añadir comida el sábado">+</button>
+            <span class="home__planning-day-meal">Añadir comida</span>
+          </div>
+        </div>
+
+        <div class="home__planning-day">
+          <h3 class="home__planning-day-name">DOM</h3>
+          <div class="home__planning-day-content">
+            <button class="home__planning-add" type="button" aria-label="Añadir comida el domingo">+</button>
+            <span class="home__planning-day-meal">Añadir comida</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="home__cooking">
+      <div class="home__cooking-icon">
+        <img src="../../images/Icono_Reloj.svg" alt="Logo de icono de reloj para receta en curso"/>
+      </div>
+
+      <span class="home__cooking-text">
+        <h2>Continúa cocinando</h2>
+        <p>Retoma la receta donde lo dejaste.</p>
+      </span>
+
+      <div class="home__cooking-recipe">
+        <img src="IMAGEN DE RECETA" alt="Imagen de receta en curso"/>
+
+        <div class="home__cooking-info">
+          <h3>Nombre de receta</h3>
+          <p>Paso {{ currentStep }} de {{ totalSteps }}</p>
+          <div class="home__cooking-progress"
+              role="progressbar"
+              aria-valuemin="0"
+              [attr.aria-valuemax]="totalSteps"
+              [attr.aria-valuenow]="currentStep"
+              aria-label="Progreso de la receta">
+            <div class="home__cooking-progress-fill" [style.width.%]="progress"></div>
+          </div>
+        </div>
+
+        <button class="home__cooking-button" routerLink="/RUTA-RECETA">
+          Retomar
+          <span class="home__arrow-icon" aria-hidden="true">➜</span>
+        </button>
+      </div>
+    </div>
   </section>
 
 </main>

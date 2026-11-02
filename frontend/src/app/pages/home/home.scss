@@ -157,7 +157,7 @@
   background-color: #FCF8F0;
   color: #666560;
   font: normal normal 700 15px/20px 'Inter', sans-serif;
-  width: 600px;
+  width: 33%;
 }
 
 .home__search-icon {
@@ -177,7 +177,7 @@
 }
 
 .home__content {
-   display: flex;
+  display: flex;
   flex-direction: row;
   align-items: stretch;
   gap: 16px;
@@ -511,6 +511,10 @@
   transition: background-color 0.2s ease;
 }
 
+.home__pantry-button:hover {
+  background-color: #68405F;
+}
+
 .home__pantry-form {
   display: flex;
   width: 190px;
@@ -538,4 +542,307 @@
 .home__pantry-input::placeholder {
   color: inherit;
   opacity: 1;
+}
+
+.home__content-bottom {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 16px;
+  width: 100%;
+}
+
+.home__planning {
+  display: grid;
+  grid-template-columns: 100px auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 16px;
+
+  width: 70%;
+  margin-top: 0;
+  padding: 16px;
+  box-sizing: border-box;
+
+  background-color: #FCF8F0;
+  border: 1px solid #E5DCD8;
+  border-radius: 16px;
+}
+
+.home__planning-icon {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.home__planning-icon img{
+  display: flex;
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+}
+
+.home__planning-text {
+  display: contents;
+  //display: inline-flex;
+  flex-direction: row;
+  justify-content: left;
+  gap: 40px;
+}
+
+.home__planning-text h2 {
+  grid-column: 2;
+  grid-row: 1;
+  //margin: 0;
+  margin: 14px 0 10px;
+  color: #4E2A47;
+  font: 800 24px/1.2 'Playfair Display', serif;
+}
+
+.home__planning-text p {
+  grid-column: 3;
+  grid-row: 1;
+  max-width: 440px;
+  margin: 8px 0 0;
+  color: #665F63;
+  font: 400 12px/24px 'Inter', sans-serif;
+}
+
+.home__planning-button {
+  grid-column: 4;
+  grid-row: 1;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  margin-right: 20px;
+
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+
+  background-color: #4E2A47;
+  color: #FFFFFF;
+  font: 600 15px/20px 'Inter', sans-serif;
+
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.home__planning-button:hover {
+  background-color: #68405F;
+}
+
+.home__planning-recipes {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.home__planning-day {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  box-sizing: border-box;
+
+  background-color: #FCF8F0;
+  border: 1px solid #E5DCD8;
+  border-radius: 12px;
+}
+
+.home__planning-day-name {
+  margin: 0;
+  color: #8A8186;
+  font: 400 13px/1 'Inter', sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.home__planning-day-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.home__planning-day-content img {
+  flex-shrink: 0;
+  display: block;
+  width: 44px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.home__planning-day-meal {
+  min-width: 0;
+  color: #665F63;
+  font: 400 11px/1.3 'Inter', sans-serif;
+}
+
+.home__planning-add {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  padding: 0;
+
+  background-color: #FCF8F0;
+  border: 1px solid #F0DCC8;
+  border-radius: 10px;
+  color: #4E2A47;
+  font: 400 20px/1 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.home__planning-add:hover {
+  background-color: #F3E9DC;
+}
+
+.home__cooking {
+  display: grid;
+  grid-template-columns: 100px auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 16px;
+
+  width: 30%;
+  margin-top: 0;
+  padding: 16px;
+  box-sizing: border-box;
+
+  background-color: #FCF8F0;
+  border: 1px solid #E5DCD8;
+  border-radius: 16px;
+}
+
+.home__cooking-icon {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.home__cooking-icon img{
+  display: flex;
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+}
+
+.home__cooking-text {
+  display: contents;
+  //display: inline-flex;
+  flex-direction: row;
+  justify-content: left;
+  gap: 40px;
+}
+
+.home__cooking-text h2 {
+  grid-column: 2;
+  grid-row: 1;
+  //margin: 0;
+  margin: 14px 0 10px;
+  justify-content: left;
+  color: #4E2A47;
+  font: 800 24px/1.2 'Playfair Display', serif;
+}
+
+.home__cooking-text p {
+  grid-column: 2;
+  grid-row: 1;
+  max-width: 440px;
+  margin: 50px 0 0;
+  justify-content: left;
+  color: #665F63;
+  font: 400 12px/24px 'Inter', sans-serif;
+}
+
+.home__cooking-recipe {
+  grid-column: 1 / -1;
+  grid-row: 2;
+
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 20px;
+
+  width: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  background-color: transparent;
+}
+
+.home__cooking-recipe img {
+  grid-column: 1;
+  display: block;
+  width: 140px;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.home__cooking-info {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.home__cooking-info h3 {
+  margin: 0;
+  color: #4E2A47;
+  font: 700 16px/1.3 'Inter', sans-serif;
+}
+
+.home__cooking-info p {
+  margin: 0;
+  color: #665F63;
+  font: 400 13px/20px 'Inter', sans-serif;
+}
+
+.home__cooking-progress {
+  width: 100%;
+  height: 8px;
+  background-color: #e5e5e5;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.home__cooking-progress-fill {
+  height: 100%;
+  background-color: #1fc535;
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.home__cooking-button {
+  grid-column: 3;
+  justify-self: end;
+  align-self: center;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px;
+
+  border: none;
+  border-radius: 10px;
+  background-color: #4E2A47;
+  color: #FFFFFF;
+  font: 600 15px/20px 'Inter', sans-serif;
+
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.home__cooking-button:hover {
+  background-color: #68405F;
 }
