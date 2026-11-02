@@ -57,7 +57,7 @@ router.post('/', requerirAutenticacion, async (req, res) => {
   const { titulo, descripcion, raciones, tiempo_preparacion_min, dificultad, pasos, categorias = [], ingredientes, } = req.body ?? {};
 
   if (typeof titulo !== 'string' || titulo.trim() === '' || titulo.trim().length > 200) {
-    return res.status(400).json({ error: 'El título es obligatorio y tiene un máximo de 200 caracteres' });
+    return res.status(400).json({ error: 'El título es obligatorio y tiene un máximo de 200 caracteres.' });
   }
   if (!Number.isInteger(raciones) || raciones < 1 || raciones > 100) {
     return res.status(400).json({ error: 'Las raciones deben ser un entero entre 1 y 100' });
