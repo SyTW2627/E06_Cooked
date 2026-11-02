@@ -99,22 +99,68 @@ export async function listarRecetas({ q, categorias, tiempoMax, pagina, limite }
 
 //POST
 export async function crearReceta(autorId, datos) {
-  const {rows} = await pool.query(
-    `INSERT INTO recetas (autor_id, titulo, descripcion, raciones, tiempo_preparacion_min, dificultad)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id`,
-     [autorId, datos.titulo, datos.descripcion, datos.raciones, datos.tiempo_preparacion_min, datos.dificultad]
-  );
-  const recetaId = rows[0].id;
+  const client = await pool.connect();
+  
+  try {
+    await client.query('BEGIN');
 
-  //pasos
-  for (let i = 0; i < datos.pasos.length; i++) {
-    await pool.query(
-      `INSERT INTO pasos_receta (receta_id, numero, instruccion)
-      VALUES ($1, $2, $3)`,
-      [recetaId, i+1, datos.pasos[i]]        
+    //receta
+    const {rows} = await client.query(
+      `INSERT INTO recetas (autor_id, titulo, descripcion, raciones, tiempo_preparacion_min, dificultad)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id`,
+       [autorId, datos.titulo, datos.descripcion, datos.raciones, datos.tiempo_preparacion_min, datos.dificultad]
     );
-  }
+    const recetaId = rows[0].id;
 
-  return recetaId;
+    //pasos
+    for (let i = 0; i < datos.pasos.length; i++) {
+      await client.query(
+        `INSERT INTO pasos_receta (receta_id, numero, instruccion)
+        VALUES ($1, $2, $3)`,
+        [recetaId, i+1, datos.pasos[i].trim()]        
+      );
+    }
+
+    //categoria
+    for (const categoriaId of datos.categorias) {
+      await client.query(
+        `INSERT INTO receta_categorias (receta_id, categoria_id)
+        VALUES ($1, $2)`,
+        [recetaId, categoriaId]
+      );
+    }
+
+    //ingredientes
+    for (const ing of datos.ingredientes) {
+      const nombre = ing.nombre.trim();
+      const existente = await client.query(
+        `SELECT id FROM ingredientes WHERE lower(nombre) = lower($1)`,
+        [nombre]
+      );
+
+      if (existente.rows.length === 0) {
+        const error = new Error('Ingrediente inexistente');
+        error.codigo = 'INGREDIENTE_NO_EXISTE';
+        error.ingrediente = nombre;
+        throw error;
+      }
+
+      await client.query(
+        `INSERT INTO receta_ingredientes (receta_id, ingrediente_id, cantidad, unidad)
+         VALUES ($1, $2, $3, $4)`,
+        [recetaId, existente.rows[0].id, ing.cantidad ?? null, ing.unidad ?? null]
+      );
+    }
+
+
+
+    await client.query('COMMIT');
+    return recetaId;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }

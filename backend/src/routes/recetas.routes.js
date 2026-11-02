@@ -54,7 +54,7 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', requerirAutenticacion, async (req, res) => {
-  const { titulo, descripcion, raciones, tiempo_preparacion_min, dificultad, pasos } = req.body ?? {};
+  const { titulo, descripcion, raciones, tiempo_preparacion_min, dificultad, pasos, categorias = [], ingredientes, } = req.body ?? {};
 
   if (typeof titulo !== 'string' || titulo.trim() === '' || titulo.trim().length > 200) {
     return res.status(400).json({ error: 'El título es obligatorio y tiene un máximo de 200 caracteres' });
@@ -74,19 +74,36 @@ router.post('/', requerirAutenticacion, async (req, res) => {
   if (!pasos.every((p) => typeof p === 'string' && p.trim() !== '' && p.trim().length <= 1000)) {
     return res.status(400).json({error: 'Cada paso debe ser una cadena de entre 1 y 10000 caracteres'});
   }
+  if (!Array.isArray(categorias) || categorias.length > 10 || !categorias.every((c) => Number.isInteger(c) && c > 0)) {
+    return res.status(400).json({ error: 'Las categorías deben ser un array de máximo 10 ids' });
+  }
+  if (!Array.isArray(ingredientes) || ingredientes.length === 0 || ingredientes.length > 50) {
+    return res.status(400).json({ error: 'Añade entre 1 a 50 ingredientes' });
+  }
+  
 
-  //const autorId = Number(req.usuario.id);
 
-  const id = await crearReceta(req.usuario.id, {
-    titulo: titulo.trim(),
-    descripcion: typeof descripcion === 'string' && descripcion.trim() !== '' ? descripcion.trim() : null,
-    raciones,
-    tiempo_preparacion_min,
-    dificultad,
-    pasos: pasos.map((p) => p.trim()),
-  });
+  try {
+    const id = await crearReceta(req.usuario.id, {
+      titulo: titulo.trim(),
+      descripcion: typeof descripcion === 'string' && descripcion.trim() !== '' ? descripcion.trim() : null,
+      raciones,
+      tiempo_preparacion_min,
+      dificultad,
+      pasos,
+      categorias,
+      ingredientes,
+    });
 
-  res.status(201).json({ id });
+    res.status(201).json({ id });
+  } catch (error) {
+    if (error.codigo === 'INGREDIENTE_NO_EXISTE') {
+      return res.status(400).json({
+        error: `El ingrediente "${error.ingrediente}" no existe en ka base de datos`,
+      });
+    }
+    throw error;
+  }
 });
 
 export default router;
