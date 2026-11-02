@@ -17,9 +17,16 @@ const audiencia = 'cooked-api';
 
 export const duracionTokenSegundos = 15 * 60; // expira en 15 minutos
 
-export function crearTokenAcceso(idUsuario) {
+export function crearTokenAcceso(idUsuario, versionSesion) {
+    if (!Number.isInteger(versionSesion) || versionSesion < 0) {
+        throw new Error('La versión de sesión debe ser un entero no negativo.');
+    }
+
     return jwt.sign(
-        { tipo: 'acceso' },
+        {
+            tipo: 'acceso',
+            version_sesion: versionSesion
+        },
         clave,
         {
             algorithm: 'HS256',
@@ -49,6 +56,8 @@ export function verificarTokenAcceso(token) {
         !/^[1-9]\d{0,18}$/.test(datos.sub) ||
         typeof datos.jti !== 'string' ||
         datos.jti.length === 0 ||
+        !Number.isInteger(datos.version_sesion) ||
+        datos.version_sesion < 0 ||
         !Number.isInteger(datos.exp)
     ) {
         throw new jwt.JsonWebTokenError('Token de acceso inválido');
