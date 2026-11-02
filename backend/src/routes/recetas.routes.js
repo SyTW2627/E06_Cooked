@@ -54,7 +54,7 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', requerirAutenticacion, async (req, res) => {
-  const { titulo, descripcion, raciones, tiempo_preparacion_min, dificultad } = req.body ?? {};
+  const { titulo, descripcion, raciones, tiempo_preparacion_min, dificultad, pasos } = req.body ?? {};
 
   if (typeof titulo !== 'string' || titulo.trim() === '' || titulo.trim().length > 200) {
     return res.status(400).json({ error: 'El título es obligatorio y tiene un máximo de 200 caracteres' });
@@ -68,6 +68,12 @@ router.post('/', requerirAutenticacion, async (req, res) => {
   if (!['facil', 'media', 'dificil'].includes(dificultad)) {
     return res.status(400).json({ error: 'La dificultad debe ser facil, media o dificil' });
   }
+  if (!Array.isArray(pasos) || pasos.length === 0 || pasos.length > 50) {
+    return res.status(400).json({error: 'Añade entre 1 y 50 pasos'});
+  }
+  if (!pasos.every((p) => typeof p === 'string' && p.trim() !== '' && p.trim().length <= 1000)) {
+    return res.status(400).json({error: 'Cada paso debe ser una cadena de entre 1 y 10000 caracteres'});
+  }
 
   //const autorId = Number(req.usuario.id);
 
@@ -77,6 +83,7 @@ router.post('/', requerirAutenticacion, async (req, res) => {
     raciones,
     tiempo_preparacion_min,
     dificultad,
+    pasos: pasos.map((p) => p.trim()),
   });
 
   res.status(201).json({ id });

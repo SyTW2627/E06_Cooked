@@ -99,11 +99,22 @@ export async function listarRecetas({ q, categorias, tiempoMax, pagina, limite }
 
 //POST
 export async function crearReceta(autorId, datos) {
-    const {rows} = await pool.query(
-        `INSERT INTO recetas (autor_id, titulo, descripcion, raciones, tiempo_preparacion_min, dificultad)
-        VALUES ($1, $2, $3, $4, $5, $6)
-        RETURNING id`,
-        [autorId, datos.titulo, datos.descripcion, datos.raciones, datos.tiempo_preparacion_min, datos.dificultad]
+  const {rows} = await pool.query(
+    `INSERT INTO recetas (autor_id, titulo, descripcion, raciones, tiempo_preparacion_min, dificultad)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id`,
+     [autorId, datos.titulo, datos.descripcion, datos.raciones, datos.tiempo_preparacion_min, datos.dificultad]
+  );
+  const recetaId = rows[0].id;
+
+  //pasos
+  for (let i = 0; i < datos.pasos.length; i++) {
+    await pool.query(
+      `INSERT INTO pasos_receta (receta_id, numero, instruccion)
+      VALUES ($1, $2, $3)`,
+      [recetaId, i+1, datos.pasos[i]]        
     );
-    return rows[0].id;
+  }
+
+  return recetaId;
 }
