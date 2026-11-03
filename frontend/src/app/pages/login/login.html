@@ -12,7 +12,12 @@
 
       <h1 class="login__title">¡Hola de nuevo!</h1>
       <p class="login__subtitle">Inicia sesión en tu cuenta</p>
-
+      @if (contrasenaActualizada) {
+        <p class="login__subtitle" role="status">
+        Contraseña actualizada correctamente.
+        Inicia sesión con tu nueva contraseña.
+        </p>
+      }
       <form class="login__form" [formGroup]="form" (ngSubmit)="iniciarSesion()" novalidate>
         <div class="login__field">
           <input

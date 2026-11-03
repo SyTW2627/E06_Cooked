@@ -1,0 +1,290 @@
+
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Navbar } from '../../components/navbar/navbar';
+import { UsuarioPerfil } from '../../models/usuario';
+import { UsuarioService } from '../../services/usuario.service';
+import { AuthService } from '../../services/auth.service';
+
+@Component({
+  imports: [Navbar, ReactiveFormsModule],
+  selector: 'app-perfil',
+  styleUrl: './perfil.scss',
+  templateUrl: './perfil.html',
+})
+export class Perfil implements OnInit {
+  private usuarios = inject(UsuarioService);
+  private auth = inject(AuthService);
+  private router = inject(Router);
+  private destruccion = inject(DestroyRef);
+  private fb = inject(FormBuilder);
+
+  readonly usuario = signal<UsuarioPerfil | null>(null);
+  readonly cargando = signal(true);
+  readonly errorCarga = signal('');
+
+  readonly editandoPerfil = signal(false);
+  readonly guardandoPerfil = signal(false);
+  readonly errorEdicion = signal('');
+  readonly mensajeEdicion = signal('');
+
+  readonly formPerfil = this.fb.nonNullable.group({
+    nombre_visible: [
+      '',
+      [Validators.required, Validators.maxLength(100)],
+    ],
+    nombre_usuario: [
+      '',
+      [
+        Validators.required,
+        Validators.pattern(/^[a-zA-Z0-9_.-]{3,50}$/),
+      ],
+    ],
+    avatar_url: ['', [Validators.maxLength(2048)]],
+  });
+
+  readonly editandoContrasena = signal(false);
+  readonly guardandoContrasena = signal(false);
+  readonly errorContrasena = signal('');
+
+  readonly formContrasena = this.fb.nonNullable.group({
+    contrasena_actual: ['', [Validators.required]],
+    contrasena_nueva: ['', [Validators.required]],
+    confirmacion: ['', [Validators.required]],
+  });
+
+  ngOnInit(): void {
+    this.cargarPerfil();
+  }
+
+  cargarPerfil(): void {
+    this.cargando.set(true);
+    this.errorCarga.set('');
+
+    this.usuarios.obtenerMiPerfil()
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: (respuesta) => {
+          this.usuario.set(respuesta.usuario);
+          this.cargando.set(false);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.cargando.set(false);
+
+          if (error.status === 401) {
+            this.cerrarSesionCaducada();
+            return;
+          }
+
+          this.errorCarga.set(
+            'No se ha podido cargar tu perfil. Inténtalo de nuevo.'
+          );
+        },
+      });
+  }
+
+  abrirEdicion(): void {
+    const usuario = this.usuario();
+
+    if (!usuario) {
+      return;
+    }
+
+    this.formPerfil.reset({
+      nombre_visible: usuario.nombre_visible,
+      nombre_usuario: usuario.nombre_usuario,
+      avatar_url: usuario.avatar_url ?? '',
+    });
+
+    this.errorEdicion.set('');
+    this.mensajeEdicion.set('');
+    this.editandoPerfil.set(true);
+  }
+
+  cancelarEdicion(): void {
+    if (this.guardandoPerfil()) {
+      return;
+    }
+
+    this.errorEdicion.set('');
+    this.editandoPerfil.set(false);
+  }
+
+  guardarPerfil(): void {
+    if (this.guardandoPerfil()) {
+      return;
+    }
+
+    const valores = this.formPerfil.getRawValue();
+
+    const cambios = {
+      nombre_visible: valores.nombre_visible.trim(),
+      nombre_usuario: valores.nombre_usuario.trim().toLowerCase(),
+      avatar_url: valores.avatar_url.trim(),
+    };
+
+    this.formPerfil.setValue(cambios);
+    this.errorEdicion.set('');
+    this.mensajeEdicion.set('');
+
+    if (this.formPerfil.invalid) {
+      this.formPerfil.markAllAsTouched();
+      this.errorEdicion.set('Revisa los campos del formulario.');
+      return;
+    }
+
+    this.guardandoPerfil.set(true);
+
+    this.usuarios.actualizarMiPerfil({
+      ...cambios,
+      avatar_url: cambios.avatar_url || null,
+    })
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: (respuesta) => {
+          this.usuario.set(respuesta.usuario);
+
+          localStorage.setItem(
+            'usuario',
+            JSON.stringify(respuesta.usuario)
+          );
+
+          this.guardandoPerfil.set(false);
+          this.editandoPerfil.set(false);
+          this.mensajeEdicion.set('Perfil actualizado correctamente.');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.guardandoPerfil.set(false);
+
+          if (error.status === 401) {
+            this.cerrarSesionCaducada();
+            return;
+          }
+
+          const mensaje = error.error?.error;
+
+          this.errorEdicion.set(
+            typeof mensaje === 'string'
+              ? mensaje
+              : 'No se han podido guardar los cambios. Inténtalo de nuevo.'
+          );
+        },
+      });
+  }
+
+  abrirCambioContrasena(): void {
+    if (this.editandoPerfil()) {
+      return;
+    }
+
+    this.formContrasena.reset();
+    this.errorContrasena.set('');
+    this.editandoContrasena.set(true);
+  }
+
+  cancelarCambioContrasena(): void {
+    if (this.guardandoContrasena()) {
+      return;
+    }
+
+    this.formContrasena.reset();
+    this.errorContrasena.set('');
+    this.editandoContrasena.set(false);
+  }
+
+  guardarContrasena(): void {
+    if (this.guardandoContrasena()) {
+      return;
+    }
+
+    this.errorContrasena.set('');
+
+    if (this.formContrasena.invalid) {
+      this.formContrasena.markAllAsTouched();
+      this.errorContrasena.set('Completa los tres campos.');
+      return;
+    }
+
+    const datos = this.formContrasena.getRawValue();
+    const longitudActual = [...datos.contrasena_actual].length;
+    const longitudNueva = [...datos.contrasena_nueva].length;
+
+    if (longitudActual > 128) {
+      this.errorContrasena.set(
+        'La contraseña actual no puede superar los 128 caracteres.'
+      );
+      return;
+    }
+
+    if (longitudNueva < 5 || longitudNueva > 128) {
+      this.errorContrasena.set(
+        'La nueva contraseña debe tener entre 5 y 128 caracteres.'
+      );
+      return;
+    }
+
+    if (datos.contrasena_nueva !== datos.confirmacion) {
+      this.errorContrasena.set('Las contraseñas nuevas no coinciden.');
+      return;
+    }
+
+    if (datos.contrasena_actual === datos.contrasena_nueva) {
+      this.errorContrasena.set(
+        'Elige una contraseña diferente de la actual.'
+      );
+      return;
+    }
+
+    this.guardandoContrasena.set(true);
+
+    this.usuarios.cambiarContrasena({
+      contrasena_actual: datos.contrasena_actual,
+      contrasena_nueva: datos.contrasena_nueva,
+    })
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: () => {
+          this.formContrasena.reset();
+          this.guardandoContrasena.set(false);
+          this.editandoContrasena.set(false);
+
+          this.auth.logout();
+          this.usuario.set(null);
+
+          void this.router.navigate(['/login'], {
+            queryParams: { motivo: 'contrasena-actualizada' },
+          });
+        },
+        error: (error: HttpErrorResponse) => {
+          this.guardandoContrasena.set(false);
+
+          if (error.status === 401) {
+            this.formContrasena.reset();
+            this.cerrarSesionCaducada();
+            return;
+          }
+
+          const mensaje = error.error?.error;
+
+          this.errorContrasena.set(
+            typeof mensaje === 'string'
+              ? mensaje
+              : 'No se ha podido completar la solicitud. Inténtalo de nuevo.'
+          );
+        },
+      });
+  }
+  private cerrarSesionCaducada(): void {
+    this.auth.logout();
+    void this.router.navigate(['/login']);
+  }
+}

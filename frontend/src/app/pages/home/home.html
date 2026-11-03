@@ -1,25 +1,5 @@
-<header class="navbar">
-  <a class="navbar__logo" routerLink="/">
-    <img src="../../images/Cooked-logo.svg" alt="Logo de Cooked" />
-  </a>
+<app-navbar />
 
-  <nav class="navbar__links">
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
-    <a routerLink="/recetas">Recetas</a>
-    <a routerLink="/despensa">Mi despensa</a>
-    <a routerLink="/planificador">Planificador</a>
-    <a routerLink="/recomiendame">Recomiéndame</a>
-  </nav>
-
-  <button class="navbar__create">
-    + Crear receta
-  </button>
-
-  <button class="navbar__profile">
-    <img src="../../images/avatar-default.svg" alt="Imagen de usuario" />
-    <span>⌄</span>
-  </button>
-</header>
 
 <main class="home">
   <section class="home__welcome">

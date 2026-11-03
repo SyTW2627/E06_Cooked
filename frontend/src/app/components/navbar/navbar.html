@@ -1,0 +1,54 @@
+<header class="navbar">
+  <a class="navbar__logo" routerLink="/">
+    <img src="/images/Cooked-logo.svg" alt="Logo de Cooked" />
+  </a>
+
+  <nav class="navbar__links" aria-label="Navegación principal">
+    <a
+      routerLink="/"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: true }"
+    >
+      Inicio
+    </a>
+
+    <a routerLink="/recetas">Recetas</a>
+    <a routerLink="/despensa">Mi despensa</a>
+    <a routerLink="/planificador">Planificador</a>
+    <a routerLink="/recomiendame">Recomiéndame</a>
+  </nav>
+
+  <button type="button" class="navbar__create">
+    + Crear receta
+  </button>
+
+<div class="navbar__user">
+  <button
+    type="button"
+    class="navbar__profile"
+    aria-label="Opciones de usuario"
+    aria-controls="menu-usuario"
+    [attr.aria-expanded]="menuAbierto()"
+    (click)="alternarMenu()"
+  >
+    <img src="/images/avatar-default.svg" alt="" />
+    <span aria-hidden="true">⌄</span>
+  </button>
+
+  @if (menuAbierto()) {
+    <nav
+      id="menu-usuario"
+      class="navbar__dropdown"
+      aria-label="Cuenta de usuario"
+    >
+      <a routerLink="/perfil" (click)="cerrarMenu()">
+        Mi perfil
+      </a>
+
+      <button type="button" (click)="cerrarSesion()">
+        Cerrar sesión
+      </button>
+    </nav>
+  }
+</div>
+</header>
