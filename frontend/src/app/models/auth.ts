@@ -1,0 +1,14 @@
+export interface Usuario {
+  id: number;
+  correo: string;
+  nombre_usuario: string;
+  nombre_visible: string;
+}
+
+export interface LoginRespuesta {
+  message: string;
+  token: string;
+  token_type: string;
+  expires_in: number;
+  usuario: Usuario;
+}
