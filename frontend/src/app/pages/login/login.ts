@@ -1,8 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+
 
 @Component({
   imports: [RouterLink, ReactiveFormsModule],
@@ -14,6 +15,10 @@ export class Login {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
   private router = inject(Router);
+
+  readonly contrasenaActualizada =
+  inject(ActivatedRoute).snapshot.queryParams['motivo'] ===
+  'contrasena-actualizada';
 
   mostrarPassword = signal(false);
   cargando = signal(false);
