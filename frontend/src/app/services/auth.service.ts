@@ -1,0 +1,28 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable, tap } from 'rxjs';
+import { LoginRespuesta } from '../models/auth';
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private http = inject(HttpClient);
+  private readonly apiUrl = '/api/auth';
+
+  login(correo: string, contrasena: string): Observable<LoginRespuesta> {
+    return this.http
+      .post<LoginRespuesta>(`${this.apiUrl}/login`, { correo, contrasena })
+      .pipe(
+        tap((res) => {
+          localStorage.setItem('token', res.token);
+          localStorage.setItem('token_expira', String(Date.now() + res.expires_in * 1000));
+          localStorage.setItem('usuario', JSON.stringify(res.usuario));
+        })
+      );
+  }
+
+  logout(): void {
+    localStorage.removeItem('token');
+    localStorage.removeItem('token_expira');
+    localStorage.removeItem('usuario');
+  }
+}

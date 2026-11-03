@@ -1,0 +1,75 @@
+<main class="login">
+  <section class="login__hero">
+    <div class="login__hero-text">
+      <h2>Planifica.<br />Cocina.<br />Disfruta.</h2>
+      <p>Tu asistente culinario inteligente y social</p>
+    </div>
+  </section>
+
+  <section class="login__panel">
+    <div class="login__content">
+      <img class="login__logo" src="images/Cooked-logo.svg" alt="Cooked, ¿Y tú, estás cooked?" />
+
+      <h1 class="login__title">¡Hola de nuevo!</h1>
+      <p class="login__subtitle">Inicia sesión en tu cuenta</p>
+
+      <form class="login__form" [formGroup]="form" (ngSubmit)="iniciarSesion()" novalidate>
+        <div class="login__field">
+          <input
+            type="email"
+            formControlName="correo"
+            placeholder="Correo electrónico"
+            autocomplete="email"
+            aria-label="Correo electrónico"
+          />
+          @if (form.controls.correo.touched && form.controls.correo.invalid) {
+            <span class="login__error">Introduce un correo válido.</span>
+          }
+        </div>
+
+        <div class="login__field">
+          <div class="login__password">
+            <input
+              [type]="mostrarPassword() ? 'text' : 'password'"
+              formControlName="contrasena"
+              placeholder="Contraseña"
+              autocomplete="current-password"
+              aria-label="Contraseña"
+            />
+            <button type="button" class="login__toggle" (click)="alternarPassword()">
+              {{ mostrarPassword() ? 'Ocultar' : 'Mostrar' }}
+            </button>
+          </div>
+          @if (form.controls.contrasena.touched && form.controls.contrasena.invalid) {
+            <span class="login__error">Introduce tu contraseña.</span>
+          }
+        </div>
+
+        <a class="login__forgot" routerLink="/recuperar-password">¿Olvidaste tu contraseña?</a>
+
+        @if (errorLogin()) {
+          <span class="login__error" role="alert">{{ errorLogin() }}</span>
+        }
+
+        <button type="submit" class="login__submit" [disabled]="cargando()">
+          {{ cargando() ? 'Entrando...' : 'Iniciar sesión' }}
+        </button>
+      </form>
+
+      <div class="login__divider"><span>o acceder con</span></div>
+
+      <div class="login__social">
+        <button type="button" class="login__social-button" aria-label="Acceder con Google">
+          <img src="images/Icono_Google.svg" alt="" />
+        </button>
+        <button type="button" class="login__social-button" aria-label="Acceder con Apple">
+          <img src="images/Icono_Apple.svg" alt="" />
+        </button>
+      </div>
+
+      <p class="login__register">
+        ¿Nuevo en Cooked? <a routerLink="/registro">Regístrate aquí</a>
+      </p>
+    </div>
+  </section>
+</main>
