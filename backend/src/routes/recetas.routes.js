@@ -1,12 +1,40 @@
 import { Router } from 'express';
-import { obtenerReceta, listarRecetas, crearReceta } from '../services/recetas.service.js';
+import { obtenerReceta, listarRecetas, crearReceta, eliminarReceta, editarReceta } from '../services/recetas.service.js';
 
 import { requerirAutenticacion } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
 function esEnteroPositivo(n) {
-    return Number.isInteger(n) && n > 0;
+  return Number.isInteger(n) && n > 0;
+}
+
+function recetaValida({ titulo, raciones, tiempo_preparacion_min, dificultad, pasos, categorias = [], ingredientes }) {
+  if (typeof titulo !== 'string' || titulo.trim() === '' || titulo.trim().length > 200) {
+    return 'El título es obligatorio y tiene un máximo de 200 caracteres.';
+  }
+  if (!Number.isInteger(raciones) || raciones < 1 || raciones > 100) {
+    return 'Las raciones deben ser un entero entre 1 y 100';
+  }
+  if (!Number.isInteger(tiempo_preparacion_min) || tiempo_preparacion_min < 0 || tiempo_preparacion_min > 10000) {
+    return 'El tiempo debe ser un entero entre 0 y 10000 minutos';
+  }
+  if (!['facil', 'media', 'dificil'].includes(dificultad)) {
+    return 'La dificultad debe ser facil, media o dificil';
+  }
+  if (!Array.isArray(pasos) || pasos.length === 0 || pasos.length > 50) {
+    return 'Añade entre 1 y 50 pasos';
+  }
+  if (!pasos.every((p) => typeof p === 'string' && p.trim() !== '' && p.trim().length <= 1000)) {
+    return 'Cada paso debe ser una cadena de entre 1 y 10000 caracteres';
+  }
+  if (!Array.isArray(categorias) || categorias.length > 10 || !categorias.every((c) => Number.isInteger(c) && c > 0)) {
+    return 'Las categorías deben ser un array de máximo 10 ids' ;
+  }
+  if (!Array.isArray(ingredientes) || ingredientes.length === 0 || ingredientes.length > 50) {
+    return 'Añade entre 1 a 50 ingredientes';
+  }
+  return null;
 }
 
 router.get('/', async (req, res) => {
@@ -56,32 +84,10 @@ router.get('/:id', async (req, res) => {
 router.post('/', requerirAutenticacion, async (req, res) => {
   const { titulo, descripcion, raciones, tiempo_preparacion_min, dificultad, pasos, categorias = [], ingredientes, } = req.body ?? {};
 
-  if (typeof titulo !== 'string' || titulo.trim() === '' || titulo.trim().length > 200) {
-    return res.status(400).json({ error: 'El título es obligatorio y tiene un máximo de 200 caracteres.' });
+  const mensaje = recetaValida(req.body ?? {});
+  if (mensaje) {
+    return res.status(400).json({error: mensaje});
   }
-  if (!Number.isInteger(raciones) || raciones < 1 || raciones > 100) {
-    return res.status(400).json({ error: 'Las raciones deben ser un entero entre 1 y 100' });
-  }
-  if (!Number.isInteger(tiempo_preparacion_min) || tiempo_preparacion_min < 0 || tiempo_preparacion_min > 10000) {
-    return res.status(400).json({ error: 'El tiempo debe ser un entero entre 0 y 10000 minutos' });
-  }
-  if (!['facil', 'media', 'dificil'].includes(dificultad)) {
-    return res.status(400).json({ error: 'La dificultad debe ser facil, media o dificil' });
-  }
-  if (!Array.isArray(pasos) || pasos.length === 0 || pasos.length > 50) {
-    return res.status(400).json({error: 'Añade entre 1 y 50 pasos'});
-  }
-  if (!pasos.every((p) => typeof p === 'string' && p.trim() !== '' && p.trim().length <= 1000)) {
-    return res.status(400).json({error: 'Cada paso debe ser una cadena de entre 1 y 10000 caracteres'});
-  }
-  if (!Array.isArray(categorias) || categorias.length > 10 || !categorias.every((c) => Number.isInteger(c) && c > 0)) {
-    return res.status(400).json({ error: 'Las categorías deben ser un array de máximo 10 ids' });
-  }
-  if (!Array.isArray(ingredientes) || ingredientes.length === 0 || ingredientes.length > 50) {
-    return res.status(400).json({ error: 'Añade entre 1 a 50 ingredientes' });
-  }
-  
-
 
   try {
     const id = await crearReceta(req.usuario.id, {
@@ -101,6 +107,64 @@ router.post('/', requerirAutenticacion, async (req, res) => {
       return res.status(400).json({
         error: `El ingrediente "${error.ingrediente}" no existe en ka base de datos`,
       });
+    }
+    throw error;
+  }
+});
+
+router.delete('/:id', requerirAutenticacion, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!esEnteroPositivo(id)) {
+    return res.status(400).json({error: 'id inválido'});
+  }
+
+  const resultado = await eliminarReceta(id, req.usuario.id);
+
+  if (resultado === 'no_existe') {
+    return res.status(404).json({error: 'Receta no encontrada'});
+  }
+
+  if (resultado === 'no_propietario') {
+    return res.status(403).json({error: 'Solo el autor puede eliminar su receta'});
+  }
+  res.status(204).send();
+});
+
+router.put('/:id', requerirAutenticacion, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!esEnteroPositivo(id)) {
+    return res.status(400).json({ error: 'id inválido' });
+  }
+
+  const { titulo, descripcion, raciones, tiempo_preparacion_min, dificultad, pasos, categorias = [], ingredientes } = req.body ?? {};
+
+  const mensaje = recetaValida(req.body ?? {});
+  if (mensaje) {
+    return res.status(400).json({ error: mensaje });
+  }
+
+  try {
+    const resultado = await editarReceta(id, req.usuario.id, {
+      titulo: titulo.trim(),
+      descripcion: typeof descripcion === 'string' && descripcion.trim() !== '' ? descripcion.trim() : null,
+      raciones,
+      tiempo_preparacion_min,
+      dificultad,
+      pasos,
+      categorias,
+      ingredientes,
+    });
+    
+    if (resultado === 'no_existe') {
+      return res.status(404).json({error: 'Receta no encontrada'});
+    }
+    if (resultado === 'no_propietario') {
+      return res.status(403).json({error: 'Solo el autor puede editar su receta'});
+    }
+    res.json({id});
+  } catch (error) {
+    if (error.codigo === 'INGREDIENTE_NO_EXISTE') {
+      return res.status(400).json({error: `El ingrediente "${error.ingrediente}" no existe en el catalogo`,});
     }
     throw error;
   }

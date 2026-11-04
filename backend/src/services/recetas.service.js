@@ -164,3 +164,85 @@ export async function crearReceta(autorId, datos) {
     client.release();
   }
 }
+
+export async function eliminarReceta(id, usuarioId) {
+  const receta = await pool.query(
+    `SELECT autor_id FROM recetas WHERE id = $1`, [id]);
+  if (receta.rows.length === 0) return 'no_existe';
+  if (receta.rows[0].autor_id !== usuarioId) return 'no_propietario';
+
+  await pool.query(`DELETE FROM recetas WHERE id = $1`, [id]);
+  return 'eliminada';
+}
+
+export async function editarReceta(id, usuarioId, datos) {
+  const receta = await pool.query(
+    `SELECT autor_id FROM recetas WHERE id = $1`,[id]
+  );
+  if (receta.rows.length === 0) return 'no_existe';
+  if (receta.rows[0].autor_id !== usuarioId) return 'no_propietario';
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `UPDATE recetas
+          SET titulo = $2, descripcion = $3, raciones = $4,
+              tiempo_preparacion_min = $5, dificultad = $6
+        WHERE id = $1`,
+      [id, datos.titulo, datos.descripcion, datos.raciones,
+       datos.tiempo_preparacion_min, datos.dificultad]
+    );
+
+    await client.query(`DELETE FROM pasos_receta WHERE receta_id = $1`, [id]);
+    await client.query(`DELETE FROM receta_categorias WHERE receta_id = $1`, [id]);
+    await client.query(`DELETE FROM receta_ingredientes WHERE receta_id = $1`, [id]);
+
+    for (let i = 0; i < datos.pasos.length; i++) {
+      await client.query(
+        `INSERT INTO pasos_receta (receta_id, numero, instruccion)
+         VALUES ($1, $2, $3)`,
+        [id, i + 1, datos.pasos[i].trim()]
+      );
+    }
+
+    for (const categoriaId of datos.categorias) {
+      await client.query(
+        `INSERT INTO receta_categorias (receta_id, categoria_id)
+         VALUES ($1, $2)`,
+        [id, categoriaId]
+      );
+    }
+
+    for (const ing of datos.ingredientes) {
+      const nombre = ing.nombre.trim();
+      const existente = await client.query(
+        `SELECT id FROM ingredientes WHERE lower(nombre) = lower($1)`,
+        [nombre]
+      );
+
+      if (existente.rows.length === 0) {
+        const error = new Error('Ingrediente inexistente');
+        error.codigo = 'INGREDIENTE_NO_EXISTE';
+        error.ingrediente = nombre;
+        throw error;
+      }
+
+      await client.query(
+        `INSERT INTO receta_ingredientes (receta_id, ingrediente_id, cantidad, unidad)
+         VALUES ($1, $2, $3, $4)`,
+        [id, existente.rows[0].id, ing.cantidad ?? null, ing.unidad ?? null]
+      );
+    }
+
+    await client.query('COMMIT');
+    return 'editada';
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
