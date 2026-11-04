@@ -5,6 +5,7 @@ import recetasRoutes from './routes/recetas.routes.js';
 import categoriasRoutes from './routes/categorias.routes.js';
 import usuariosRoutes from './routes/usuario.routes.js';
 import cors from 'cors';
+import resenasRoutes from './routes/resenas.routes.js'
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -38,6 +39,8 @@ app.get('/cook', async (req, res) => {
 });
 
 app.use('/api/recetas', recetasRoutes);
+app.use('/api/recetas', resenasRoutes);
+
 app.use('/api/auth', authRoutes);
 
 
