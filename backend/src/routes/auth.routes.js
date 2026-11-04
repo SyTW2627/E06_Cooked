@@ -152,7 +152,7 @@ router.post('/login', async (req, res, next) => {
     try {
         const resultado = await pool.query(
             `SELECT id, correo, nombre_usuario,
-                    nombre_visible, contrasena_hash
+                    nombre_visible, contrasena_hash, version_sesion
              FROM public.usuarios
              WHERE lower(correo) = $1
              LIMIT 1`,
@@ -183,7 +183,10 @@ router.post('/login', async (req, res, next) => {
             });
         }
 
-        const token = crearTokenAcceso(usuario.id);
+        const token = crearTokenAcceso(
+            usuario.id,
+            usuario.version_sesion
+        );
 
         return res.status(200).json({
             message: 'Sesión iniciada correctamente',

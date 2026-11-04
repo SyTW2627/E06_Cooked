@@ -37,7 +37,8 @@ export async function requerirAutenticacion(req, res, next) {
     try {
         const resultado = await pool.query(
             `SELECT id, correo, nombre_usuario, nombre_visible,
-                    avatar_url, creado_en, actualizado_en
+                    avatar_url, creado_en, actualizado_en,
+                    version_sesion
              FROM public.usuarios
              WHERE id = $1`,
             [datos.sub]
@@ -45,15 +46,23 @@ export async function requerirAutenticacion(req, res, next) {
 
         const usuario = resultado.rows[0];
 
-        if (!usuario) {
+        if (
+            !usuario ||
+            usuario.version_sesion !== datos.version_sesion
+        ) {
             return rechazarSesion(res);
         }
 
-        req.usuario = usuario;
+        // Separamos la versión interna de los datos del perfil.
+        const { version_sesion, ...datosUsuario } = usuario;
+
+        req.usuario = datosUsuario;
+
         req.auth = {
             usuarioId: datos.sub,
             tokenId: datos.jti,
-            expiraEn: datos.exp
+            expiraEn: datos.exp,
+            versionSesion: version_sesion
         };
     } catch (error) {
         return next(error);
