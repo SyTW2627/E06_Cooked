@@ -55,9 +55,9 @@ router.post('/register', async (req, res, next) => {
 
     const longitudContrasena = [...contrasena].length;
 
-    if(longitudContrasena < 15 || longitudContrasena > 128) {
+    if(longitudContrasena < 5 || longitudContrasena > 18) {
         return res.status(400).json({
-        error: 'La contraseña debe tener entre 15 y 128 caracteres'
+        error: 'La contraseña debe tener entre 5 y 18 caracteres'
         });
     }
 

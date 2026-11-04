@@ -1,8 +1,9 @@
 import { Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink } from '@angular/router';
+import { Navbar } from '../../components/navbar/navbar';
 
 @Component({
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, Navbar],
   selector: 'app-home',
   styleUrl: './home.scss',
   templateUrl: './home.html',

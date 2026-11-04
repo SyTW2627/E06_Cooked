@@ -216,9 +216,9 @@ router.patch('/me/contrasena', requerirAutenticacion, async (req, res, next) => 
         });
     }
 
-    if (longitudNueva < 15 || longitudNueva > 128) {
+    if (longitudNueva < 5 || longitudNueva > 18) {
         return res.status(400).json({
-            error: 'La nueva contraseña debe tener entre 15 y 128 caracteres.'
+            error: 'La nueva contraseña debe tener entre 5 y 18 caracteres.'
         });
     }
 
