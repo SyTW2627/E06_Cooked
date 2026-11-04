@@ -164,3 +164,13 @@ export async function crearReceta(autorId, datos) {
     client.release();
   }
 }
+
+export async function eliminarReceta(id, usuarioId) {
+  const receta = await pool.query(
+    `SELECT autor_id FROM recetas WHERE id = $1`, [id]);
+  if (receta.rows.length === 0) return 'no_existe';
+  if (receta.rows[0].autor_id !== usuarioId) return 'no_propietario';
+
+  await pool.query(`DELETE FROM recetas WHERE id = $1`, [id]);
+  return 'eliminada';
+}

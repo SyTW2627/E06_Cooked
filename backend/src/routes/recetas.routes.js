@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { obtenerReceta, listarRecetas, crearReceta } from '../services/recetas.service.js';
+import { obtenerReceta, listarRecetas, crearReceta, eliminarReceta } from '../services/recetas.service.js';
 
 import { requerirAutenticacion } from '../middleware/auth.middleware.js';
 
@@ -104,6 +104,24 @@ router.post('/', requerirAutenticacion, async (req, res) => {
     }
     throw error;
   }
+});
+
+router.delete('/:id', requerirAutenticacion, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!esEnteroPositivo(id)) {
+    return res.status(400).json({error: 'id inválido'});
+  }
+
+  const resultado = await eliminarReceta(id, req.usuario.id);
+
+  if (resultado === 'no_existe') {
+    return res.status(404).json({error: 'Receta no encontrada'});
+  }
+
+  if (resultado === 'no_propietario') {
+    return res.status(403).json({error: 'Solo el autor puede eliminar su receta'});
+  }
+  res.status(204).send();
 });
 
 export default router;
