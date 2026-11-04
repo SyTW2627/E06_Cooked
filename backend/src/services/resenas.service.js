@@ -38,3 +38,10 @@ export async function guardarResena(recetaId, usuarioId, puntuacion, comentario)
   );
   return rows[0];
 }
+
+export async function eliminarResena(recetaId, usuarioId) {
+  const resultado = await pool.query(
+    `DELETE FROM resenas WHERE receta_id = $1 AND usuario_id = $2`,[recetaId, usuarioId]
+  );
+  return resultado.rowCount > 0;
+}

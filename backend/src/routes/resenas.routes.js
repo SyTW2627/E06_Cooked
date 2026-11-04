@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { listarResenas, guardarResena } from "../services/resenas.service.js";
+import { listarResenas, guardarResena, eliminarResena } from "../services/resenas.service.js";
 import { requerirAutenticacion } from "../middleware/auth.middleware.js";
 
 const router = Router();
@@ -44,6 +44,19 @@ router.post('/:id/resenas', requerirAutenticacion, async (req, res) => {
     return res.status(403).json({error: 'No puedes valorar tu propia receta'});
   }
   res.json(resultado);
+});
+
+router.delete('/:id/resenas', requerirAutenticacion, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!esEnteroPositivo(id)) {
+    return res.status(400).json({error: 'id inválido'});
+  }
+
+  const borrar = await eliminarResena(id, req.usuario.id);
+  if (!borrar) {
+    return res.status(404).json({error: 'No tienes ninguna reseña en esta receta'});
+  }
+  res.status(204).send();
 });
 
 export default router;
