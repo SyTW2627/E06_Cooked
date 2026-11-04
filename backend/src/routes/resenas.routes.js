@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { listarResenas } from "../services/resenas.service.js";
+import { listarResenas, guardarResena } from "../services/resenas.service.js";
 import { requerirAutenticacion } from "../middleware/auth.middleware.js";
 
 const router = Router();
@@ -18,6 +18,31 @@ router.get('/:id/resenas', async (req, res) => {
   }
 
   const resultado = await listarResenas(id, pagina, Math.min(limite, 50));
+  res.json(resultado);
+});
+
+router.post('/:id/resenas', requerirAutenticacion, async (req, res) => {
+  const id = Number(req.params.id);
+  const {puntuacion, comentario} = req.body ?? {};
+
+  if (!esEnteroPositivo(id)) {
+    return res.status(400).json({error: 'id invalido'});
+  }
+  if (!Number.isInteger(puntuacion) || puntuacion < 1 || puntuacion > 5) {
+    return res.status(400).json({ error: 'La puntuación debe ser un entero entre 1 y 5' });
+  }
+  if (comentario !== undefined && comentario !== null && (typeof comentario !== 'string' || comentario.length > 1000)) {
+    return res.status(400).json({ error: 'El comentario debe ser un texto de hasta 1000 caracteres' });
+  }
+
+  const resultado = await guardarResena(id, req.usuario.id, puntuacion, comentario?.trim() || null);
+
+  if (resultado === 'no_existe') {
+    return res.status(404).json({error: 'Receta no encontrada'});
+  }
+  if (resultado === 'propietario') {
+    return res.status(403).json({error: 'No puedes valorar tu propia receta'});
+  }
   res.json(resultado);
 });
 

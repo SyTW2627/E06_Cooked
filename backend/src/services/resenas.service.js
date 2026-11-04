@@ -20,3 +20,21 @@ export async function listarResenas(recetaId, pagina, limite) {
 
   return { items: lista.rows, total: conteo.rows[0].total, pagina, limite };
 }
+
+export async function guardarResena(recetaId, usuarioId, puntuacion, comentario) {
+  const receta = await pool.query(
+    `SELECT autor_id FROM recetas WHERE id = $1`,[recetaId]
+  );
+  if (receta.rows.length === 0) return 'no_existe';
+  if (receta.rows[0].autor_id === usuarioId) return 'propietario';
+
+  // upsert (si ya tiene reseña en esta receta se actualiza, en otro caso se crea)
+  const {rows} = await pool.query(
+    `INSERT INTO resenas (usuario_id, receta_id, puntuacion, comentario)
+    VALUES ($1, $2, $3, $4)
+    ON CONFLICT (usuario_id, receta_id)
+    DO UPDATE SET puntuacion = EXCLUDED.puntuacion, comentario = EXCLUDED.comentario
+    RETURNING id, puntuacion, comentario, creado_en, actualizado_en`, [usuarioId, recetaId, puntuacion, comentario]
+  );
+  return rows[0];
+}
