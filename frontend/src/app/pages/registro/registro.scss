@@ -1,0 +1,178 @@
+.registro {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  background-color: #FCF8F0;
+}
+
+.registro__hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  background: url('../../../../public/images/Fondo_login.png') center / cover no-repeat;
+  overflow: hidden;
+}
+
+.registro__hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 55%);
+}
+
+.registro__hero-text {
+  position: relative;
+  z-index: 1;
+  padding: 0 24px 24px;
+  color: #FFFFFF;
+}
+
+.registro__hero-text h2 {
+  margin: 0 0 12px;
+  font: 700 clamp(36px, 4vw, 56px)/1.1 'Playfair Display', serif;
+}
+
+.registro__hero-text p {
+  margin: 0;
+  font: 500 clamp(13px, 1.1vw, 16px)/1.4 'Inter', sans-serif;
+}
+
+.registro__panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+}
+
+.registro__content {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+}
+
+.registro__logo {
+  align-self: center;
+  width: 140px;
+  height: auto;
+  margin-bottom: 24px;
+}
+
+.registro__title {
+  margin: 0 0 8px;
+  color: #4E2A47;
+  font: 600 34px/1.2 'Playfair Display', serif;
+}
+
+.registro__subtitle {
+  margin: 0 0 24px;
+  color: #4E2A47;
+  font: 400 16px/1.4 'Inter', sans-serif;
+}
+
+.registro__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.registro__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.registro__field input {
+  width: 100%;
+  padding: 14px 12px;
+  box-sizing: border-box;
+
+  background-color: #FCF8F0;
+  border: 1px solid #E5DCD8;
+  border-radius: 10px;
+  color: #4E2A47;
+  font: 400 13px/1.2 'Inter', sans-serif;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.registro__field input::placeholder {
+  color: #8A8186;
+}
+
+.registro__field input:focus {
+  outline: none;
+  border-color: #4E2A47;
+  box-shadow: 0 0 0 3px rgba(78, 42, 71, 0.12);
+}
+
+.registro__password {
+  position: relative;
+}
+
+.registro__password input {
+  padding-right: 80px;
+}
+
+.registro__toggle {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+
+  padding: 4px;
+  border: none;
+  background: none;
+  color: #4E2A47;
+  font: 400 12px/1 'Inter', sans-serif;
+  cursor: pointer;
+}
+
+.registro__error {
+  color: #B3261E;
+  font: 400 11px/1.3 'Inter', sans-serif;
+}
+
+.registro__submit {
+  margin-top: 8px;
+  padding: 14px 20px;
+
+  border: none;
+  border-radius: 8px;
+  background-color: #5A2D4A;
+  color: #FFFFFF;
+  font: 500 14px/1.2 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.registro__submit:hover {
+  background-color: #68405F;
+}
+
+.registro__submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.registro__login {
+  margin: 24px 0 0;
+  text-align: center;
+  color: #4E2A47;
+  font: 400 12px/1.4 'Inter', sans-serif;
+}
+
+.registro__login a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 800px) {
+  .registro {
+    grid-template-columns: 1fr;
+  }
+
+  .registro__hero {
+    display: none;
+  }
+}

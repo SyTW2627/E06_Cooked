@@ -1,0 +1,103 @@
+<main class="registro">
+  <section class="registro__hero">
+    <div class="registro__hero-text">
+      <h2>Planifica.<br />Cocina.<br />Disfruta.</h2>
+      <p>Tu asistente culinario inteligente y social</p>
+    </div>
+  </section>
+
+  <section class="registro__panel">
+    <div class="registro__content">
+      <img class="registro__logo" src="images/Cooked-logo.svg" alt="Cooked, ¿Y tú, estás cooked?" />
+
+      <h1 class="registro__title">Crea tu cuenta</h1>
+      <p class="registro__subtitle">Empieza a planificar tus comidas</p>
+
+      <form class="registro__form" [formGroup]="form" (ngSubmit)="registrar()" novalidate>
+        <div class="registro__field">
+          <input
+            type="text"
+            formControlName="nombre_visible"
+            placeholder="Nombre visible"
+            autocomplete="name"
+            aria-label="Nombre visible"
+          />
+          @if (form.controls.nombre_visible.touched && form.controls.nombre_visible.invalid) {
+            <span class="registro__error">Introduce tu nombre (máximo 100 caracteres).</span>
+          }
+        </div>
+
+        <div class="registro__field">
+          <input
+            type="text"
+            formControlName="nombre_usuario"
+            placeholder="Nombre de usuario"
+            autocomplete="username"
+            aria-label="Nombre de usuario"
+          />
+          @if (form.controls.nombre_usuario.touched && form.controls.nombre_usuario.invalid) {
+            <span class="registro__error">
+              3-50 caracteres: letras sin tildes, números, puntos, guiones o guiones bajos.
+            </span>
+          }
+        </div>
+
+        <div class="registro__field">
+          <input
+            type="email"
+            formControlName="correo"
+            placeholder="Correo electrónico"
+            autocomplete="email"
+            aria-label="Correo electrónico"
+          />
+          @if (form.controls.correo.touched && form.controls.correo.invalid) {
+            <span class="registro__error">Introduce un correo válido.</span>
+          }
+        </div>
+
+        <div class="registro__field">
+          <div class="registro__password">
+            <input
+              [type]="mostrarPassword() ? 'text' : 'password'"
+              formControlName="contrasena"
+              placeholder="Contraseña (entre 5 y 18 caracteres)"
+              autocomplete="new-password"
+              aria-label="Contraseña"
+            />
+            <button type="button" class="registro__toggle" (click)="alternarPassword()">
+              {{ mostrarPassword() ? 'Ocultar' : 'Mostrar' }}
+            </button>
+          </div>
+          @if (form.controls.contrasena.touched && form.controls.contrasena.invalid) {
+            <span class="registro__error">La contraseña debe tener entre 5 y 18 caracteres.</span>
+          }
+        </div>
+
+        <div class="registro__field">
+          <input
+            [type]="mostrarPassword() ? 'text' : 'password'"
+            formControlName="confirmar"
+            placeholder="Repite la contraseña"
+            autocomplete="new-password"
+            aria-label="Repite la contraseña"
+          />
+          @if (form.controls.confirmar.touched && form.hasError('noCoinciden')) {
+            <span class="registro__error">Las contraseñas no coinciden.</span>
+          }
+        </div>
+
+        @if (errorRegistro()) {
+          <span class="registro__error" role="alert">{{ errorRegistro() }}</span>
+        }
+
+        <button type="submit" class="registro__submit" [disabled]="cargando()">
+          {{ cargando() ? 'Creando cuenta...' : 'Crear cuenta' }}
+        </button>
+      </form>
+
+      <p class="registro__login">
+        ¿Ya tienes cuenta? <a routerLink="/login">Inicia sesión</a>
+      </p>
+    </div>
+  </section>
+</main>

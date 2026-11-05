@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
-import { LoginRespuesta } from '../models/auth';
+import { LoginRespuesta, Usuario } from '../models/auth';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -18,6 +18,18 @@ export class AuthService {
           localStorage.setItem('usuario', JSON.stringify(res.usuario));
         })
       );
+  }
+
+  register(datos: {
+    correo: string;
+    nombre_usuario: string;
+    nombre_visible: string;
+    contrasena: string;
+  }): Observable<{ message: string; usuario: Usuario }> {
+    return this.http.post<{ message: string; usuario: Usuario }>(
+      `${this.apiUrl}/register`,
+      datos
+    );
   }
 
   logout(): void {
