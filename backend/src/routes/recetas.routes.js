@@ -34,6 +34,9 @@ function recetaValida({ titulo, raciones, tiempo_preparacion_min, dificultad, pa
   if (!Array.isArray(ingredientes) || ingredientes.length === 0 || ingredientes.length > 50) {
     return 'Añade entre 1 a 50 ingredientes';
   }
+  if (!ingredientes.every((i) => typeof i?.nombre === 'string' && i.nombre.trim() !== '' && i.nombre.trim().length <= 25)) {
+    return 'Cada ingrediente necesita un nombre de entre 1 y 25 caracteres';
+  }
   return null;
 }
 
@@ -105,7 +108,12 @@ router.post('/', requerirAutenticacion, async (req, res) => {
   } catch (error) {
     if (error.codigo === 'INGREDIENTE_NO_EXISTE') {
       return res.status(400).json({
-        error: `El ingrediente "${error.ingrediente}" no existe en ka base de datos`,
+        error: `"${error.ingrediente}" no parece un ingrediente válido`,
+      });
+    }
+    if (error.codigo === 'SERVICIO_NO_DISPONIBLE') {
+      return res.status(503).json({
+        error: 'No se pudo comprobar un ingrediente ahora mismo. Inténtalo de nuevo en unos minutos.',
       });
     }
     throw error;
