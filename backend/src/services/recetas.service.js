@@ -196,6 +196,9 @@ export async function editarReceta(id, usuarioId, datos) {
   if (receta.rows.length === 0) return 'no_existe';
   if (receta.rows[0].autor_id !== usuarioId) return 'no_propietario';
 
+  const ing_nuevos = await calcularIngredientesNuevos(datos.ingredientes);
+
+
   const client = await pool.connect();
 
   try {
@@ -232,22 +235,46 @@ export async function editarReceta(id, usuarioId, datos) {
 
     for (const ing of datos.ingredientes) {
       const nombre = ing.nombre.trim();
-      const existente = await client.query(
+
+      const nuevo = ing_nuevos.get(nombre.toLowerCase());
+
+      if (nuevo) {
+        await client.query(
+          `INSERT INTO ingredientes (nombre, kcal_100g, proteinas_100g, hidratos_100g, azucares_100g, grasas_100g)
+          VALUES ($1, $2, $3, $4, $5, $6)
+          ON CONFLICT (lower(nombre)) DO NOTHING`,
+          [
+            nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase(),
+            nuevo.kcal_100g ?? null,
+            nuevo.proteinas_100g ?? null,
+            nuevo.hidratos_100g ?? null,
+            nuevo.azucares_100g ?? null,
+            nuevo.grasas_100g ?? null,
+          ]
+        );
+      }
+
+      const { rows: [ingrediente] } = await client.query(
         `SELECT id FROM ingredientes WHERE lower(nombre) = lower($1)`,
         [nombre]
       );
+      //const existente = await client.query(
+      //  `SELECT id FROM ingredientes WHERE lower(nombre) = lower($1)`,
+      //  [nombre]
+      //);
 
-      if (existente.rows.length === 0) {
-        const error = new Error('Ingrediente inexistente');
-        error.codigo = 'INGREDIENTE_NO_EXISTE';
-        error.ingrediente = nombre;
-        throw error;
-      }
+
+      //if (existente.rows.length === 0) {
+      //  const error = new Error('Ingrediente inexistente');
+      //  error.codigo = 'INGREDIENTE_NO_EXISTE';
+      //  error.ingrediente = nombre;
+      //  throw error;
+      //}
 
       await client.query(
         `INSERT INTO receta_ingredientes (receta_id, ingrediente_id, cantidad, unidad)
          VALUES ($1, $2, $3, $4)`,
-        [id, existente.rows[0].id, ing.cantidad ?? null, ing.unidad ?? null]
+        [id, ingrediente.id, ing.cantidad ?? null, ing.unidad ?? null]
       );
     }
 

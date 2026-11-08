@@ -170,12 +170,15 @@ router.put('/:id', requerirAutenticacion, async (req, res) => {
       return res.status(403).json({error: 'Solo el autor puede editar su receta'});
     }
     res.json({id});
-  } catch (error) {
-    if (error.codigo === 'INGREDIENTE_NO_EXISTE') {
-      return res.status(400).json({error: `El ingrediente "${error.ingrediente}" no existe en el catalogo`,});
+    } catch (error) {
+      if (error.codigo === 'INGREDIENTE_NO_EXISTE') {
+        return res.status(400).json({error: `"${error.ingrediente}" no parece un ingrediente válido`,});
+      }
+      if (error.codigo === 'SERVICIO_NO_DISPONIBLE') {
+        return res.status(503).json({error: 'No se pudo comprobar un ingrediente ahora mismo. Inténtalo de nuevo en unos minutos.',});
+      }
+      throw error;
     }
-    throw error;
-  }
 });
 
 export default router;

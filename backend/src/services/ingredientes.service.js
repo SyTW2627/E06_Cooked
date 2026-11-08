@@ -41,9 +41,6 @@ export async function get_caloriasIngredientes(nombre) {
   const claveBuscada = clave(ingles);
   if (!claveBuscada) return null;
 
-  // USDA escribe los nombres de lo general a lo específico: "Milk, whole, 3.25% milkfat".
-  // Nivel 3: el primer trozo es exactamente lo buscado.
-  // Nivel 2: está en el segundo trozo ("Spices, basil, dried") o en los dos primeros juntos ("Oil, olive").
   const nivel = (descripcion) => {
     const trozos = descripcion.split(',').map((t) => t.trim());
     if (clave(trozos[0]) === claveBuscada) return 3;
@@ -64,14 +61,12 @@ export async function get_caloriasIngredientes(nombre) {
     return energia?.value ?? null;
   };
 
-    // Busca un nutriente de un alimento por su nombre en USDA (con una expresión regular)
+
   const valor = (f, patron) => {
     const n = f.foodNutrients.find((x) => patron.test(x.nutrientName ?? ''));
     return typeof n?.value === 'number' ? n.value : null;
   };
 
-  // Se elige el alimento "mediano" en calorías y se usan TODOS sus valores,
-  // para que kcal, proteínas, hidratos y grasas sean coherentes entre sí
   const conKcal = coincidentes
     .map((f) => ({ f, kcal: kcalDe(f) }))
     .filter((x) => typeof x.kcal === 'number')
@@ -98,22 +93,18 @@ export async function get_caloriasIngredientes(nombre) {
 } // Si falla algún servicio lanza un error. Si el ingrediente no existe devuelve null.
 
 
-// Comprueba con las APIs los ingredientes que todavía no están en el catálogo.
-// Devuelve un Map (nombre en minúsculas → valores nutricionales).
-// Se llama ANTES de abrir la transacción.
-// Lanza INGREDIENTE_NO_EXISTE si USDA no lo reconoce, o SERVICIO_NO_DISPONIBLE si falla una API.
 export async function calcularIngredientesNuevos(ingredientes) {
   const nuevos = new Map();
 
   for (const ing of ingredientes) {
     const nombre = ing.nombre.trim();
-    if (nuevos.has(nombre.toLowerCase())) continue; // repetido en la misma receta
+    if (nuevos.has(nombre.toLowerCase())) continue; 
 
     const existente = await pool.query(
       `SELECT 1 FROM ingredientes WHERE lower(nombre) = lower($1)`,
       [nombre]
     );
-    if (existente.rows.length > 0) continue; // ya está en el catálogo: no se consulta nada
+    if (existente.rows.length > 0) continue; 
 
     console.log('Consultando APIs para el ingrediente:', nombre);
 
