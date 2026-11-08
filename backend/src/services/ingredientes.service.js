@@ -41,9 +41,6 @@ export async function get_caloriasIngredientes(nombre) {
   const claveBuscada = clave(ingles);
   if (!claveBuscada) return null;
 
-  // USDA escribe los nombres de lo general a lo específico: "Milk, whole, 3.25% milkfat".
-  // Nivel 3: el primer trozo es exactamente lo buscado.
-  // Nivel 2: está en el segundo trozo ("Spices, basil, dried") o en los dos primeros juntos ("Oil, olive").
   const nivel = (descripcion) => {
     const trozos = descripcion.split(',').map((t) => t.trim());
     if (clave(trozos[0]) === claveBuscada) return 3;
@@ -64,14 +61,12 @@ export async function get_caloriasIngredientes(nombre) {
     return energia?.value ?? null;
   };
 
-    // Busca un nutriente de un alimento por su nombre en USDA (con una expresión regular)
+
   const valor = (f, patron) => {
     const n = f.foodNutrients.find((x) => patron.test(x.nutrientName ?? ''));
     return typeof n?.value === 'number' ? n.value : null;
   };
 
-  // Se elige el alimento "mediano" en calorías y se usan TODOS sus valores,
-  // para que kcal, proteínas, hidratos y grasas sean coherentes entre sí
   const conKcal = coincidentes
     .map((f) => ({ f, kcal: kcalDe(f) }))
     .filter((x) => typeof x.kcal === 'number')
@@ -91,6 +86,7 @@ export async function get_caloriasIngredientes(nombre) {
       hidratos_100g: valor(mediano, /^carbohydrate/i),
       azucares_100g: valor(mediano, /^(total sugars|sugars, total)/i),
       grasas_100g: valor(mediano, /^total lipid/i),
+      gramos_por_unidad: await gramosDeUnaUnidad(mediano.fdcId),
     },
     basado_en: conKcal.length,
     ejemplo: mediano.description,
@@ -98,22 +94,18 @@ export async function get_caloriasIngredientes(nombre) {
 } // Si falla algún servicio lanza un error. Si el ingrediente no existe devuelve null.
 
 
-// Comprueba con las APIs los ingredientes que todavía no están en el catálogo.
-// Devuelve un Map (nombre en minúsculas → valores nutricionales).
-// Se llama ANTES de abrir la transacción.
-// Lanza INGREDIENTE_NO_EXISTE si USDA no lo reconoce, o SERVICIO_NO_DISPONIBLE si falla una API.
 export async function calcularIngredientesNuevos(ingredientes) {
   const nuevos = new Map();
 
   for (const ing of ingredientes) {
     const nombre = ing.nombre.trim();
-    if (nuevos.has(nombre.toLowerCase())) continue; // repetido en la misma receta
+    if (nuevos.has(nombre.toLowerCase())) continue; 
 
     const existente = await pool.query(
       `SELECT 1 FROM ingredientes WHERE lower(nombre) = lower($1)`,
       [nombre]
     );
-    if (existente.rows.length > 0) continue; // ya está en el catálogo: no se consulta nada
+    if (existente.rows.length > 0) continue; 
 
     console.log('Consultando APIs para el ingrediente:', nombre);
 
@@ -138,4 +130,68 @@ export async function calcularIngredientesNuevos(ingredientes) {
   }
 
   return nuevos;
+}
+
+const CONV_GRAMOS = { g: 1, kg: 1000, ml: 1, l: 1000, cda: 15, cdta: 5};
+
+const CAMPOS = [
+  ['kcal', 'kcal_100g'],
+  ['proteinas_g', 'proteinas_100g'],
+  ['hidratos_g', 'hidratos_100g'],
+  ['azucares_g', 'azucares_100g'],
+  ['grasas_g', 'grasas_100g'],
+];
+
+export function calcularNutricion(ingredientes, raciones) {
+  const total = Object.fromEntries(CAMPOS.map(([salida]) => [salida, null]));
+  const sinCalcular = [];
+
+  for (const ing of ingredientes) {
+    if (ing.cantidad === null) continue;
+    
+    const unidad = ing.unidad?.toLowerCase().trim();
+    const factor = unidad === 'ud' ? (ing.gramos_por_unidad ?? undefined) : CONV_GRAMOS[unidad];
+    if (factor === undefined || ing.kcal_100g === null) {
+      sinCalcular.push(ing.nombre);
+      continue;
+    }
+
+    const gramos = ing.cantidad * factor;
+    for (const [salida, columna] of CAMPOS) {
+      if (ing[columna] == null) continue;
+      total[salida] = (total[salida] ?? 0) + (ing[columna] * gramos) / 100;  
+    }
+  }
+
+  const redondear = (valor, decimales) => valor === null ? null : Math.round(valor * 10 ** decimales) / 10 ** decimales;
+
+  const totalRedondeado = {};
+  const porRacion = {};
+  for (const [salida] of CAMPOS) {
+    const decimales = salida === 'kcal' ? 0 : 1;
+    totalRedondeado[salida] = redondear(total[salida], decimales);
+    porRacion[salida] = redondear(total[salida] === null ? null : total[salida] / raciones, decimales);
+  }
+
+  return { por_racion: porRacion, total: totalRedondeado, sin_calcular: sinCalcular};
+}
+
+async function gramosDeUnaUnidad(fdcId) {
+  try {
+    const respuesta = await fetch(
+      `https://api.nal.usda.gov/fdc/v1/food/${fdcId}?api_key=${process.env.USDA_API_KEY}`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!respuesta.ok) return null;
+
+    const { foodPortions } = await respuesta.json();
+    const medida = /\b(cup|tbsp|tablespoon|tsp|teaspoon|fl oz|oz|ounce|lb|pound|ml|liter|litre|gram|g)\b/i;
+
+    const unidad = (foodPortions ?? []).find(
+      (p) => !medida.test(p.portionDescription || p.modifier || '') && p.gramWeight > 0
+    );
+    return unidad ? Math.round((unidad.gramWeight / (unidad.amount || 1)) * 10) / 10 : null;
+  } catch {
+    return null;
+  }
 }
