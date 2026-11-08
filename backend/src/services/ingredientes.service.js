@@ -130,3 +130,45 @@ export async function calcularIngredientesNuevos(ingredientes) {
 
   return nuevos;
 }
+
+const CONV_GRAMOS = { g: 1, kg: 1000, ml: 1, l: 1000, cda: 15, cdta: 5};
+
+const CAMPOS = [
+  ['kcal', 'kcal_100g'],
+  ['proteinas_g', 'proteinas_100g'],
+  ['hidratos_g', 'hidratos_100g'],
+  ['azucares_g', 'azucares_100g'],
+  ['grasas_g', 'grasas_100g'],
+];
+
+export function calcularNutricion(ingredientes, raciones) {
+  const total = Object.fromEntries(CAMPOS.map(([salida]) => [salida, null]));
+  const sinCalcular = [];
+
+  for (const ing of ingredientes) {
+    if (ing.cantidad === null) continue;
+    
+    const factor = CONV_GRAMOS[ing.unidad?.toLowerCase().trim()];
+    if (factor === undefined || ing.kcal_100g === null) {
+      sinCalcular.push(ing.nombre);
+      continue;
+    }
+
+    const gramos = ing.cantidad * factor;
+    for (const [salida, columna] of CAMPOS) {
+      total[salida] = (total[salida] ?? 0) + (ing[columna] * gramos) / 100;  
+    }
+  }
+
+  const redondear = (valor, decimales) => valor === null ? null : Math.round(valor * 10 ** decimales) / 10 ** decimales;
+
+  const totalRedondeado = {};
+  const porRacion = {};
+  for (const [salida] of CAMPOS) {
+    const decimales = salida === 'kcal' ? 0 : 1;
+    totalRedondeado[salida] = redondear(total[salida], decimales);
+    porRacion[salida] = redondear(total[salida] === null ? null : total[salida] / raciones, decimales);
+  }
+
+  return { por_racion: porRacion, total: totalRedondeado, sin_calcular: sinCalcular};
+}
