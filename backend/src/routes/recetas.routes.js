@@ -45,6 +45,7 @@ router.get('/', async (req, res) => {
   const pagina = Number(req.query.pagina ?? 1);
   const limite = Number(req.query.limite ?? 4);
   const tiempoMax = req.query.tiempo_max === undefined ? null : Number(req.query.tiempo_max);
+  const kcalMax = req.query.kcal_max === undefined ? null : Number(req.query.kcal_max);
 
   let categorias = req.query.categoria ?? [];
   if (!Array.isArray(categorias)) categorias = [categorias];
@@ -56,6 +57,9 @@ router.get('/', async (req, res) => {
   if (tiempoMax !== null && !esEnteroPositivo(tiempoMax)) {
     return res.status(400).json({ error: 'parámetros numéricos inválidos' });
   }
+  if (kcalMax !== null && !esEnteroPositivo(kcalMax)) {
+    return res.status(400).json({ error: 'parametros numericos inválidos'})
+  }
   if (!categorias.every(esEnteroPositivo)) {
     return res.status(400).json({ error: 'categoria inválida' });
   }
@@ -64,6 +68,7 @@ router.get('/', async (req, res) => {
     q,
     categorias,
     tiempoMax,
+    kcalMax,
     pagina,
     limite: Math.min(limite, 50),
   });

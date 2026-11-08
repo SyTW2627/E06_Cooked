@@ -86,6 +86,7 @@ export async function get_caloriasIngredientes(nombre) {
       hidratos_100g: valor(mediano, /^carbohydrate/i),
       azucares_100g: valor(mediano, /^(total sugars|sugars, total)/i),
       grasas_100g: valor(mediano, /^total lipid/i),
+      gramos_por_unidad: await gramosDeUnaUnidad(mediano.fdcId),
     },
     basado_en: conKcal.length,
     ejemplo: mediano.description,
@@ -148,7 +149,8 @@ export function calcularNutricion(ingredientes, raciones) {
   for (const ing of ingredientes) {
     if (ing.cantidad === null) continue;
     
-    const factor = CONV_GRAMOS[ing.unidad?.toLowerCase().trim()];
+    const unidad = ing.unidad?.toLowerCase().trim();
+    const factor = unidad === 'ud' ? (ing.gramos_por_unidad ?? undefined) : CONV_GRAMOS[unidad];
     if (factor === undefined || ing.kcal_100g === null) {
       sinCalcular.push(ing.nombre);
       continue;
@@ -156,6 +158,7 @@ export function calcularNutricion(ingredientes, raciones) {
 
     const gramos = ing.cantidad * factor;
     for (const [salida, columna] of CAMPOS) {
+      if (ing[columna] == null) continue;
       total[salida] = (total[salida] ?? 0) + (ing[columna] * gramos) / 100;  
     }
   }
@@ -171,4 +174,24 @@ export function calcularNutricion(ingredientes, raciones) {
   }
 
   return { por_racion: porRacion, total: totalRedondeado, sin_calcular: sinCalcular};
+}
+
+async function gramosDeUnaUnidad(fdcId) {
+  try {
+    const respuesta = await fetch(
+      `https://api.nal.usda.gov/fdc/v1/food/${fdcId}?api_key=${process.env.USDA_API_KEY}`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!respuesta.ok) return null;
+
+    const { foodPortions } = await respuesta.json();
+    const medida = /\b(cup|tbsp|tablespoon|tsp|teaspoon|fl oz|oz|ounce|lb|pound|ml|liter|litre|gram|g)\b/i;
+
+    const unidad = (foodPortions ?? []).find(
+      (p) => !medida.test(p.portionDescription || p.modifier || '') && p.gramWeight > 0
+    );
+    return unidad ? Math.round((unidad.gramWeight / (unidad.amount || 1)) * 10) / 10 : null;
+  } catch {
+    return null;
+  }
 }
