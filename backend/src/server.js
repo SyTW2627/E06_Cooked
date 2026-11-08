@@ -5,7 +5,7 @@ import recetasRoutes from './routes/recetas.routes.js';
 import categoriasRoutes from './routes/categorias.routes.js';
 import usuariosRoutes from './routes/usuario.routes.js';
 import cors from 'cors';
-import resenasRoutes from './routes/resenas.routes.js'
+import resenasRoutes from './routes/resenas.routes.js';
 import socialRoutes from './routes/social.routes.js';
 
 const app = express();

@@ -45,6 +45,7 @@ router.get('/', async (req, res) => {
   const pagina = Number(req.query.pagina ?? 1);
   const limite = Number(req.query.limite ?? 4);
   const tiempoMax = req.query.tiempo_max === undefined ? null : Number(req.query.tiempo_max);
+  const kcalMax = req.query.kcal_max === undefined ? null : Number(req.query.kcal_max);
 
   let categorias = req.query.categoria ?? [];
   if (!Array.isArray(categorias)) categorias = [categorias];
@@ -56,6 +57,9 @@ router.get('/', async (req, res) => {
   if (tiempoMax !== null && !esEnteroPositivo(tiempoMax)) {
     return res.status(400).json({ error: 'parámetros numéricos inválidos' });
   }
+  if (kcalMax !== null && !esEnteroPositivo(kcalMax)) {
+    return res.status(400).json({ error: 'parametros numericos inválidos'})
+  }
   if (!categorias.every(esEnteroPositivo)) {
     return res.status(400).json({ error: 'categoria inválida' });
   }
@@ -64,6 +68,7 @@ router.get('/', async (req, res) => {
     q,
     categorias,
     tiempoMax,
+    kcalMax,
     pagina,
     limite: Math.min(limite, 50),
   });
@@ -170,12 +175,15 @@ router.put('/:id', requerirAutenticacion, async (req, res) => {
       return res.status(403).json({error: 'Solo el autor puede editar su receta'});
     }
     res.json({id});
-  } catch (error) {
-    if (error.codigo === 'INGREDIENTE_NO_EXISTE') {
-      return res.status(400).json({error: `El ingrediente "${error.ingrediente}" no existe en el catalogo`,});
+    } catch (error) {
+      if (error.codigo === 'INGREDIENTE_NO_EXISTE') {
+        return res.status(400).json({error: `"${error.ingrediente}" no parece un ingrediente válido`,});
+      }
+      if (error.codigo === 'SERVICIO_NO_DISPONIBLE') {
+        return res.status(503).json({error: 'No se pudo comprobar un ingrediente ahora mismo. Inténtalo de nuevo en unos minutos.',});
+      }
+      throw error;
     }
-    throw error;
-  }
 });
 
 export default router;
