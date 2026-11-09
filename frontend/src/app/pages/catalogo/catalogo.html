@@ -1,75 +1,110 @@
-@let f = filtros();
-@let e = estado();
+<app-navbar />
 
-<header class="cabecera">
-  <h1>Recetas</h1>
-  <div class="buscador">
-    <input
-      #buscador
-      type="search"
-      placeholder="Buscar por nombre"
-      [value]="f.q"
-      (keyup.enter)="buscar(buscador.value)"
-    />
-    <button type="button" (click)="buscar(buscador.value)">Buscar</button>
-  </div>
-</header>
+<main class="catalogo">
+  <header class="catalogo__cabecera">
+    <h1>Recetas</h1>
 
-<section class="filtros">
-  <ul class="chips">
-    @for (c of categorias(); track c.id) {
-      <li>
-        <button
-          type="button"
-          class="chip"
-          [class.chip--activo]="f.categorias.includes(c.id)"
-          [attr.aria-pressed]="f.categorias.includes(c.id)"
-          (click)="alternarCategoria(c.id)"
-        >
-          {{ c.nombre }}
-        </button>
-        
-      </li>
-    }
-  </ul>
+    <div class="catalogo__buscador">
+      <input
+        #buscador
+        type="search"
+        placeholder="Buscar por nombre"
+        aria-label="Buscar recetas por nombre"
+        [value]="filtros().q"
+        (keyup.enter)="buscar(buscador.value)"
+      />
+      <button type="button" (click)="buscar(buscador.value)">Buscar</button>
+    </div>
+  </header>
 
-  <label class="tiempo">
-    Tiempo
-    <select #tiempo (change)="cambiarTiempo(tiempo.value)">
-      @for (op of opcionesTiempo; track op.valor) {
-        <option [value]="op.valor" [selected]="f.tiempoMax === op.valor">{{ op.texto }}</option>
+  <section class="catalogo__filtros">
+    <ul class="catalogo__categorias">
+      @for (c of categorias(); track c.id) {
+        <li>
+          <button
+            type="button"
+            class="catalogo__chip"
+            [class.catalogo__chip--activo]="filtros().categorias.includes(c.id)"
+            [attr.aria-pressed]="filtros().categorias.includes(c.id)"
+            (click)="alternarCategoria(c.id)"
+          >
+            {{ c.nombre }}
+          </button>
+        </li>
       }
-    </select>
-  </label>
-</section>
+    </ul>
 
-@if (e.cargando) {
-  <p class="aviso">Cargando recetas…</p>
-} @else if (e.error) {
-  <p class="aviso aviso--error">{{ e.error }}</p>
-} @else if (e.datos; as d) {
-  @if (d.items.length === 0) {
-    <div class="aviso">
+    <label class="catalogo__tiempo">
+      Tiempo
+      <select #tiempo (change)="cambiarTiempo(tiempo.value)">
+        @for (op of opcionesTiempo; track op.valor) {
+          <option [value]="op.valor" [selected]="filtros().tiempoMax === op.valor">{{ op.texto }}</option>
+        }
+      </select>
+    </label>
+  </section>
+
+    @if (hayFiltros()) {
+    <ul class="catalogo__activos" aria-label="Filtros aplicados">
+      @if (filtros().q) {
+        <li>
+          <button type="button" (click)="buscar('')" aria-label="Quitar la búsqueda">
+            Búsqueda: «{{ filtros().q }}» <span aria-hidden="true">×</span>
+          </button>
+        </li>
+      }
+
+      @for (id of filtros().categorias; track id) {
+        <li>
+          <button type="button" (click)="alternarCategoria(id)" [attr.aria-label]="'Quitar ' + nombreCategoria(id)">
+            {{ nombreCategoria(id) }} <span aria-hidden="true">×</span>
+          </button>
+        </li>
+      }
+
+      @if (filtros().tiempoMax) {
+        <li>
+          <button type="button" (click)="cambiarTiempo('')" aria-label="Quitar el filtro de tiempo">
+            {{ textoTiempo() }} <span aria-hidden="true">×</span>
+          </button>
+        </li>
+      }
+
+      <li>
+        <button type="button" class="catalogo__quitar-todos" (click)="limpiar()">Quitar todos</button>
+      </li>
+    </ul>
+  }
+  
+  @if (cargando()) {
+    <p class="catalogo__aviso">Cargando recetas…</p>
+  } @else if (error()) {
+    <p class="catalogo__aviso catalogo__aviso--error">{{ error() }}</p>
+  } @else if (recetas().length === 0) {
+    <div class="catalogo__aviso">
       <p>No hay recetas que coincidan con tu búsqueda.</p>
-      <button type="button" (click)="limpiar()">Quitar filtros</button>
+      <button type="button" class="catalogo__boton" (click)="limpiar()">Quitar filtros</button>
     </div>
   } @else {
-    <p class="total">{{ d.total }} {{ d.total === 1 ? 'receta' : 'recetas' }}</p>
+    <p class="catalogo__total">{{ total() }} {{ total() === 1 ? 'receta' : 'recetas' }}</p>
 
-    <ul class="rejilla">
-      @for (r of d.items; track r.id) {
+    <ul class="catalogo__rejilla">
+      @for (r of recetas(); track r.id) {
         <li>
-          <a class="tarjeta" [routerLink]="['/recetas', r.id]">
-            @if (r.imagen_url) {
-              <img [src]="r.imagen_url" [alt]="r.titulo" />
-            } @else {
-              <div class="tarjeta__sin-imagen" aria-hidden="true">🍽️</div>
-            }
+          <a class="catalogo__tarjeta" [routerLink]="['/recetas', r.id]">
+            <div class="catalogo__imagen">
+              @if (r.imagen_url) {
+                <img [src]="r.imagen_url" [alt]="r.titulo" />
+              } @else {
+                <span aria-hidden="true">🍽️</span>
+              }
+            </div>
+
             <h2>{{ r.titulo }}</h2>
-            <p class="tarjeta__meta">
-              {{ r.tiempo_preparacion_min }} min, {{ etiquetaDificultad[r.dificultad] }}
+            <p class="catalogo__meta">
+              {{ r.tiempo_preparacion_min }} min · {{ etiquetaDificultad[r.dificultad] }}
               @if (r.num_resenas > 0) {
-                , ★ {{ r.valoracion_media.toFixed(1) }}
+                · ★ {{ r.valoracion_media.toFixed(1) }}
               }
             </p>
           </a>
@@ -77,17 +112,16 @@
       }
     </ul>
 
-    @let paginas = totalPaginas(d);
-    @if (paginas > 1) {
-      <nav class="paginador">
-        <button type="button" [disabled]="f.pagina <= 1" (click)="irAPagina(f.pagina - 1)">
+    @if (totalPaginas() > 1) {
+      <nav class="catalogo__paginador" aria-label="Paginación">
+        <button type="button" class="catalogo__boton" [disabled]="filtros().pagina <= 1" (click)="irAPagina(filtros().pagina - 1)">
           ← Anterior
         </button>
-        <span>Página {{ f.pagina }} de {{ paginas }}</span>
-        <button type="button" [disabled]="f.pagina >= paginas" (click)="irAPagina(f.pagina + 1)">
+        <span>Página {{ filtros().pagina }} de {{ totalPaginas() }}</span>
+        <button type="button" class="catalogo__boton" [disabled]="filtros().pagina >= totalPaginas()" (click)="irAPagina(filtros().pagina + 1)">
           Siguiente →
         </button>
       </nav>
     }
   }
-}
+</main>

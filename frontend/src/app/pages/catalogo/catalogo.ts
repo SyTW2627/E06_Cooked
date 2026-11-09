@@ -1,42 +1,36 @@
-import { Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
-import { catchError, map, of, startWith, switchMap } from 'rxjs';
-import {
-  Categoria, ETIQUETA_DIFICULTAD, FiltrosCatalogo, Pagina, RecetaResumen,
-} from '../../models/catalogo';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { Navbar } from '../../components/navbar/navbar';
+import { Categoria, ETIQUETA_DIFICULTAD, FiltrosCatalogo, RecetaResumen } from '../../models/catalogo';
 import { CategoriasService } from '../../services/categorias.service';
 import { RecetasService } from '../../services/recetas.service';
 
-interface Estado {
-  cargando: boolean;
-  error: string | null;
-  datos: Pagina<RecetaResumen> | null;
-}
-
-// Convierte los parámetros de la URL en un objeto de filtros limpio
-function leerFiltros(p: ParamMap): FiltrosCatalogo {
-  return {
-    q: p.get('q') ?? '',
-    categorias: p.getAll('categoria').map(Number).filter((n) => Number.isInteger(n) && n > 0),
-    tiempoMax: p.get('tiempo_max') ?? '',
-    pagina: Number(p.get('pagina')) || 1,
-  };
-}
-
 @Component({
   selector: 'app-catalogo',
-  imports: [RouterLink],
+  imports: [RouterLink, Navbar],
   templateUrl: './catalogo.html',
   styleUrl: './catalogo.scss',
 })
-export class Catalogo {
+export class Catalogo implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private recetas = inject(RecetasService);
+  private recetasService = inject(RecetasService);
+  private categoriasService = inject(CategoriasService);
 
-  readonly etiquetaDificultad = ETIQUETA_DIFICULTAD;
-  readonly opcionesTiempo = [
+  // Lo que se muestra en pantalla
+  recetas = signal<RecetaResumen[]>([]);
+  categorias = signal<Categoria[]>([]);
+  total = signal(0);
+  totalPaginas = signal(1);
+  cargando = signal(true);
+  error = signal('');
+
+  // Los filtros actuales (se leen de la URL)
+  filtros = signal<FiltrosCatalogo>({ q: '', categorias: [], tiempoMax: '', pagina: 1 });
+
+  etiquetaDificultad = ETIQUETA_DIFICULTAD;
+
+  opcionesTiempo = [
     { valor: '', texto: 'Cualquier tiempo' },
     { valor: '15', texto: 'Hasta 15 min' },
     { valor: '30', texto: 'Hasta 30 min' },
@@ -44,35 +38,42 @@ export class Catalogo {
     { valor: '60', texto: 'Hasta 1 hora' },
   ];
 
-  readonly categorias = toSignal(
-    inject(CategoriasService).listar().pipe(catchError(() => of([] as Categoria[]))),
-    { initialValue: [] as Categoria[] }, 
-  );
+  ngOnInit(): void {
+    this.categoriasService.listar().subscribe({
+      next: (lista) => this.categorias.set(lista),
+      error: () => this.categorias.set([]),
+    });
 
-  private readonly filtros$ = this.route.queryParamMap.pipe(map(leerFiltros));
+    this.route.queryParamMap.subscribe((params) => {
+      this.filtros.set({
+        q: params.get('q') ?? '',
+        categorias: params.getAll('categoria').map(Number).filter((n) => Number.isInteger(n) && n > 0),
+        tiempoMax: params.get('tiempo_max') ?? '',
+        pagina: Number(params.get('pagina')) || 1,
+      });
+      this.cargarRecetas();
+    });
+  }
 
-  // Los filtros actuales, para pintar los controles
-  readonly filtros = toSignal(this.filtros$, { requireSync: true });
+  cargarRecetas(): void {
+    this.cargando.set(true);
+    this.error.set('');
 
-  // El resultado del listado: se vuelve a pedir cada vez que cambian los filtros
-  readonly estado = toSignal(
-    this.filtros$.pipe(
-      switchMap((f) =>
-        this.recetas.listar(f).pipe(
-          map((datos): Estado => ({ cargando: false, error: null, datos })),
-          catchError(() =>
-            of<Estado>({ cargando: false, error: 'No se pudo cargar el catálogo', datos: null }),
-          ),
-          startWith<Estado>({ cargando: true, error: null, datos: null }),
-        ),
-      ),
-    ),
-    { initialValue: { cargando: true, error: null, datos: null } as Estado },
-  );
+    this.recetasService.listar(this.filtros()).subscribe({
+      next: (pagina) => {
+        this.recetas.set(pagina.items);
+        this.total.set(pagina.total);
+        this.totalPaginas.set(Math.max(1, Math.ceil(pagina.total / pagina.limite)));
+        this.cargando.set(false);
+      },
+      error: () => {
+        this.error.set('No se pudo cargar el catálogo');
+        this.cargando.set(false);
+      },
+    });
+  }
 
-  // Cambiar un filtro = cambiar la URL. Con 'merge' se conservan los demás parámetros,
-  // y un valor null elimina ese parámetro de la URL.
-  private navegar(cambios: Params) {
+  private navegar(cambios: Params): void {
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: cambios,
@@ -80,30 +81,39 @@ export class Catalogo {
     });
   }
 
-  // Todo cambio de filtro vuelve a la página 1 (pagina: null)
-  buscar(texto: string) {
+  buscar(texto: string): void {
     this.navegar({ q: texto.trim() || null, pagina: null });
   }
 
-  cambiarTiempo(valor: string) {
+  cambiarTiempo(valor: string): void {
     this.navegar({ tiempo_max: valor || null, pagina: null });
   }
 
-  alternarCategoria(id: number) {
+  alternarCategoria(id: number): void {
     const actuales = this.filtros().categorias;
     const nuevas = actuales.includes(id) ? actuales.filter((c) => c !== id) : [...actuales, id];
     this.navegar({ categoria: nuevas.length ? nuevas : null, pagina: null });
   }
 
-  irAPagina(n: number) {
+  irAPagina(n: number): void {
     this.navegar({ pagina: n > 1 ? n : null });
   }
 
-  limpiar() {
-    this.router.navigate([], { relativeTo: this.route }); // sin queryParams: los descarta todos
+  limpiar(): void {
+    this.router.navigate([], { relativeTo: this.route });
   }
 
-  totalPaginas(d: Pagina<RecetaResumen>) {
-    return Math.max(1, Math.ceil(d.total / d.limite));
+  hayFiltros(): boolean {
+    const f = this.filtros();
+    return f.q !== '' || f.categorias.length > 0 || f.tiempoMax !== '';
+  }
+
+  nombreCategoria(id: number): string {
+    return this.categorias().find((c) => c.id === id)?.nombre ?? 'Categoría';
+  }
+
+  textoTiempo(): string {
+    const valor = this.filtros().tiempoMax;
+    return this.opcionesTiempo.find((o) => o.valor === valor)?.texto ?? `Hasta ${valor} min`;
   }
 }
