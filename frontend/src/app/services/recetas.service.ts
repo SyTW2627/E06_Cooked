@@ -10,7 +10,30 @@ export class RecetasService {
   obtener(id: number) {
     return this.http.get<Receta>(`/api/recetas/${id}`);
   }
+  
+  subirImagen(id: number, archivo: File) {
+    const formulario = new FormData();
+    formulario.append('imagen', archivo);
 
+    const token = localStorage.getItem('token');
+    let headers = new HttpHeaders();
+
+    if (token) {
+      headers = headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    return this.http.post<{
+      message: string;
+      receta: {
+        id: number;
+        imagen_url: string;
+      };
+    }>(
+      `/api/recetas/${id}/imagen`,
+      formulario,
+      { headers }
+    );
+  }
   listar(f: FiltrosCatalogo) {
     let params = new HttpParams().set('pagina', f.pagina).set('limite', 4);
     if (f.q) params = params.set('q', f.q);
