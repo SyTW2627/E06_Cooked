@@ -1,3 +1,24 @@
+export interface IngredienteReceta {
+  id: number;
+  nombre: string;
+  cantidad: number | null;
+  unidad: string | null;
+}
+
+export interface Valores {
+  kcal: number | null;
+  proteinas_g: number | null;
+  hidratos_g: number | null;
+  azucares_g: number | null;
+  grasas_g: number | null;
+}
+
+export interface Nutricion {
+  por_racion: Valores;
+  total: Valores;
+  sin_calcular: string[];
+}
+
 export interface Receta {
   id: number;
   titulo: string;
@@ -10,7 +31,8 @@ export interface Receta {
   num_resenas: number;
   creado_en: string;
   autor: { id: number | null; nombre_visible: string | null; avatar_url: string | null };
-  ingredientes: { id: number; nombre: string; cantidad: number | null; unidad: string | null }[];
+  ingredientes: IngredienteReceta[];
   pasos: { numero: number; instruccion: string }[];
   categorias: { id: number; nombre: string }[];
+  nutricion: Nutricion;
 }
