@@ -1,49 +1,71 @@
-import { Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, map, of, startWith, switchMap } from 'rxjs';
-import { Receta } from '../../models/receta';
+import { Navbar } from '../../components/navbar/navbar';
+import { IngredienteReceta, Receta } from '../../models/receta';
 import { RecetasService } from '../../services/recetas.service';
-
-interface Estado {
-  cargando: boolean;
-  error: string | null;
-  receta: Receta | null;
-}
 
 @Component({
   selector: 'app-receta-detalle',
-  imports: [RouterLink],
+  imports: [RouterLink, Navbar],
   templateUrl: './receta-detalle.html',
   styleUrl: './receta-detalle.scss',
 })
-export class RecetaDetalle {
+export class RecetaDetalle implements OnInit {
   private route = inject(ActivatedRoute);
-  private recetas = inject(RecetasService);
+  private recetasService = inject(RecetasService);
 
-  readonly dificultades: Record<string, string> = {
+  receta = signal<Receta | null>(null);
+  cargando = signal(true);
+  error = signal('');
+
+  racionesElegidas = signal<number | null>(null);
+
+  dificultades: Record<string, string> = {
     facil: 'Fácil',
     media: 'Media',
     dificil: 'Difícil',
   };
 
-  readonly estado = toSignal(
-    this.route.paramMap.pipe(
-      map((params) => Number(params.get('id'))),
-      switchMap((id) =>
-        this.recetas.obtener(id).pipe(
-          map((receta): Estado => ({ cargando: false, error: null, receta })),
-          catchError((err) =>
-            of<Estado>({
-              cargando: false,
-              error: err.status === 404 ? 'Receta no encontrada' : 'No se pudo cargar la receta',
-              receta: null,
-            }),
-          ),
-          startWith<Estado>({ cargando: true, error: null, receta: null }),
-        ),
-      ),
-    ),
-    { initialValue: { cargando: true, error: null, receta: null } as Estado },
-  );
+  ngOnInit(): void {
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+
+    this.recetasService.obtener(id).subscribe({
+      next: (receta) => {
+        this.receta.set(receta);
+        this.cargando.set(false);
+      },
+      error: (err) => {
+        this.error.set(err.status === 404 ? 'Receta no encontrada' : 'No se pudo cargar la receta');
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  raciones(r: Receta): number {
+    return this.racionesElegidas() ?? r.raciones;
+  }
+
+  cambiarRaciones(r: Receta, paso: number): void {
+    this.racionesElegidas.set(Math.min(100, Math.max(1, this.raciones(r) + paso)));
+  }
+
+  cantidad(i: IngredienteReceta, r: Receta): string {
+    if (i.cantidad === null) return '';
+    const escalada = (i.cantidad * this.raciones(r)) / r.raciones;
+    const numero = escalada.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+    return `${numero} ${i.unidad ?? ''}`.trim();
+  }
+
+  nutrientes(r: Receta): { etiqueta: string; texto: string }[] {
+    const p = r.nutricion.por_racion;
+    const dato = (v: number | null, unidad = '') =>
+      v === null ? '–' : `~${v.toLocaleString('es-ES')}${unidad}`;
+
+    return [
+      { etiqueta: 'kcal', texto: dato(p.kcal) },
+      { etiqueta: 'proteínas', texto: dato(p.proteinas_g, ' g') },
+      { etiqueta: 'hidratos', texto: dato(p.hidratos_g, ' g') },
+      { etiqueta: 'grasas', texto: dato(p.grasas_g, ' g') },
+    ];
+  }
 }
