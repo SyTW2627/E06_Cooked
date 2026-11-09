@@ -14,14 +14,20 @@ import { Navbar } from '../../components/navbar/navbar';
 import { UsuarioPerfil } from '../../models/usuario';
 import { UsuarioService } from '../../services/usuario.service';
 import { AuthService } from '../../services/auth.service';
+import { PanelSocial } from '../../components/panel-social/panel-social';
+
 
 @Component({
-  imports: [Navbar, ReactiveFormsModule],
+  imports: [Navbar, ReactiveFormsModule, PanelSocial],
   selector: 'app-perfil',
   styleUrl: './perfil.scss',
   templateUrl: './perfil.html',
 })
 export class Perfil implements OnInit {
+  readonly subiendoAvatar = signal(false);
+  readonly errorAvatar = signal('');
+  readonly mensajeAvatar = signal('');
+
   private usuarios = inject(UsuarioService);
   private auth = inject(AuthService);
   private router = inject(Router);
@@ -49,7 +55,7 @@ export class Perfil implements OnInit {
         Validators.pattern(/^[a-zA-Z0-9_.-]{3,50}$/),
       ],
     ],
-    avatar_url: ['', [Validators.maxLength(2048)]],
+
   });
 
   readonly editandoContrasena = signal(false);
@@ -102,7 +108,7 @@ export class Perfil implements OnInit {
     this.formPerfil.reset({
       nombre_visible: usuario.nombre_visible,
       nombre_usuario: usuario.nombre_usuario,
-      avatar_url: usuario.avatar_url ?? '',
+
     });
 
     this.errorEdicion.set('');
@@ -129,7 +135,6 @@ export class Perfil implements OnInit {
     const cambios = {
       nombre_visible: valores.nombre_visible.trim(),
       nombre_usuario: valores.nombre_usuario.trim().toLowerCase(),
-      avatar_url: valores.avatar_url.trim(),
     };
 
     this.formPerfil.setValue(cambios);
@@ -144,10 +149,7 @@ export class Perfil implements OnInit {
 
     this.guardandoPerfil.set(true);
 
-    this.usuarios.actualizarMiPerfil({
-      ...cambios,
-      avatar_url: cambios.avatar_url || null,
-    })
+    this.usuarios.actualizarMiPerfil(cambios)
       .pipe(takeUntilDestroyed(this.destruccion))
       .subscribe({
         next: (respuesta) => {
@@ -179,6 +181,9 @@ export class Perfil implements OnInit {
           );
         },
       });
+
+
+
   }
 
   abrirCambioContrasena(): void {
@@ -225,7 +230,7 @@ export class Perfil implements OnInit {
       return;
     }
 
-    if (longitudNueva < 5 || longitudNueva > 128) {
+    if (longitudNueva < 5 || longitudNueva > 18) {
       this.errorContrasena.set(
         'La nueva contraseña debe tener entre 5 y 128 caracteres.'
       );
@@ -282,6 +287,63 @@ export class Perfil implements OnInit {
           );
         },
       });
+  }
+  seleccionarAvatar(evento: Event): void {
+  const input = evento.target as HTMLInputElement;
+  const archivo = input.files?.[0];
+
+  input.value = '';
+
+  if (
+    !archivo ||
+    this.subiendoAvatar() ||
+    this.editandoPerfil() ||
+    this.editandoContrasena()
+  ) {
+    return;
+  }
+
+  this.errorAvatar.set('');
+  this.mensajeAvatar.set('');
+
+  if (archivo.size > 2 * 1024 * 1024) {
+    this.errorAvatar.set('La imagen no puede superar los 2 MB.');
+    return;
+  }
+
+  this.subiendoAvatar.set(true);
+
+  this.usuarios.subirAvatar(archivo)
+    .pipe(takeUntilDestroyed(this.destruccion))
+    .subscribe({
+      next: respuesta => {
+        this.usuario.set(respuesta.usuario);
+
+        localStorage.setItem(
+          'usuario',
+          JSON.stringify(respuesta.usuario)
+        );
+
+        this.subiendoAvatar.set(false);
+        this.mensajeAvatar.set('Foto actualizada correctamente.');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.subiendoAvatar.set(false);
+
+        if (error.status === 401) {
+          this.cerrarSesionCaducada();
+          return;
+        }
+
+        const mensaje = error.error?.error;
+
+        this.errorAvatar.set(
+          typeof mensaje === 'string'
+            ? mensaje
+            : 'No se ha podido subir la imagen. Inténtalo de nuevo.'
+        );
+      }
+    });
   }
   private cerrarSesionCaducada(): void {
     this.auth.logout();

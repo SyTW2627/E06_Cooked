@@ -31,7 +31,7 @@ export class UsuarioService {
   }
 
   // Gestion de contraseña
-  cambiarContrasena(datos: CambioContrasena): 
+  cambiarContrasena(datos: CambioContrasena):
     Observable<CambioContrasenaRespuesta> {
     const { contrasena_actual, contrasena_nueva } = datos;
       return this.http.patch<CambioContrasenaRespuesta>(
@@ -39,6 +39,17 @@ export class UsuarioService {
         { contrasena_actual, contrasena_nueva },
         { headers: this.obtenerCabeceras() }
       );
+  }
+
+  subirAvatar(archivo: File): Observable<PerfilRespuesta> {
+    const formulario = new FormData();
+    formulario.append('avatar', archivo);
+
+    return this.http.post<PerfilRespuesta>(
+      `${this.apiUrl}/me/avatar`,
+      formulario,
+      { headers: this.obtenerCabeceras() }
+    );
   }
 
   private obtenerCabeceras(): HttpHeaders {

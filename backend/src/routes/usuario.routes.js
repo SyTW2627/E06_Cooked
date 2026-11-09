@@ -1,6 +1,13 @@
 import { Router } from 'express';
 import {pool} from '../db.js';
 import argon2 from 'argon2';
+import { unlink } from 'node:fs/promises';
+
+import {
+    recibirAvatar,
+    guardarAvatar
+} from '../middleware/avatar.middleware.js';
+
 
 import {
     requerirAutenticacion
@@ -296,5 +303,65 @@ router.patch('/me/contrasena', requerirAutenticacion, async (req, res, next) => 
         return next(error);
     }
 });
+
+// Carga de imagen de avatar
+router.post(
+    '/me/avatar',
+    requerirAutenticacion,
+    recibirAvatar,
+    guardarAvatar,
+    async (req, res, next) => {
+        let usuario;
+
+        try {
+            const resultado = await pool.query(
+                `UPDATE public.usuarios
+                 SET avatar_url = $1,
+                     actualizado_en = CURRENT_TIMESTAMP
+                 WHERE id = $2
+                 RETURNING id, correo, nombre_usuario, nombre_visible,
+                           avatar_url, creado_en, actualizado_en`,
+                [
+                    req.avatarGuardado.url,
+                    req.usuario.id
+                ]
+            );
+
+            usuario = resultado.rows[0];
+        } catch (error) {
+            // Si falla PostgreSQL, retiramos el archivo recién creado.
+            await unlink(req.avatarGuardado.ruta).catch(
+                errorLimpieza => {
+                    console.error(
+                        'No se pudo retirar el avatar:',
+                        errorLimpieza.message
+                    );
+                }
+            );
+
+            return next(error);
+        }
+
+        if (!usuario) {
+            await unlink(req.avatarGuardado.ruta).catch(
+                errorLimpieza => {
+                    console.error(
+                        'No se pudo retirar el avatar:',
+                        errorLimpieza.message
+                    );
+                }
+            );
+
+            return res.status(404).json({
+                error: 'No se ha encontrado tu perfil.'
+            });
+        }
+
+        return res.status(200).json({
+            message: 'Avatar actualizado correctamente.',
+            usuario
+        });
+    }
+);
 
 export default router;

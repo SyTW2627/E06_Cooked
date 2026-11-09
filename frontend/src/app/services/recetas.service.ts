@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Receta } from '../models/receta';
 import { FiltrosCatalogo, Pagina, RecetaResumen } from '../models/catalogo';
