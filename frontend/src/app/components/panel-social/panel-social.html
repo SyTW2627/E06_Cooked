@@ -1,0 +1,301 @@
+<section class="social" aria-labelledby="titulo-social">
+  <header class="social__cabecera">
+    <div>
+      <h2 id="titulo-social">Mi comunidad</h2>
+      <p>Comparte tu pasión por la cocina con otros cookers.</p>
+    </div>
+
+    <button
+      type="button"
+      class="social__boton social__boton--secundario"
+      [disabled]="cargando() || procesando() || buscando()"
+      (click)="actualizar()"
+    >
+      Actualizar
+    </button>
+  </header>
+
+  <nav class="social__navegacion" aria-label="Secciones de comunidad">
+    <button
+      type="button"
+      [class.social__activo]="vista() === 'amigos'"
+      [attr.aria-pressed]="vista() === 'amigos'"
+      (click)="cambiarVista('amigos')"
+    >
+      Amigos · {{ amigos().length }}
+    </button>
+
+    <button
+      type="button"
+      [class.social__activo]="vista() === 'buscar'"
+      [attr.aria-pressed]="vista() === 'buscar'"
+      (click)="cambiarVista('buscar')"
+    >
+      + Añadir amigos
+    </button>
+
+    <button
+      type="button"
+      [class.social__activo]="vista() === 'solicitudes'"
+      [attr.aria-pressed]="vista() === 'solicitudes'"
+      (click)="cambiarVista('solicitudes')"
+    >
+      Solicitudes · {{ recibidas().length }}
+    </button>
+
+    <button
+      type="button"
+      [class.social__activo]="vista() === 'recetas'"
+      [attr.aria-pressed]="vista() === 'recetas'"
+      (click)="cambiarVista('recetas')"
+    >
+      Recetas recibidas · {{ recetas().length }}
+    </button>
+  </nav>
+
+  @if (mensaje()) {
+    <p class="social__mensaje" role="status">{{ mensaje() }}</p>
+  }
+
+  @if (error()) {
+    <p class="social__error" role="alert">{{ error() }}</p>
+  }
+
+  @if (procesando()) {
+    <p role="status">Guardando cambios…</p>
+  }
+
+  @if (cargando()) {
+    <p role="status">Actualizando tu comunidad…</p>
+  } @else {
+    @switch (vista()) {
+      @case ('amigos') {
+        <h3>Mis amigos</h3>
+
+        <ul class="social__lista">
+          @for (amigo of amigos(); track amigo.amistad_id) {
+            <li class="social__persona">
+              <img
+                class="social__avatar"
+                [src]="amigo.avatar_url || '/images/avatar-default.svg'"
+                (error)="usarAvatarPredeterminado($event)"
+                alt=""
+                width="48"
+                height="48"
+              />
+
+              <div class="social__identidad">
+                <strong>{{ amigo.nombre_visible }}</strong>
+                <p>&#64;{{ amigo.nombre_usuario }}</p>
+              </div>
+
+              <button
+                type="button"
+                class="social__boton social__boton--secundario"
+                [disabled]="procesando() || buscando()"
+                [attr.aria-label]="'Eliminar amistad con ' + amigo.nombre_visible"
+                (click)="eliminarAmigo(amigo)"
+              >
+                Eliminar
+              </button>
+            </li>
+          } @empty {
+            <li class="social__vacio">
+              Todavía no tienes amigos. Busca otros cookers en «Añadir amigos».
+            </li>
+          }
+        </ul>
+      }
+
+      @case ('buscar') {
+        <h3>Encuentra otros cookers</h3>
+
+        <form
+          class="social__buscador"
+          (submit)="$event.preventDefault(); buscarUsuarios()"
+        >
+          <label for="buscar-cooker">Nombre o nombre de usuario</label>
+
+          <div class="social__busqueda">
+            <input
+              id="buscar-cooker"
+              type="search"
+              [formControl]="textoBusqueda"
+              [readonly]="buscando() || procesando()"
+              minlength="2"
+              maxlength="100"
+              placeholder="Busca un usuario…"
+            />
+
+            <button
+              type="submit"
+              class="social__boton"
+              [disabled]="buscando() || procesando()"
+            >
+              {{ buscando() ? 'Buscando…' : 'Buscar' }}
+            </button>
+          </div>
+        </form>
+
+        @if (errorBusqueda()) {
+          <p class="social__error" role="alert">{{ errorBusqueda() }}</p>
+        }
+
+        @if (busquedaRealizada()) {
+          <ul class="social__lista">
+            @for (usuario of resultados(); track usuario.id) {
+              <li class="social__persona">
+                <img
+                  class="social__avatar"
+                  [src]="usuario.avatar_url || '/images/avatar-default.svg'"
+                  (error)="usarAvatarPredeterminado($event)"
+                  alt=""
+                  width="48"
+                  height="48"
+                />
+
+                <div class="social__identidad">
+                  <strong>{{ usuario.nombre_visible }}</strong>
+                  <p>&#64;{{ usuario.nombre_usuario }}</p>
+                </div>
+
+                @switch (usuario.relacion) {
+                  @case ('ninguna') {
+                    <button
+                      type="button"
+                      class="social__boton"
+                      [disabled]="procesando() || buscando()"
+                      (click)="enviarSolicitud(usuario)"
+                    >
+                      Añadir amigo
+                    </button>
+                  }
+                  @case ('amigo') {
+                    <span class="social__estado">Ya sois amigos</span>
+                  }
+                  @case ('enviada') {
+                    <span class="social__estado">Solicitud enviada</span>
+                  }
+                  @case ('recibida') {
+                    <button
+                      type="button"
+                      class="social__boton social__boton--secundario"
+                      (click)="cambiarVista('solicitudes')"
+                    >
+                      Ver solicitud
+                    </button>
+                  }
+                }
+              </li>
+            } @empty {
+              <li class="social__vacio">No se encontraron usuarios.</li>
+            }
+          </ul>
+        }
+      }
+
+      @case ('solicitudes') {
+        <h3>Recibidas</h3>
+
+        <ul class="social__lista">
+          @for (solicitud of recibidas(); track solicitud.id) {
+            <li class="social__persona">
+              <img
+                class="social__avatar"
+                [src]="solicitud.avatar_url || '/images/avatar-default.svg'"
+                (error)="usarAvatarPredeterminado($event)"
+                alt=""
+                width="48"
+                height="48"
+              />
+
+              <div class="social__identidad">
+                <strong>{{ solicitud.nombre_visible }}</strong>
+                <p>&#64;{{ solicitud.nombre_usuario }}</p>
+              </div>
+
+              <div class="social__acciones">
+                <button
+                  type="button"
+                  class="social__boton"
+                  [disabled]="procesando() || buscando()"
+                  (click)="aceptarSolicitud(solicitud)"
+                >
+                  Aceptar
+                </button>
+
+                <button
+                  type="button"
+                  class="social__boton social__boton--secundario"
+                  [disabled]="procesando() || buscando()"
+                  (click)="eliminarSolicitud(solicitud)"
+                >
+                  Rechazar
+                </button>
+              </div>
+            </li>
+          } @empty {
+            <li class="social__vacio">No tienes solicitudes recibidas.</li>
+          }
+        </ul>
+
+        <h3>Enviadas</h3>
+
+        <ul class="social__lista">
+          @for (solicitud of enviadas(); track solicitud.id) {
+            <li class="social__persona">
+              <div class="social__identidad">
+                <strong>{{ solicitud.nombre_visible }}</strong>
+                <p>&#64;{{ solicitud.nombre_usuario }}</p>
+              </div>
+
+              <button
+                type="button"
+                class="social__boton social__boton--secundario"
+                [disabled]="procesando() || buscando()"
+                (click)="eliminarSolicitud(solicitud)"
+              >
+                Cancelar solicitud
+              </button>
+            </li>
+          } @empty {
+            <li class="social__vacio">No tienes solicitudes enviadas.</li>
+          }
+        </ul>
+      }
+
+      @case ('recetas') {
+        <h3>Compartidas contigo</h3>
+
+        <ul class="social__lista">
+          @for (receta of recetas(); track receta.id) {
+            <li class="social__persona">
+              <img
+                class="social__avatar"
+                [src]="receta.emisor_avatar_url || '/images/avatar-default.svg'"
+                (error)="usarAvatarPredeterminado($event)"
+                alt=""
+                width="48"
+                height="48"
+              />
+
+              <div class="social__identidad">
+                <a
+                  class="social__enlace"
+                  [routerLink]="['/recetas', receta.receta_id]"
+                >
+                  {{ receta.titulo }}
+                </a>
+                <p>De {{ receta.emisor_nombre_visible }}</p>
+              </div>
+            </li>
+          } @empty {
+            <li class="social__vacio">
+              Aquí aparecerán las recetas que tus amigos compartan contigo.
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</section>

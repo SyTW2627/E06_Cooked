@@ -192,3 +192,163 @@
   background: #b5ddc2;
   color: #4e2a47;
 }
+
+/* Distribución del perfil según el mockup */
+.perfil {
+  max-width: 1200px;
+}
+
+.perfil h1,
+.perfil h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.perfil__titulo h1 {
+  font-size: clamp(28px, 4vw, 38px);
+}
+
+.perfil__cabecera {
+  padding: 28px;
+}
+
+.perfil__avatar {
+  width: 112px;
+  height: 112px;
+  padding: 4px;
+}
+
+.perfil__identidad {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.perfil__identidad > .perfil__boton {
+  margin-top: 14px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.perfil__editar {
+  flex-shrink: 0;
+}
+
+.perfil__paneles {
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+}
+
+.perfil__columna {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  min-width: 0;
+}
+
+.perfil__columna > app-panel-social {
+  display: block;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.perfil__datos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+}
+
+.perfil__datos > div:last-child {
+  grid-column: 1 / -1;
+}
+
+.perfil__encabezado p {
+  margin-bottom: 0;
+}
+
+.perfil__estados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid #e5dcd8;
+  border-bottom: 1px solid #e5dcd8;
+}
+
+.perfil__estados span {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f0ebe4;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.perfil__pendiente {
+  padding: 18px 0;
+  font-size: 14px;
+}
+
+.perfil__pie {
+  padding-top: 16px;
+  border-top: 1px solid #e5dcd8;
+}
+
+.perfil__pie .perfil__boton {
+  width: 100%;
+}
+
+.perfil__crear {
+  text-align: center;
+  background: #e9f1e5;
+}
+
+.perfil__crear-icono {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: #d1e4ce;
+  font-size: 30px;
+}
+
+.perfil__crear h2 {
+  font-size: 25px;
+}
+
+.perfil__crear .perfil__boton {
+  margin-top: 8px;
+}
+
+.perfil .perfil__nota {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+
+.perfil__boton:focus-visible {
+  outline: 3px solid #4e2a47;
+  outline-offset: 4px;
+}
+
+@media (max-width: 900px) {
+  .perfil__paneles {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .perfil__cabecera {
+    padding: 24px 18px;
+  }
+
+  .perfil__identidad {
+    width: 100%;
+  }
+
+  .perfil__datos {
+    grid-template-columns: 1fr;
+  }
+
+  .perfil__tarjeta {
+    padding: 20px;
+  }
+}

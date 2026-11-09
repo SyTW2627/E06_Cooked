@@ -3,14 +3,14 @@
 <main class="perfil">
   <header class="perfil__titulo">
     <h1>Mi perfil</h1>
-    <p>Bienvenid@ Cooker.</p>
+    <p>Bienvenido Cooker, estas listo para Cookear?.</p>
   </header>
 
   @if (cargando()) {
     <p role="status">Cargando tu perfil…</p>
   } @else if (errorCarga()) {
     <section class="perfil__tarjeta" aria-label="Error de carga">
-      <p role="alert">{{ errorCarga() }}</p>
+      <p class="perfil__error" role="alert">{{ errorCarga() }}</p>
 
       <button
         type="button"
@@ -29,227 +29,301 @@
         class="perfil__avatar"
         [src]="datos.avatar_url || '/images/avatar-default.svg'"
         alt="Imagen de perfil"
-        width="96"
-        height="96"
+        width="112"
+        height="112"
       />
 
-      <div>
+      <div class="perfil__identidad">
         <h2>{{ datos.nombre_visible }}</h2>
         <p>&#64;{{ datos.nombre_usuario }}</p>
+
+        <input
+          #selectorAvatar
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          (change)="seleccionarAvatar($event)"
+        />
+
+        <button
+          type="button"
+          class="perfil__boton perfil__boton--secundario"
+          [disabled]="
+            subiendoAvatar() ||
+            editandoPerfil() ||
+            editandoContrasena()
+          "
+          (click)="selectorAvatar.click()"
+        >
+          {{ subiendoAvatar() ? 'Subiendo…' : 'Cambiar foto' }}
+        </button>
+
+        @if (errorAvatar()) {
+          <p class="perfil__error" role="alert">{{ errorAvatar() }}</p>
+        }
+
+        @if (mensajeAvatar()) {
+          <p role="status">{{ mensajeAvatar() }}</p>
+        }
       </div>
+
+      <button
+        type="button"
+        class="perfil__boton perfil__editar"
+        [disabled]="
+          editandoPerfil() ||
+          editandoContrasena() ||
+          subiendoAvatar()
+        "
+        (click)="abrirEdicion()"
+      >
+        Editar perfil
+      </button>
     </section>
 
     <div class="perfil__paneles">
-      <section class="perfil__tarjeta" aria-labelledby="titulo-datos">
-        <div class="perfil__encabezado">
+      <div class="perfil__columna">
+        <section class="perfil__tarjeta" aria-labelledby="titulo-datos">
           <h2 id="titulo-datos">Información personal</h2>
 
-          @if (!editandoPerfil()) {
+          @if (mensajeEdicion()) {
+            <p class="perfil__mensaje" role="status">
+              {{ mensajeEdicion() }}
+            </p>
+          }
+
+          @if (editandoPerfil()) {
+            <form
+              class="perfil__form"
+              [formGroup]="formPerfil"
+              (ngSubmit)="guardarPerfil()"
+            >
+              @if (errorEdicion()) {
+                <p class="perfil__error" role="alert">
+                  {{ errorEdicion() }}
+                </p>
+              }
+
+              <fieldset [disabled]="guardandoPerfil()">
+                <div class="perfil__campo">
+                  <label for="perfil-nombre">Nombre visible</label>
+                  <input
+                    id="perfil-nombre"
+                    type="text"
+                    formControlName="nombre_visible"
+                    autocomplete="nickname"
+                    maxlength="100"
+                  />
+
+                  @if (
+                    formPerfil.controls.nombre_visible.invalid &&
+                    formPerfil.controls.nombre_visible.touched
+                  ) {
+                    <p class="perfil__error">
+                      Introduce un nombre de entre 1 y 100 caracteres.
+                    </p>
+                  }
+                </div>
+
+                <div class="perfil__campo">
+                  <label for="perfil-usuario">Nombre de usuario</label>
+                  <input
+                    id="perfil-usuario"
+                    type="text"
+                    formControlName="nombre_usuario"
+                    autocomplete="username"
+                    maxlength="50"
+                  />
+
+                  @if (
+                    formPerfil.controls.nombre_usuario.invalid &&
+                    formPerfil.controls.nombre_usuario.touched
+                  ) {
+                    <p class="perfil__error">
+                      Usa entre 3 y 50 caracteres: letras sin tildes,
+                      números, puntos, guiones o guiones bajos.
+                    </p>
+                  }
+                </div>
+
+                <div class="perfil__acciones">
+                  <button type="submit" class="perfil__boton">
+                    {{ guardandoPerfil() ? 'Guardando…' : 'Guardar cambios' }}
+                  </button>
+
+                  <button
+                    type="button"
+                    class="perfil__boton perfil__boton--secundario"
+                    (click)="cancelarEdicion()"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          } @else {
+            <dl class="perfil__datos">
+              <div>
+                <dt>Nombre visible</dt>
+                <dd>{{ datos.nombre_visible }}</dd>
+              </div>
+
+              <div>
+                <dt>Nombre de usuario</dt>
+                <dd>&#64;{{ datos.nombre_usuario }}</dd>
+              </div>
+
+              <div>
+                <dt>Correo electrónico</dt>
+                <dd>{{ datos.correo }}</dd>
+              </div>
+            </dl>
+          }
+        </section>
+
+        <section class="perfil__tarjeta" aria-labelledby="titulo-seguridad">
+          <div class="perfil__encabezado">
+            <div>
+              <h2 id="titulo-seguridad">Seguridad</h2>
+              <p>Gestiona el acceso a tu cuenta.</p>
+            </div>
+
+            @if (!editandoContrasena()) {
+              <button
+                type="button"
+                class="perfil__boton perfil__boton--secundario"
+                [disabled]="editandoPerfil() || subiendoAvatar()"
+                (click)="abrirCambioContrasena()"
+              >
+                Cambiar contraseña
+              </button>
+            }
+          </div>
+
+          @if (editandoContrasena()) {
+            <form
+              class="perfil__form"
+              [formGroup]="formContrasena"
+              (ngSubmit)="guardarContrasena()"
+            >
+              @if (errorContrasena()) {
+                <p class="perfil__error" role="alert">
+                  {{ errorContrasena() }}
+                </p>
+              }
+
+              <fieldset [disabled]="guardandoContrasena()">
+                <div class="perfil__campo">
+                  <label for="contrasena-actual">Contraseña actual</label>
+                  <input
+                    id="contrasena-actual"
+                    type="password"
+                    formControlName="contrasena_actual"
+                    autocomplete="current-password"
+                  />
+                </div>
+
+                <div class="perfil__campo">
+                  <label for="contrasena-nueva">Nueva contraseña</label>
+                  <input
+                    id="contrasena-nueva"
+                    type="password"
+                    formControlName="contrasena_nueva"
+                    autocomplete="new-password"
+                    aria-describedby="ayuda-contrasena"
+                  />
+                  <p id="ayuda-contrasena">Entre 5 y 18 caracteres.</p>
+                </div>
+
+                <div class="perfil__campo">
+                  <label for="contrasena-confirmacion">
+                    Repite la nueva contraseña
+                  </label>
+                  <input
+                    id="contrasena-confirmacion"
+                    type="password"
+                    formControlName="confirmacion"
+                    autocomplete="new-password"
+                  />
+                </div>
+
+                <p>
+                  Al guardar se cerrarán tus sesiones.
+                  Tendrás que iniciar sesión con la nueva contraseña.
+                </p>
+
+                <div class="perfil__acciones">
+                  <button type="submit" class="perfil__boton">
+                    {{ guardandoContrasena() ? 'Guardando…' : 'Guardar contraseña' }}
+                  </button>
+
+                  <button
+                    type="button"
+                    class="perfil__boton perfil__boton--secundario"
+                    (click)="cancelarCambioContrasena()"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          }
+        </section>
+
+        <app-panel-social />
+
+        <section class="perfil__tarjeta" aria-labelledby="titulo-resenas">
+          <h2 id="titulo-resenas">Mis reseñas</h2>
+          <p class="perfil__pendiente">
+            Próximamente podrás consultar aquí tus reseñas publicadas.
+          </p>
+        </section>
+      </div>
+
+      <aside class="perfil__columna" aria-label="Tus recetas">
+        <section class="perfil__tarjeta" aria-labelledby="titulo-recetas">
+          <h2 id="titulo-recetas">Mis recetas</h2>
+          <p>Organiza lo que quieres cocinar.</p>
+
+          <div class="perfil__estados" aria-label="Estados de recetas">
+            <span>Pendientes</span>
+            <span>En preparación</span>
+            <span>Hechas</span>
+          </div>
+
+          <div class="perfil__pendiente">
+            <p>Estamos preparando tus listas de recetas.</p>
+            <p>Aquí podrás consultarlas y cambiar su estado.</p>
+          </div>
+
+          <div class="perfil__pie">
             <button
               type="button"
-              [disabled]="editandoContrasena()"
-              class="perfil__boton"
-              (click)="abrirEdicion()"
+              class="perfil__boton perfil__boton--secundario"
+              disabled
             >
-              Editar perfil
+              Ver mis recetas publicadas
             </button>
-          }
-        </div>
+          </div>
+        </section>
 
-        @if (mensajeEdicion()) {
-          <p class="perfil__mensaje" role="status">
-            {{ mensajeEdicion() }}
-          </p>
-        }
+        <section
+          class="perfil__tarjeta perfil__crear"
+          aria-labelledby="titulo-crear"
+        >
+          <span class="perfil__crear-icono" aria-hidden="true">+</span>
+          <h2 id="titulo-crear">¿Qué cocinamos hoy?</h2>
+          <p>Comparte tu receta con la comunidad.</p>
 
-        @if (editandoPerfil()) {
-          <form
-            class="perfil__form"
-            [formGroup]="formPerfil"
-            (ngSubmit)="guardarPerfil()"
-          >
-            @if (errorEdicion()) {
-              <p class="perfil__error" role="alert">
-                {{ errorEdicion() }}
-              </p>
-            }
-
-            <fieldset [disabled]="guardandoPerfil()">
-              <div class="perfil__campo">
-                <label for="perfil-nombre">Nombre visible</label>
-                <input
-                  id="perfil-nombre"
-                  type="text"
-                  formControlName="nombre_visible"
-                  autocomplete="nickname"
-                  maxlength="100"
-                />
-
-                @if (
-                  formPerfil.controls.nombre_visible.invalid &&
-                  formPerfil.controls.nombre_visible.touched
-                ) {
-                  <p class="perfil__error">
-                    Introduce un nombre de entre 1 y 100 caracteres.
-                  </p>
-                }
-              </div>
-
-              <div class="perfil__campo">
-                <label for="perfil-usuario">Nombre de usuario</label>
-                <input
-                  id="perfil-usuario"
-                  type="text"
-                  formControlName="nombre_usuario"
-                  autocomplete="username"
-                  maxlength="50"
-                />
-
-                @if (
-                  formPerfil.controls.nombre_usuario.invalid &&
-                  formPerfil.controls.nombre_usuario.touched
-                ) {
-                  <p class="perfil__error">
-                    Usa entre 3 y 50 caracteres: letras sin tildes,
-                    números, puntos, guiones o guiones bajos.
-                  </p>
-                }
-              </div>
-
-              <div class="perfil__campo">
-                <label for="perfil-avatar">URL de la foto</label>
-                <input
-                  id="perfil-avatar"
-                  type="url"
-                  formControlName="avatar_url"
-                  maxlength="2048"
-                  aria-describedby="ayuda-avatar"
-                />
-
-                <p id="ayuda-avatar">
-                  Enlace HTTP o HTTPS de una imagen.
-                  Déjalo vacío para usar el avatar predeterminado.
-                </p>
-              </div>
-
-              <div class="perfil__acciones">
-                <button type="submit" class="perfil__boton">
-                  {{ guardandoPerfil() ? 'Guardando…' : 'Guardar cambios' }}
-                </button>
-
-                <button
-                  type="button"
-                  class="perfil__boton perfil__boton--secundario"
-                  (click)="cancelarEdicion()"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </fieldset>
-          </form>
-        } @else {
-          <dl class="perfil__datos">
-            <div>
-              <dt>Nombre visible</dt>
-              <dd>{{ datos.nombre_visible }}</dd>
-            </div>
-
-            <div>
-              <dt>Nombre de usuario</dt>
-              <dd>{{ datos.nombre_usuario }}</dd>
-            </div>
-
-            <div>
-              <dt>Correo electrónico</dt>
-              <dd>{{ datos.correo }}</dd>
-            </div>
-          </dl>
-        }
-      </section>
-
-
-      <section class="perfil__tarjeta" aria-labelledby="titulo-seguridad">
-        <h2 id="titulo-seguridad">Seguridad</h2>
-        <p>Gestiona tu contraseña y protege el acceso a tu cuenta.</p>
-
-        @if (!editandoContrasena()) {
-          <button
-            type="button"
-            class="perfil__boton"
-            [disabled]="editandoPerfil()"
-            (click)="abrirCambioContrasena()"
-          >
-            Cambiar contraseña
+          <button type="button" class="perfil__boton" disabled>
+            + Añadir receta
           </button>
-        } @else {
-          <form
-            class="perfil__form"
-            [formGroup]="formContrasena"
-            (ngSubmit)="guardarContrasena()"
-          >
-            @if (errorContrasena()) {
-              <p class="perfil__error" role="alert">
-                {{ errorContrasena() }}
-              </p>
-            }
 
-            <fieldset [disabled]="guardandoContrasena()">
-              <div class="perfil__campo">
-                <label for="contrasena-actual">Contraseña actual</label>
-                <input
-                  id="contrasena-actual"
-                  type="password"
-                  formControlName="contrasena_actual"
-                  autocomplete="current-password"
-                />
-              </div>
-
-              <div class="perfil__campo">
-                <label for="contrasena-nueva">Nueva contraseña</label>
-                <input
-                  id="contrasena-nueva"
-                  type="password"
-                  formControlName="contrasena_nueva"
-                  autocomplete="new-password"
-                  aria-describedby="ayuda-contrasena"
-                />
-                <p id="ayuda-contrasena">Entre 5 y 128 caracteres.</p>
-              </div>
-
-              <div class="perfil__campo">
-                <label for="contrasena-confirmacion">
-                  Repite la nueva contraseña
-                </label>
-                <input
-                  id="contrasena-confirmacion"
-                  type="password"
-                  formControlName="confirmacion"
-                  autocomplete="new-password"
-                />
-              </div>
-
-              <p>
-                Al guardar se cerrarán tus sesiones.
-                Tendrás que iniciar sesión con la nueva contraseña.
-              </p>
-
-              <div class="perfil__acciones">
-                <button type="submit" class="perfil__boton">
-                  {{ guardandoContrasena() ? 'Guardando…' : 'Guardar contraseña' }}
-                </button>
-
-                <button
-                  type="button"
-                  class="perfil__boton perfil__boton--secundario"
-                  (click)="cancelarCambioContrasena()"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </fieldset>
-          </form>
-        }
-      </section>
+          <p class="perfil__nota">
+            Disponible cuando conectemos el formulario de creación.
+          </p>
+        </section>
+      </aside>
     </div>
   }
 </main>

@@ -3,6 +3,16 @@ import { obtenerReceta, listarRecetas, crearReceta, eliminarReceta, editarReceta
 
 import { requerirAutenticacion } from '../middleware/auth.middleware.js';
 
+// Importar multer y sharp para manejo de imágenes de una receta
+import { pool } from '../db.js';
+import { unlink } from 'node:fs/promises';
+import {
+    recibirImagenReceta,
+    guardarImagenReceta
+} from '../middleware/imagen-receta.middleware.js';
+
+
+
 const router = Router();
 
 function esEnteroPositivo(n) {
@@ -185,5 +195,106 @@ router.put('/:id', requerirAutenticacion, async (req, res) => {
       throw error;
     }
 });
+
+// Rutas para subir y guardar la imagen de una receta
+router.post(
+    '/:id/imagen',
+    requerirAutenticacion,
+
+    // Comprobamos la autoría antes de recibir el archivo.
+    async (req, res, next) => {
+        const id = Number(req.params.id);
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return res.status(400).json({
+                error: 'El identificador de la receta no es válido.'
+            });
+        }
+
+        try {
+            const resultado = await pool.query(
+                `SELECT autor_id
+                 FROM public.recetas
+                 WHERE id = $1`,
+                [id]
+            );
+
+            const receta = resultado.rows[0];
+
+            if (!receta) {
+                return res.status(404).json({
+                    error: 'Receta no encontrada.'
+                });
+            }
+
+            if (receta.autor_id !== req.usuario.id) {
+                return res.status(403).json({
+                    error: 'Solo el autor puede cambiar la imagen.'
+                });
+            }
+
+            req.recetaId = id;
+            return next();
+        } catch (error) {
+            return next(error);
+        }
+    },
+
+    recibirImagenReceta,
+    guardarImagenReceta,
+
+    async (req, res, next) => {
+        let receta;
+
+        try {
+            const resultado = await pool.query(
+                `UPDATE public.recetas
+                 SET imagen_url = $1,
+                     actualizado_en = CURRENT_TIMESTAMP
+                 WHERE id = $2
+                   AND autor_id = $3
+                 RETURNING id, imagen_url`,
+                [
+                    req.imagenRecetaGuardada.url,
+                    req.recetaId,
+                    req.usuario.id
+                ]
+            );
+
+            receta = resultado.rows[0];
+        } catch (error) {
+            await unlink(req.imagenRecetaGuardada.ruta).catch(
+                errorLimpieza => {
+                    console.error(
+                        'No se pudo retirar la imagen:',
+                        errorLimpieza.message
+                    );
+                }
+            );
+
+            return next(error);
+        }
+
+        if (!receta) {
+            await unlink(req.imagenRecetaGuardada.ruta).catch(
+                errorLimpieza => {
+                    console.error(
+                        'No se pudo retirar la imagen:',
+                        errorLimpieza.message
+                    );
+                }
+            );
+
+            return res.status(404).json({
+                error: 'La receta ya no está disponible para modificarla.'
+            });
+        }
+
+        return res.status(200).json({
+            message: 'Imagen de la receta actualizada correctamente.',
+            receta
+        });
+    }
+);
 
 export default router;

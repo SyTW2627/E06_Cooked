@@ -150,3 +150,6 @@ vite.config.ts.timestamp-*
 
 # Archivos temporales de Quarto
 .quarto/
+
+# Imágenes subidas por usuarios
+/backend/uploads/

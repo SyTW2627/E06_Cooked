@@ -8,11 +8,42 @@ import cors from 'cors';
 import resenasRoutes from './routes/resenas.routes.js';
 import socialRoutes from './routes/social.routes.js';
 
+import {
+  directorioImagenesRecetas
+} from './middleware/imagen-receta.middleware.js';
+
+import {
+  directorioAvatares
+} from './middleware/avatar.middleware.js';
+
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
 
 app.use(cors({ origin: 'http://localhost:4200' }));
 app.use(express.json());
+
+app.use(
+  '/api/imagenes/avatars',
+  express.static(directorioAvatares, {
+    dotfiles: 'deny',
+    index: false,
+    setHeaders: res => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    }
+  })
+);
+
+app.use(
+  '/api/imagenes/recetas',
+  express.static(directorioImagenesRecetas, {
+    dotfiles: 'deny',
+    index: false,
+    setHeaders: res => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    }
+  })
+);
+
 app.use('/api/categorias', categoriasRoutes);
 app.use('/api/usuario', usuariosRoutes);
 app.use('/api/social', socialRoutes);
