@@ -61,9 +61,16 @@ export class Catalogo implements OnInit {
 
     this.recetasService.listar(this.filtros()).subscribe({
       next: (pagina) => {
+        const ultima = Math.max(1, Math.ceil(pagina.total / pagina.limite));
+
+        if (pagina.items.length === 0 && pagina.total > 0 && this.filtros().pagina > ultima) {
+          this.irAPagina(ultima);
+          return;
+        }
+
         this.recetas.set(pagina.items);
         this.total.set(pagina.total);
-        this.totalPaginas.set(Math.max(1, Math.ceil(pagina.total / pagina.limite)));
+        this.totalPaginas.set(ultima);
         this.cargando.set(false);
       },
       error: () => {
@@ -97,6 +104,17 @@ export class Catalogo implements OnInit {
 
   irAPagina(n: number): void {
     this.navegar({ pagina: n > 1 ? n : null });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+
+  numerosDePagina(): number[] {
+    const actual = this.filtros().pagina;
+    const desde = Math.max(1, actual - 2);
+    const hasta = Math.min(this.totalPaginas(), actual + 2);
+    const numeros: number[] = [];
+    for (let n = desde; n <= hasta; n++) numeros.push(n);
+    return numeros;
   }
 
   limpiar(): void {

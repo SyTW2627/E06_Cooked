@@ -117,7 +117,19 @@
         <button type="button" class="catalogo__boton" [disabled]="filtros().pagina <= 1" (click)="irAPagina(filtros().pagina - 1)">
           ← Anterior
         </button>
-        <span>Página {{ filtros().pagina }} de {{ totalPaginas() }}</span>
+
+        @for (n of numerosDePagina(); track n) {
+          <button
+            type="button"
+            class="catalogo__pagina"
+            [class.catalogo__pagina--activa]="n === filtros().pagina"
+            [attr.aria-current]="n === filtros().pagina ? 'page' : null"
+            (click)="irAPagina(n)"
+          >
+            {{ n }}
+          </button>
+        }
+
         <button type="button" class="catalogo__boton" [disabled]="filtros().pagina >= totalPaginas()" (click)="irAPagina(filtros().pagina + 1)">
           Siguiente →
         </button>
