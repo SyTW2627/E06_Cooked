@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import {pool} from '../db.js';
 import argon2 from 'argon2';
-import { unlink } from 'node:fs/promises';
 
 import {
     recibirAvatar,
@@ -311,57 +310,75 @@ router.post(
     recibirAvatar,
     guardarAvatar,
     async (req, res, next) => {
-        let usuario;
+        const avatarUrl = `/api/usuario/${req.usuario.id}/avatar`;
 
         try {
             const resultado = await pool.query(
                 `UPDATE public.usuarios
-                 SET avatar_url = $1,
+                 SET avatar_datos = $1,
+                     avatar_url = $2,
                      actualizado_en = CURRENT_TIMESTAMP
-                 WHERE id = $2
+                 WHERE id = $3
                  RETURNING id, correo, nombre_usuario, nombre_visible,
                            avatar_url, creado_en, actualizado_en`,
                 [
-                    req.avatarGuardado.url,
+                    req.avatarGuardado.datos,
+                    avatarUrl,
                     req.usuario.id
                 ]
             );
 
-            usuario = resultado.rows[0];
-        } catch (error) {
-            // Si falla PostgreSQL, retiramos el archivo recién creado.
-            await unlink(req.avatarGuardado.ruta).catch(
-                errorLimpieza => {
-                    console.error(
-                        'No se pudo retirar el avatar:',
-                        errorLimpieza.message
-                    );
-                }
-            );
+            if (resultado.rows.length === 0) {
+                return res.status(404).json({
+                    error: 'No se ha encontrado tu perfil.'
+                });
+            }
 
+            return res.status(200).json({
+                message: 'Avatar actualizado correctamente.',
+                usuario: resultado.rows[0]
+            });
+        } catch (error) {
             return next(error);
         }
+    }
+);
 
-        if (!usuario) {
-            await unlink(req.avatarGuardado.ruta).catch(
-                errorLimpieza => {
-                    console.error(
-                        'No se pudo retirar el avatar:',
-                        errorLimpieza.message
-                    );
-                }
-            );
+router.get('/:id/avatar', async (req, res, next) => {
+    const id = Number(req.params.id);
 
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({
+            error: 'Identificador de usuario inválido.'
+        });
+    }
+
+    try {
+        const resultado = await pool.query(
+            `SELECT avatar_datos
+             FROM public.usuarios
+             WHERE id = $1`,
+            [id]
+        );
+
+        const imagen = resultado.rows[0]?.avatar_datos;
+
+        if (!imagen) {
             return res.status(404).json({
-                error: 'No se ha encontrado tu perfil.'
+                error: 'El usuario no tiene un avatar almacenado.'
             });
         }
 
-        return res.status(200).json({
-            message: 'Avatar actualizado correctamente.',
-            usuario
-        });
+        return res
+            .set({
+                'Content-Type': 'image/webp',
+                'Cache-Control': 'no-store',
+                'X-Content-Type-Options': 'nosniff'
+            })
+            .send(imagen);
+    } catch (error) {
+        return next(error);
     }
-);
+});
 
 export default router;
