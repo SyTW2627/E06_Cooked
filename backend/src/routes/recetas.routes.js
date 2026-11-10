@@ -5,7 +5,6 @@ import { requerirAutenticacion } from '../middleware/auth.middleware.js';
 
 // Importar multer y sharp para manejo de imágenes de una receta
 import { pool } from '../db.js';
-import { unlink } from 'node:fs/promises';
 import {
     recibirImagenReceta,
     guardarImagenReceta
@@ -201,13 +200,12 @@ router.post(
     '/:id/imagen',
     requerirAutenticacion,
 
-    // Comprobamos la autoría antes de recibir el archivo.
     async (req, res, next) => {
         const id = Number(req.params.id);
 
         if (!Number.isSafeInteger(id) || id <= 0) {
             return res.status(400).json({
-                error: 'El identificador de la receta no es válido.'
+                error: 'Identificador de receta inválido.'
             });
         }
 
@@ -244,57 +242,76 @@ router.post(
     guardarImagenReceta,
 
     async (req, res, next) => {
-        let receta;
+        const imagenUrl = `/api/recetas/${req.recetaId}/imagen`;
 
         try {
             const resultado = await pool.query(
                 `UPDATE public.recetas
-                 SET imagen_url = $1,
+                 SET imagen_datos = $1,
+                     imagen_url = $2,
                      actualizado_en = CURRENT_TIMESTAMP
-                 WHERE id = $2
-                   AND autor_id = $3
+                 WHERE id = $3
+                   AND autor_id = $4
                  RETURNING id, imagen_url`,
                 [
-                    req.imagenRecetaGuardada.url,
+                    req.imagenRecetaGuardada.datos,
+                    imagenUrl,
                     req.recetaId,
                     req.usuario.id
                 ]
             );
 
-            receta = resultado.rows[0];
-        } catch (error) {
-            await unlink(req.imagenRecetaGuardada.ruta).catch(
-                errorLimpieza => {
-                    console.error(
-                        'No se pudo retirar la imagen:',
-                        errorLimpieza.message
-                    );
-                }
-            );
+            if (resultado.rows.length === 0) {
+                return res.status(404).json({
+                    error: 'La receta ya no está disponible para modificarla.'
+                });
+            }
 
+            return res.status(200).json({
+                message: 'Imagen de la receta actualizada correctamente.',
+                receta: resultado.rows[0]
+            });
+        } catch (error) {
             return next(error);
         }
+    }
+);
 
-        if (!receta) {
-            await unlink(req.imagenRecetaGuardada.ruta).catch(
-                errorLimpieza => {
-                    console.error(
-                        'No se pudo retirar la imagen:',
-                        errorLimpieza.message
-                    );
-                }
-            );
+router.get('/:id/imagen', async (req, res, next) => {
+    const id = Number(req.params.id);
 
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({
+            error: 'Identificador de receta inválido.'
+        });
+    }
+
+    try {
+        const resultado = await pool.query(
+            `SELECT imagen_datos
+             FROM public.recetas
+             WHERE id = $1`,
+            [id]
+        );
+
+        const imagen = resultado.rows[0]?.imagen_datos;
+
+        if (!imagen) {
             return res.status(404).json({
-                error: 'La receta ya no está disponible para modificarla.'
+                error: 'No hay una imagen almacenada para esta receta.'
             });
         }
 
-        return res.status(200).json({
-            message: 'Imagen de la receta actualizada correctamente.',
-            receta
-        });
+        return res
+            .set({
+                'Content-Type': 'image/webp',
+                'Cache-Control': 'no-store',
+                'X-Content-Type-Options': 'nosniff'
+            })
+            .send(imagen);
+    } catch (error) {
+        return next(error);
     }
-);
+});
 
 export default router;

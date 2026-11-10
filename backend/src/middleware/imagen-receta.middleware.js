@@ -1,13 +1,6 @@
 import multer from 'multer';
 import sharp from 'sharp';
-import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 
-export const directorioImagenesRecetas = fileURLToPath(
-    new URL('../../uploads/recetas/', import.meta.url)
-);
 
 const recibirArchivo = multer({
     storage: multer.memoryStorage(),
@@ -48,8 +41,6 @@ export function recibirImagenReceta(req, res, next) {
 }
 
 export async function guardarImagenReceta(req, res, next) {
-    let imagen;
-
     try {
         const opciones = {
             limitInputPixels: 16_000_000,
@@ -70,7 +61,7 @@ export async function guardarImagenReceta(req, res, next) {
             });
         }
 
-        imagen = await sharp(req.file.buffer, opciones)
+        const datos = await sharp(req.file.buffer, opciones)
             .rotate()
             .resize({
                 width: 1600,
@@ -80,26 +71,13 @@ export async function guardarImagenReceta(req, res, next) {
             })
             .webp({ quality: 85 })
             .toBuffer();
+
+        req.imagenRecetaGuardada = { datos };
     } catch {
         return res.status(400).json({
             error: 'La imagen no es válida o supera las dimensiones permitidas.'
         });
     }
 
-    const nombre = `${randomUUID()}.webp`;
-    const ruta = path.join(directorioImagenesRecetas, nombre);
-
-    try {
-        await mkdir(directorioImagenesRecetas, { recursive: true });
-        await writeFile(ruta, imagen, { flag: 'wx' });
-
-        req.imagenRecetaGuardada = {
-            ruta,
-            url: `/api/imagenes/recetas/${nombre}`
-        };
-
-        return next();
-    } catch (error) {
-        return next(error);
-    }
+    return next();
 }
