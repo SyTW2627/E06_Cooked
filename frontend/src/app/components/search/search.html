@@ -1,0 +1,10 @@
+<div class="search">
+    <span class="search-icon" aria-hidden="true">⌕</span>
+    <input
+    type="search"
+    placeholder="Buscar recetas"
+    aria-label="Buscar recetas"
+    (input)="onInput($event)"
+    (keydown.enter)="search()"
+    />
+</div>

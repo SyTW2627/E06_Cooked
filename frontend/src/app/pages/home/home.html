@@ -9,14 +9,10 @@
         <p>Ideas para ti, con lo que ya tienes.</p>
     </div>
 
-    <div class="home__search">
-        <span class="home__search-icon" aria-hidden="true">⌕</span>
-        <input
-        type="search"
-        placeholder="Buscar recetas o ingredientes"
-        aria-label="Buscar recetas o ingredientes"
-        />
-    </div>
+    <app-search (searchEvent)="buscar($event)"/>
+    @if (errorBusqueda()) {
+      <p>{{ errorBusqueda() }}</p>
+    }
   </section>
   
   <section class="home__content">
@@ -47,7 +43,7 @@
 
         <div class="home__recommended-info">
         <span class="home__recommended-item">
-            <span class="home__recommended-icon" aria-hiwelcomedden="true">◷</span>
+            <span class="home__recommended-icon" aria-hidden="true">◷</span>
             <span>45 min</span>
         </span>
 
@@ -100,7 +96,7 @@
       <div class="home__pantry-header">
         <div>
           <h2>De tu despensa a tu plato</h2>
-          <p>Aprobecha lo que ya tienes en casa.</p>
+          <p>Aprovecha lo que ya tienes en casa.</p>
       </div>
           <div class="pantry__logo">
             <img src="../../images/Logotipo_Frasco.svg" alt="Logo de despensa"/>
@@ -146,7 +142,7 @@
         />
       </div>
 
-      <button class="home__pantry-button">
+      <button class="home__pantry-button" routerLink="/despensa">
         Ver qué puedo cocinar
         <span class="home__arrow-icon" aria-hidden="true">➜</span>
         </button>
@@ -162,7 +158,7 @@
         <h2>Tu semana, a tu gusto</h2>
         <p>Planifica tus comidas y come mejor cada día.</p>
       </span>
-      <button class="home__planning-button" routerLink="/despensa">
+      <button class="home__planning-button" routerLink="/planificador">
         Organizar menú
         <span class="home__arrow-icon" aria-hidden="true">➜</span>
       </button>
@@ -253,7 +249,7 @@
           </div>
         </div>
 
-        <button class="home__cooking-button" routerLink="/RUTA-RECETA">
+        <button class="home__cooking-button" routerLink="/cocina-guiada">
           Retomar
           <span class="home__arrow-icon" aria-hidden="true">➜</span>
         </button>
