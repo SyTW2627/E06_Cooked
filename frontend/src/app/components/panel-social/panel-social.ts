@@ -12,6 +12,8 @@ import {
 import { SocialService } from '../../services/social.service';
 import { AuthService } from '../../services/auth.service';
 
+import {output} from '@angular/core';
+
 type VistaSocial = 'amigos' | 'buscar' | 'solicitudes' | 'recetas';
 
 @Component({
@@ -42,6 +44,7 @@ export class PanelSocial implements OnInit {
   readonly buscando = signal(false);
   readonly busquedaRealizada = signal(false);
   readonly errorBusqueda = signal('');
+  readonly amistadesActualizadas = output<void>();
 
   ngOnInit(): void {
     this.actualizar();
@@ -74,6 +77,7 @@ export class PanelSocial implements OnInit {
           this.recibidas.set(datos.solicitudes.recibidas);
           this.enviadas.set(datos.solicitudes.enviadas);
           this.recetas.set(datos.recetas.recibidas);
+          this.amistadesActualizadas.emit();
         },
         error: (error: HttpErrorResponse) => {
           this.mostrarError(error);

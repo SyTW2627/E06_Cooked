@@ -352,3 +352,128 @@
     padding: 20px;
   }
 }
+
+
+ // Estadisticas del perfil
+.perfil__estadisticas {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 16px 0 0;
+  padding: 12px 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 25%);
+}
+
+.perfil__estadisticas > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0 20px;
+}
+
+.perfil__estadisticas > div + div {
+  border-left: 1px solid rgb(78 42 71 / 18%);
+}
+
+.perfil__estadisticas dt {
+  font-size: 12px;
+  color: #4e2a47;
+}
+
+.perfil__estadisticas dd {
+  order: -1;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+@media (max-width: 700px) {
+  .perfil__estadisticas {
+    display: flex;
+    justify-content: center;
+  }
+
+  .perfil__estadisticas > div {
+    flex: 1;
+    padding: 0 10px;
+  }
+}
+
+/* Identidad a la izquierda y estadísticas a la derecha */
+.perfil__identidad {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: start;
+  column-gap: 28px;
+}
+
+.perfil__identidad > h2,
+.perfil__identidad > p,
+.perfil__identidad > .perfil__boton {
+  grid-column: 1;
+}
+
+.perfil__identidad > .perfil__boton {
+  justify-self: start;
+}
+
+.perfil__resumen {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  justify-self: center;
+}
+
+.perfil__resumen .perfil__estadisticas {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 900px) {
+  .perfil__identidad {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .perfil__resumen {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 700px) {
+  .perfil__identidad > .perfil__boton {
+    justify-self: center;
+  }
+
+  .perfil__resumen {
+    justify-self: center;
+    max-width: 100%;
+  }
+}
+
+// Justificacion responsive version movil en estadisticas
+@media (max-width: 700px) {
+  .perfil__resumen {
+    width: 100%;
+  }
+
+  .perfil__resumen .perfil__estadisticas {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .perfil__estadisticas > div {
+    flex: 1 0 auto;
+    padding: 0 8px;
+  }
+
+  .perfil__estadisticas dt {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
