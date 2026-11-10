@@ -241,6 +241,29 @@
   font: 400 14px/20px 'Inter', sans-serif;
 }
 
+.catalogo__pagina {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #E5DCD8;
+  border-radius: 8px;
+  background-color: #FCF8F0;
+  color: #4E2A47;
+  font: 500 14px/20px 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.catalogo__pagina:hover {
+  background-color: #F3EAEF;
+}
+
+.catalogo__pagina--activa,
+.catalogo__pagina--activa:hover {
+  background-color: #4E2A47;
+  border-color: #4E2A47;
+  color: #FFFFFF;
+}
+
 /* ---------- Pantallas pequeñas ---------- */
 @media (max-width: 1000px) {
   .catalogo__rejilla {

@@ -35,7 +35,7 @@ export class RecetasService {
     );
   }
   listar(f: FiltrosCatalogo) {
-    let params = new HttpParams().set('pagina', f.pagina).set('limite', 4);
+    let params = new HttpParams().set('pagina', f.pagina).set('limite', 8);
     if (f.q) params = params.set('q', f.q);
     if (f.tiempoMax) params = params.set('tiempo_max', f.tiempoMax);
     for (const id of f.categorias) params = params.append('categoria', id);
