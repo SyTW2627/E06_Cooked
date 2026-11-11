@@ -1,0 +1,10 @@
+<div
+  class="progress"
+  role="progressbar"
+  aria-valuemin="0"
+  [attr.aria-valuemax]="total"
+  [attr.aria-valuenow]="actual"
+  aria-label="Progreso de la receta"
+>
+  <div class="progress__fill" [style.width.%]="porcentaje" [style.background-color]="color"></div>
+</div>

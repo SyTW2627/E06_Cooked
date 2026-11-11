@@ -1,0 +1,170 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 60% minmax(0, 1fr);
+  align-items: stretch;
+  gap: 28px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  box-sizing: border-box;
+  background-color: #FCF8F0;
+  border: 1px solid #E5DCD8;
+  border-radius: 16px;
+}
+
+.card__content {
+  min-width: 0;
+}
+
+.card__label {
+  color: #867079;
+  font: 700 12px/18px 'Inter', sans-serif;
+  letter-spacing: 1.2px;
+}
+
+.card h2 {
+  margin: 10px 0 8px;
+  color: #4E2A47;
+  font: 800 30px/1.2 'Playfair Display', serif;
+}
+
+.card p {
+  max-width: 440px;
+  margin: 0 0 14px;
+  color: #665F63;
+  font: 400 15px/22px 'Inter', sans-serif;
+}
+
+.card__info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-bottom: 16px;
+  color: #66545E;
+  font: 400 14px/20px 'Inter', sans-serif;
+}
+
+.card__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card__icon {
+  color: #867079;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.card__reviews {
+  color: #867079;
+  font-size: 12px;
+  margin-left: 2px;
+}
+
+app-nutritionchart {
+  //display: block;
+  margin-bottom: 28px;
+}
+
+.card__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px;
+  border: none;
+  border-radius: 8px;
+  background-color: #4E2A47;
+  color: #FFFFFF;
+  font: 600 14px/1 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  align-self: flex-start;
+  margin-top: 12px;
+}
+
+.card__button:hover {
+  background-color: #68405F;
+}
+
+.card__arrow {
+  font-size: 15px;
+  line-height: 1;
+  position: relative;
+  top: -2px;
+}
+
+.card__image {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  border-radius: 12px;
+  background-color: #E5DCD8;
+}
+
+.card__image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card__favorite {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: #FCF8F0;
+  color: #4E2A47;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.card__favorite:hover {
+  transform: scale(1.08);
+  background-color: #FFFFFF;
+}
+
+.card__favorite:focus-visible {
+  outline: 2px solid #4E2A47;
+  outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .card {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 20px;
+    height: auto;
+  }
+
+  .card__image {
+    height: 220px;
+  }
+
+  .card h2 {
+    font-size: 26px;
+  }
+
+  .card p {
+    max-width: none;
+  }
+}

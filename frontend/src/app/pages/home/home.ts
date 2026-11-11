@@ -1,33 +1,58 @@
-import { inject, signal } from '@angular/core';
-import { Component } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Navbar } from '../../components/navbar/navbar';
 import { Search } from '../../components/search/search';
+import { RecipeCard } from '../../components/recipecard/recipecard';
+import { ProgressBar } from '../../components/progressbar/progressbar';
 import { RecetasService } from '../../services/recetas.service';
+import { Receta } from '../../models/receta';
+import { AuthService } from '../../services/auth.service';
+
+// Cuando tengamos el algoritmo se pondria quí el id de la receta que se recomiende
+const RECETA_DEL_DIA_ID = 4;
 
 @Component({
-  imports: [RouterLink, Navbar, Search],
+  imports: [RouterLink, Navbar, Search, RecipeCard, ProgressBar],
   selector: 'app-home',
   styleUrl: './home.scss',
   templateUrl: './home.html',
 })
-export class Home {
+export class Home implements OnInit {
+  private router = inject(Router);
+  private recetasService = inject(RecetasService);
+  private authService = inject(AuthService);
+
+  nombreUsuario = this.authService.usuarioActual()?.nombre_visible ?? 'Invitado';
+
+  recetaDelDia = signal<Receta | null>(null);
+  cargandoRecetaDelDia = signal(true);
+
   currentStep = 3;
   totalSteps = 7;
 
-  get progress(): number {
-    return (this.currentStep / this.totalSteps) * 100;
-  }
-
-  onSearch(searchText: string): void {
-    console.log('Buscar:', searchText);
-  }
-
-  private router = inject(Router);
-  private recetasService = inject(RecetasService);
-
   buscando = signal(false);
   errorBusqueda = signal('');
+
+  ngOnInit(): void {
+    this.recetasService.obtener(RECETA_DEL_DIA_ID).subscribe({
+      next: (receta) => {
+        this.recetaDelDia.set(receta);
+        this.cargandoRecetaDelDia.set(false);
+      },
+      error: () => {
+        this.cargandoRecetaDelDia.set(false);
+      },
+    });
+  }
+
+  onVerReceta(id: number): void {
+    this.router.navigate(['/recetas', id]);
+  }
+
+  onFavoritoCambiado(evento: { id: number; favorita: boolean }): void {
+    // Sin endpoint de favoritos todavía; placeholder
+    console.log('Favorito cambiado:', evento);
+  }
 
   buscar(texto: string): void {
     this.buscando.set(true);
@@ -42,14 +67,18 @@ export class Home {
       next: (pagina) => {
         this.buscando.set(false);
 
-        if (pagina.items.length === 0) {
+        if (pagina.total === 0) {
           this.errorBusqueda.set('No se encontraron recetas con ese nombre.');
           return;
         }
 
-        const receta = pagina.items[0];
+        if (pagina.total === 1) {
+          const receta = pagina.items[0];
+          this.router.navigate(['/recetas', receta.id]);
+          return;
+        }
 
-        this.router.navigate(['/recetas', receta.id]);
+        this.router.navigate(['/recetas'], { queryParams: { q: texto } });
       },
       error: () => {
         this.buscando.set(false);
