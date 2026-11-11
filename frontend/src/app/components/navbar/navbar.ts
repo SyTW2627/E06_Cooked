@@ -13,7 +13,7 @@ import { AuthService } from '../../services/auth.service';
   },
 })
 export class Navbar {
-  private auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private router = inject(Router);
   private elemento = inject<ElementRef<HTMLElement>>(ElementRef);
 
