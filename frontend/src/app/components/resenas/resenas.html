@@ -1,0 +1,170 @@
+<section class="resenas">
+  <h2>Reseñas de la comunidad <span class="resenas__total">({{ total() }})</span></h2>
+
+  <div class="resenas__fila">
+    <div class="resenas__propia">
+      @if (usuario() === null) {
+        <p class="resenas__aviso">
+          Para escribir una reseña, <a routerLink="/login">inicia sesión</a>.
+        </p>
+      } @else if (esAutor()) {
+        <p class="resenas__aviso">No puedes reseñar tu propia receta.</p>
+      } @else if (!miCargada()) {
+        <p class="resenas__aviso">Cargando tu reseña…</p>
+      } @else if (!editando() && miResena(); as mia) {
+        <!-- Ya tienes reseña: se muestra con las opciones de editar y borrar -->
+        <div class="resenas__mia">
+          <p class="resenas__mia-titulo">Tu reseña</p>
+          <p class="resenas__estrellas" [attr.aria-label]="mia.puntuacion + ' de 5 estrellas'">
+            {{ estrellas(mia.puntuacion) }}
+          </p>
+          @if (mia.comentario) {
+            <p class="resenas__comentario">{{ mia.comentario }}</p>
+          }
+          <div class="resenas__acciones">
+            <button type="button" class="resenas__boton" (click)="editar()">Editar reseña</button>
+            <button type="button" class="resenas__boton resenas__boton--secundario" (click)="eliminar()">
+              Borrar reseña
+            </button>
+          </div>
+        </div>
+      } @else {
+        <!-- Formulario-->
+        <div class="resenas__form">
+          @if (editando()) {
+            <p class="resenas__form-titulo">Editar tu reseña</p>
+          }
+
+          <div class="resenas__puntuacion" role="group" aria-label="Puntuación">
+            @for (n of numeros; track n) {
+              <button
+                type="button"
+                [class.resenas__estrella--activa]="n <= puntuacion()"
+                [attr.aria-label]="n + ' de 5 estrellas'"
+                (click)="puntuacion.set(n)"
+              >
+                ★
+              </button>
+            }
+          </div>
+
+          <textarea
+            #comentario
+            rows="3"
+            maxlength="1000"
+            placeholder="Cuéntanos cómo te salió (opcional)"
+            aria-label="Comentario"
+            [value]="texto()"
+            (input)="texto.set(comentario.value)"
+          ></textarea>
+
+          @if (errorForm()) {
+            <p class="resenas__error" role="alert">{{ errorForm() }}</p>
+          }
+
+          <div class="resenas__acciones">
+            <button type="button" class="resenas__boton" [disabled]="enviando()" (click)="enviar()">
+              {{ enviando() ? 'Enviando…' : editando() ? 'Guardar cambios' : 'Publicar reseña' }}
+            </button>
+            @if (editando()) {
+              <button type="button" class="resenas__boton resenas__boton--secundario" (click)="cancelarEdicion()">
+                Cancelar
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Desglose de puntuaciones -->
+    @if (total() > 0) {
+      <ul class="resenas__barras" aria-label="Distribución de puntuaciones">
+        @for (n of estrellasDesglose; track n) {
+          <li>
+            <span class="resenas__barra-etiqueta">{{ n }} ★</span>
+            <span class="resenas__barra">
+              <span class="resenas__barra-relleno" [style.width.%]="porcentaje(n)"></span>
+            </span>
+            <span class="resenas__barra-cantidad">{{ distribucion()[n - 1] ?? 0 }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  <!-- Ordenar la lista -->
+  @if (total() > 1) {
+    <div class="resenas__orden" role="group" aria-label="Ordenar reseñas">
+      <span>Ordenar por:</span>
+      <button
+        type="button"
+        [class.resenas__orden--activo]="orden() === 'recientes'"
+        [attr.aria-pressed]="orden() === 'recientes'"
+        (click)="cambiarOrden('recientes')"
+      >
+        Más recientes
+      </button>
+      <button
+        type="button"
+        [class.resenas__orden--activo]="orden() === 'valoradas'"
+        [attr.aria-pressed]="orden() === 'valoradas'"
+        (click)="cambiarOrden('valoradas')"
+      >
+        Mejor valoradas
+      </button>
+    </div>
+  }
+
+  <!-- Lista -->
+  @if (cargando()) {
+    <p class="resenas__aviso">Cargando reseñas…</p>
+  } @else if (error()) {
+    <p class="resenas__aviso resenas__aviso--error">{{ error() }}</p>
+  } @else if (resenas().length === 0) {
+    <p class="resenas__aviso">Todavía no hay reseñas. ¡Sé la primera persona en escribir una!</p>
+  } @else {
+    <ul class="resenas__lista">
+      @for (r of resenas(); track r.id) {
+        <li class="resenas__item">
+          <div class="resenas__avatar" aria-hidden="true">
+            @if (r.avatar_url) {
+              <img [src]="r.avatar_url" alt="" />
+            } @else {
+              {{ r.nombre_visible.charAt(0).toUpperCase() }}
+            }
+          </div>
+
+          <div class="resenas__contenido">
+            <div class="resenas__cabecera">
+              <strong>{{ r.nombre_visible }}</strong>
+              @if (usuario()?.id === r.usuario_id) {
+                <span class="resenas__tu">Tú</span>
+              }
+              <span class="resenas__fecha">{{ fecha(r.creado_en) }}</span>
+            </div>
+
+            <p class="resenas__estrellas" [attr.aria-label]="r.puntuacion + ' de 5 estrellas'">
+              {{ estrellas(r.puntuacion) }}
+            </p>
+
+            @if (r.comentario) {
+              <p class="resenas__comentario">{{ r.comentario }}</p>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+
+    @if (totalPaginas() > 1) {
+      <nav class="resenas__paginador" aria-label="Paginación de reseñas">
+        <button type="button" class="resenas__boton" [disabled]="pagina() <= 1" (click)="irAPagina(pagina() - 1)">
+          ← Anterior
+        </button>
+        <span>Página {{ pagina() }} de {{ totalPaginas() }}</span>
+        <button type="button" class="resenas__boton" [disabled]="pagina() >= totalPaginas()" (click)="irAPagina(pagina() + 1)">
+          Siguiente →
+        </button>
+      </nav>
+    }
+  }
+</section>

@@ -108,5 +108,6 @@
         </div>
       </div>
     </div>
+    <app-resenas [recetaId]="r.id" [autorId]="r.autor.id" (cambio)="actualizarValoracion()" />
   }
 </main>

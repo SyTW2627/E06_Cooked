@@ -12,12 +12,16 @@ router.get('/:id/resenas', async (req, res) => {
   const id = Number(req.params.id);
   const pagina = Number(req.query.pagina ?? 1);
   const limite = Number(req.query.limite ?? 10);
+  const orden = req.query.orden ?? 'recientes';
 
   if (!esEnteroPositivo(id) || !esEnteroPositivo(pagina) || !esEnteroPositivo(limite)) {
     return res.status(400).json({ error: 'parámetros inválidos' });
   }
+  if (orden !== 'recientes' && orden !== 'valoradas') {
+    return res.status(400).json({ error: 'orden inválido (recientes o valoradas)'});
+  }
 
-  const resultado = await listarResenas(id, pagina, Math.min(limite, 50));
+  const resultado = await listarResenas(id, pagina, Math.min(limite, 50), orden);
   res.json(resultado);
 });
 
