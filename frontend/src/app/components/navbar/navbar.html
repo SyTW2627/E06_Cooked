@@ -41,13 +41,23 @@
       class="navbar__dropdown"
       aria-label="Cuenta de usuario"
     >
+    @if (auth.sesionActiva()) {
       <a routerLink="/perfil" (click)="cerrarMenu()">
-        Mi perfil
+      Mi perfil
       </a>
 
       <button type="button" (click)="cerrarSesion()">
         Cerrar sesión
       </button>
+    } @else {
+      <a routerLink="/login" (click)="cerrarMenu()">
+        Iniciar sesión
+      </a>
+
+      <a routerLink="/registro" (click)="cerrarMenu()">
+        Crear cuenta
+      </a>
+    }
     </nav>
   }
 </div>

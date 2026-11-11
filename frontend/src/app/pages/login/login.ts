@@ -15,6 +15,7 @@ export class Login {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   readonly contrasenaActualizada =
   inject(ActivatedRoute).snapshot.queryParams['motivo'] ===
@@ -45,7 +46,17 @@ export class Login {
     const { correo, contrasena } = this.form.getRawValue();
 
     this.auth.login(correo, contrasena).subscribe({
-      next: () => this.router.navigate(['/']),
+      next: () => {
+        const destino = this.route.snapshot.queryParamMap.get('returnUrl');
+
+        const destinoValido =
+          !!destino &&
+          destino.startsWith('/') &&
+          !destino.startsWith('//') &&
+          !destino.includes('\\');
+
+        void this.router.navigateByUrl(destinoValido ? destino : '/');
+      },
       error: (err: HttpErrorResponse) => {
         this.cargando.set(false);
         this.errorLogin.set(err.error?.error ?? 'No se pudo conectar con el servidor.');

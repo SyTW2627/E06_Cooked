@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { LoginRespuesta, Usuario } from '../models/auth';
@@ -7,6 +7,14 @@ import { LoginRespuesta, Usuario } from '../models/auth';
 export class AuthService {
   private http = inject(HttpClient);
   private readonly apiUrl = '/api/auth';
+  private readonly tokenActual = signal(localStorage.getItem('token'));
+
+  sesionActiva(): boolean {
+    const token = this.tokenActual();
+    const expiracion = Number(localStorage.getItem('token_expira'));
+
+    return !!token && Number.isFinite(expiracion) && expiracion > Date.now();
+  }
 
   login(correo: string, contrasena: string): Observable<LoginRespuesta> {
     return this.http
@@ -16,6 +24,7 @@ export class AuthService {
           localStorage.setItem('token', res.token);
           localStorage.setItem('token_expira', String(Date.now() + res.expires_in * 1000));
           localStorage.setItem('usuario', JSON.stringify(res.usuario));
+          this.tokenActual.set(res.token);
         })
       );
   }
@@ -36,6 +45,8 @@ export class AuthService {
     localStorage.removeItem('token');
     localStorage.removeItem('token_expira');
     localStorage.removeItem('usuario');
+
+    this.tokenActual.set(null);
   }
 
   usuarioActual(): Usuario | null {
