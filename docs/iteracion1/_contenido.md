@@ -7,14 +7,14 @@ Las imágenes están comentadas para que no falle la generación mientras no exi
 
 # Introducción y objetivos
 
-Cooked es una aplicación web orientada a [COMPLETAR: finalidad y usuarios]. El proyecto se desarrolla en equipo utilizando Angular en el frontend, Node.js con Express en el backend y PostgreSQL para la persistencia de los datos.
+Cooked es una aplicación web orientada a personas que viven solas o en familia, estudiantes y profesionales con poco tiempo, aficionados a la cocina y personas interesadas en la composición de lo que comen. El proyecto se desarrolla en equipo utilizando Angular en el frontend, Node.js con Express en el backend y PostgreSQL para la persistencia de los datos.
 
 Esta primera iteración tiene como objetivo definir e implementar un modelo de datos básico e integrarlo con las primeras funcionalidades de la aplicación.
 
 | Dato | Información |
 |---|---|
 | Asignatura | Sistemas y Tecnología Web |
-| Equipo e integrantes | [COMPLETAR] |
+| Equipo e integrantes | Equipo 6: Gonzalo Barroso González, Ismael Acosta Febles y Joel Francisco Escobar Socas |
 | Periodo documentado | [COMPLETAR] |
 | Sprint actual | [COMPLETAR] |
 | Sprint anterior analizado | [COMPLETAR] |
@@ -32,10 +32,13 @@ Los objetivos concretos de esta iteración son:
 
 ## Necesidades y funcionalidades seleccionadas
 
-[COMPLETAR: explicar brevemente qué necesidades se identificaron, cómo se priorizaron y qué funcionalidades se eligieron para esta iteración. Relacionarlas con las tareas de Jira.]
+<!-- [COMPLETAR: explicar brevemente qué necesidades se identificaron, cómo se priorizaron y qué funcionalidades se eligieron para esta iteración. Relacionarlas con las tareas de Jira.] -->
+
 
 | Necesidad | Funcionalidad propuesta | Tarea de Jira |
 |---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
 | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
 | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
 
@@ -46,28 +49,39 @@ Los objetivos concretos de esta iteración son:
 | Entidad | Responsabilidad | Datos principales |
 |---|---|---|
 | Usuario | Representar una cuenta y su perfil | [COMPLETAR] |
-| Receta | Representar una preparación culinaria y su autor | [COMPLETAR] |
-| Ingrediente | Representar un ingrediente y sus datos nutricionales | [COMPLETAR] |
-| Categoría | Clasificar las recetas | [COMPLETAR] |
-| Reseña | Registrar una valoración y un comentario | [COMPLETAR] |
+| Receta | Representar una preparación culinaria, su autor y datos nutricionales | Título, descripción, imagen, raciones, tiempo, dificultad, valoración media, número de reseñas y autor |
+| Paso de receta | Describir la preparación de forma ordenada | Número de paso y texto, pertenece a una receta |
+| Ingrediente | Representar un ingrediente reutilizable por todas las recetas | Nombre (único sin distinguir mayúsculas) |
+| Categoría | Clasificar las recetas | Nombre |
+| Reseña | Registrar una valoración y un comentario | Puntuación de 1 a 5, comentario opcional, usuario y receta |
 | Amistad | Representar una solicitud o una amistad aceptada | [COMPLETAR] |
 | Receta compartida | Registrar el envío de una receta entre usuarios | [COMPLETAR] |
 
 ## Relaciones y modelo de persistencia
 
-[COMPLETAR: explicar las relaciones y cardinalidades principales. Distinguir las tablas intermedias de las entidades principales e indicar las claves externas relevantes.]
+<!--[COMPLETAR: explicar las relaciones y cardinalidades principales. Distinguir las tablas intermedias de las entidades principales e indicar las claves externas relevantes.]-->
 
-<!-- Descomentar cuando exista la imagen:
-![Diagrama de entidades y relaciones de Cooked.](imagenes/modelo-datos.png){#fig-modelo-datos width=100%}
--->
+- **Usuario – Receta (1:N).** Una receta tiene un autor, pero la clave `autor_id` admite `NULL` y se define con `ON DELETE SET NULL`: si se elimina la cuenta, la receta sobrevive sin autor.
+- **Receta – Paso (1:N).** Los pasos dependen de la receta y su número es único dentro de ella.
+- **Usuario – Reseña – Receta.** Una reseña pertenece a un usuario y a una receta, y una restricción única sobre la pareja (usuario, receta) garantiza como máximo una reseña por persona y receta.
+
+Entidades con tablas intermedias:
+
+- **Receta – Categoría (N:M)** mediante la tabla intermedia `receta_categorias`, con clave primaria compuesta.
+- **Receta – Ingrediente (N:M)** mediante `receta_ingredientes`, que además guarda la cantidad y la unidad con la que cada receta usa el ingrediente.
+
+
+
+![Diagrama de entidades y relaciones de Cooked.](imagenes/modelo-relacional-COOKED.jpeg){#fig-modelo-datos width=65%}
+
 
 ## Decisiones de diseño
 
 | Decisión | Justificación | Consecuencia o limitación |
 |---|---|---|
-| Interfaces TypeScript para describir datos | [COMPLETAR] | No existen durante la ejecución ni validan por sí solas los datos recibidos |
-| Separación de componentes, servicios y acceso a datos | [COMPLETAR] | [COMPLETAR] |
-| PostgreSQL como almacenamiento persistente | [COMPLETAR] | [COMPLETAR] |
+| Interfaces TypeScript para describir datos | Describen la forma exacta de lo que devuelve la API y permiten que el compilador detecte nombres de campo erróneos, no añaden código en ejecución, simplicidad | No existen durante la ejecución ni validan por sí solas los datos recibidos |
+| Separación de componentes, servicios y acceso a datos | En el frontend, el componente atiende la pantalla y el servicio habla con la API. En el backend, la ruta valida la petición y el servicio contiene las consultas. Cada pieza con su resposabilidad | Parte de la validación se repite entre capas, número de ficheros |
+| PostgreSQL como almacenamiento persistente | Los datos son relacionales y se aprovechan del uso de restricciones, claves externas, disparadores... | [COMPLETAR] |
 | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
 
 # Implementación del modelo de datos
@@ -76,28 +90,43 @@ Los objetivos concretos de esta iteración son:
 
 | Ubicación | Responsabilidad | Ejemplo de archivo |
 |---|---|---|
-| `frontend/src/app/models/` | Definir estructuras y tipos de datos | [COMPLETAR] |
-| `frontend/src/app/services/` | Comunicarse con la API desde Angular | [COMPLETAR] |
-| Componentes y páginas de Angular | Gestionar la interacción y presentar datos | [COMPLETAR] |
-| `backend/src/routes/` | Definir endpoints, autenticación y validación de entrada | [COMPLETAR] |
-| `backend/src/services/` | Implementar operaciones y acceso a datos | [COMPLETAR] |
-| `database/` | Mantener los scripts SQL disponibles | [COMPLETAR] |
+| `frontend/src/app/models/` | Definir estructuras y tipos de datos | `receta.ts` |
+| `frontend/src/app/services/` | Comunicarse con la API desde Angular | `recetas.service.ts` |
+| Componentes y páginas de Angular | Gestionar la interacción y presentar datos | `pages/receta-detalle` |
+| `backend/src/routes/` | Definir endpoints, autenticación y validación de entrada | `recetas.routes.js` |
+| `backend/src/services/` | Implementar operaciones y acceso a datos | `recetas.service.js` |
+| `database/` | Mantener los scripts SQL disponibles | `script_1_BD.sql` |
 
 ## Modelos de Angular
 
 Los modelos del frontend se representan mediante interfaces TypeScript. Estas definen los campos y tipos esperados y permiten comprobar su uso durante el desarrollo. Las interfaces desaparecen al compilar y no sustituyen la validación de entradas en el backend.
 
-[COMPLETAR: justificar esta elección para Cooked y describir cómo se utilizan realmente las interfaces.]
+En Cooked, las interfaces reflejan fielmente lo que devuelve la API, y los servicios las usan como tipo de respuesta. Así, un componente que lea un campo que no existe, o que trate como obligatorio un campo que puede ser `null`, falla al compilar y no en producción. Se mantienen los nombres de la API (tiempo_preparacion_min, imagen_url...) para que el modelo del frontend sea un espejo directo de la respuesta.
 
 ### Ejemplo de modelo principal
 
-Archivo: `[COMPLETAR: ruta del modelo de usuario o receta]`.
+Archivo: `frontend/src/app/models/receta.ts`.
 
 ```typescript
-// COMPLETAR: pegar un fragmento representativo del modelo real.
+export interface Receta {
+  id: number;
+  titulo: string;
+  descripcion: string | null;
+  imagen_url: string | null;
+  raciones: number;
+  tiempo_preparacion_min: number;
+  dificultad: 'facil' | 'media' | 'dificil';
+  valoracion_media: number;
+  num_resenas: number;
+  creado_en: string;
+  autor: { id: number | null; nombre_visible: string | null; avatar_url: string | null };
+  ingredientes: { id: number; nombre: string; cantidad: number | null; unidad: string | null }[];
+  pasos: { numero: number; instruccion: string }[];
+  categorias: { id: number; nombre: string }[];
+}
 ```
 
-[COMPLETAR: explicar sus campos principales, tipos, relaciones y campos opcionales o que admiten null.]
+`Receta` agrupa en un objeto lo que la base de datos guarda en varias tablas (receta, autor, ingredientes, pasos y categorías). Los campos que admiten `null` representan ausencia de datos por ser campos opcionales, el autor puede haberse eliminado, y la cantidad y la unidad de un ingrediente que falta pasará a ser "al gusto". En el caso de `dificultad` es un tipo literal que solo admite entre tres valores, igual que el tipo enumerado de PostgreSQL.
 
 ### Ejemplo de reutilización de modelos
 
@@ -115,7 +144,9 @@ Archivo: `frontend/src/app/models/social.ts`.
 | Concepto | Tabla o consulta de PostgreSQL | Respuesta de la API | Modelo del frontend |
 |---|---|---|---|
 | Perfil de usuario | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
-| Receta | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| Receta | recetas, usuarios, receta_ingredientes, ingredientes, pasos_receta, receta_categorias y categorias | `GET /api/recetas/:id` devuelve la receta con el autor y los arrays de ingredientes, pasos y categorías | `Receta` |
+| Listado de recetas | recetas filtradas por título, tiempo y categorías | `GET /api/recetas` devuelve `{ items, total, pagina, limite }` con un resumen de cada receta | `Pagina<RecetaResumen>` |
+| Reseñas de una receta | `resenas` y `usuarios` | `GET /api/recetas/:id/resenas` devuelve una página de reseñas con el nombre visible y el avatar de cada autor | [COMPLETAR] |
 | Amistad | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
 
 [COMPLETAR: explicar si la API combina tablas, cambia nombres de campos o devuelve solo una parte de los datos. No incluir contraseñas, hashes ni tokens.]
