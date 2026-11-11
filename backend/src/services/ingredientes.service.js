@@ -62,9 +62,9 @@ export async function get_caloriasIngredientes(nombre) {
   };
 
 
-  const valor = (f, patron) => {
+    const valor = (f, patron) => {
     const n = f.foodNutrients.find((x) => patron.test(x.nutrientName ?? ''));
-    return typeof n?.value === 'number' ? n.value : null;
+    return typeof n?.value === 'number' ? Math.max(0, n.value) : null;
   };
 
   const conKcal = coincidentes

@@ -91,9 +91,27 @@
 }
 
 .receta__autor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0 0 12px;
   color: #867079;
   font: 400 14px/20px 'Inter', sans-serif;
+}
+
+.receta__autor strong {
+  color: #4E2A47;
+  font-weight: 600;
+}
+
+
+
+.receta__autor-foto {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .receta__datos {

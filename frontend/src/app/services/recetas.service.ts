@@ -2,6 +2,8 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Receta } from '../models/receta';
 import { FiltrosCatalogo, Pagina, RecetaResumen } from '../models/catalogo';
+import { NuevaReceta } from '../models/nueva-receta';
+import { Observable } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class RecetasService {
@@ -9,6 +11,17 @@ export class RecetasService {
 
   obtener(id: number) {
     return this.http.get<Receta>(`/api/recetas/${id}`);
+  }
+
+  crear(receta: NuevaReceta): Observable<{ id: number }> {
+    const token = localStorage.getItem('token');
+    let headers = new HttpHeaders();
+
+    if (token) {
+      headers = headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    return this.http.post<{ id: number }>('/api/recetas', receta, { headers });
   }
   
   subirImagen(id: number, archivo: File) {

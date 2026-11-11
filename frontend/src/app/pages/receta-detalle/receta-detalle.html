@@ -45,7 +45,17 @@
       <div class="receta__columna">
         <header class="receta__resumen">
           <h1>{{ r.titulo }}</h1>
-          <p class="receta__autor">Por {{ r.autor.nombre_visible ?? 'autor desconocido' }}</p>
+          <p class="receta__autor">
+            @if (r.autor.avatar_url) {
+              <img
+                class="receta__autor-foto"
+                [src]="r.autor.avatar_url"
+                alt=""
+                (error)="$any($event.target).hidden = true"
+              />
+            }
+            <span>Por <strong>{{ r.autor.nombre_visible ?? 'autor desconocido' }}</strong></span>
+          </p>
 
           <ul class="receta__datos">
             <li><span aria-hidden="true">◷</span> {{ r.tiempo_preparacion_min }} min</li>

@@ -30,31 +30,7 @@ export class Home {
   errorBusqueda = signal('');
 
   buscar(texto: string): void {
-    this.buscando.set(true);
-    this.errorBusqueda.set('');
-
-    this.recetasService.listar({
-      q: texto,
-      categorias: [],
-      tiempoMax: '',
-      pagina: 1,
-    }).subscribe({
-      next: (pagina) => {
-        this.buscando.set(false);
-
-        if (pagina.items.length === 0) {
-          this.errorBusqueda.set('No se encontraron recetas con ese nombre.');
-          return;
-        }
-
-        const receta = pagina.items[0];
-
-        this.router.navigate(['/recetas', receta.id]);
-      },
-      error: () => {
-        this.buscando.set(false);
-        this.errorBusqueda.set('No se pudo realizar la búsqueda.');
-      },
-    });
+    const q = texto.trim();
+    this.router.navigate(['/recetas'], { queryParams: q ? { q } : {} });
   }
 }
