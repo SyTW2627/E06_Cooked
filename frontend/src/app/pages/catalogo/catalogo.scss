@@ -204,9 +204,11 @@
 }
 
 .catalogo__imagen {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 190px;
+  overflow: hidden; 
   background-color: #F3E9DC;
   font-size: 48px;
 }

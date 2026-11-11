@@ -1,0 +1,226 @@
+<app-navbar />
+
+<main class="nueva">
+  <nav class="nueva__ruta" aria-label="Ruta de navegación">
+    <a routerLink="/">Inicio</a>
+    <span aria-hidden="true">/</span>
+    <a routerLink="/recetas">Recetas</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Crear receta</span>
+  </nav>
+
+  <h1>Crear receta</h1>
+
+  @if (!haySesion()) {
+    <p class="nueva__aviso">Para crear una receta, <a routerLink="/login">inicia sesión</a>.</p>
+  } @else {
+    <div class="nueva__layout">
+      <div class="nueva__principal">
+        <!-- Datos básicos -->
+        <section class="nueva__tarjeta">
+          <h2>Datos básicos</h2>
+
+          <label class="nueva__campo" for="titulo">Título</label>
+          <input
+            #campoTitulo
+            id="titulo"
+            type="text"
+            maxlength="200"
+            placeholder="Ej. Arroz cremoso con setas"
+            [value]="titulo()"
+            (input)="titulo.set(campoTitulo.value)"
+          />
+
+          <label class="nueva__campo" for="descripcion">Descripción (opcional)</label>
+          <textarea
+            #campoDescripcion
+            id="descripcion"
+            rows="3"
+            maxlength="500"
+            placeholder="Breve descripción de la receta..."
+            [value]="descripcion()"
+            (input)="descripcion.set(campoDescripcion.value)"
+          ></textarea>
+
+          <div class="nueva__fila">
+            <div>
+              <label class="nueva__campo" for="raciones">Raciones</label>
+              <input #campoRaciones id="raciones" type="number" min="1" max="100" [value]="raciones()" (input)="raciones.set(campoRaciones.value)" />
+            </div>
+
+            <div>
+              <label class="nueva__campo" for="tiempo">Tiempo (minutos)</label>
+              <input #campoTiempo id="tiempo" type="number" min="0" max="10000" [value]="tiempo()" (input)="tiempo.set(campoTiempo.value)" />
+            </div>
+
+            <div>
+              <label class="nueva__campo" for="dificultad">Dificultad</label>
+              <select #campoDificultad id="dificultad" (change)="dificultad.set(campoDificultad.value)">
+                @for (d of opcionesDificultad; track d.valor) {
+                  <option [value]="d.valor" [selected]="d.valor === dificultad()">{{ d.texto }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          @if (categorias().length > 0) {
+            <p class="nueva__campo">Categorías (opcional)</p>
+            <ul class="nueva__categorias">
+              @for (c of categorias(); track c.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="nueva__chip"
+                    [class.nueva__chip--activo]="categoriasElegidas().includes(c.id)"
+                    [attr.aria-pressed]="categoriasElegidas().includes(c.id)"
+                    (click)="alternarCategoria(c.id)"
+                  >
+                    {{ c.nombre }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        <!-- Ingredientes -->
+        <section class="nueva__tarjeta">
+          <h2>Ingredientes</h2>
+          <p class="nueva__ayuda">
+            Si no pones cantidad, se entiende «al gusto» (por ejemplo, la sal).
+          </p>
+
+          <ul class="nueva__ingredientes">
+            @for (f of ingredientes(); track $index; let i = $index) {
+              <li>
+                <input
+                  #campoNombre
+                  type="text"
+                  maxlength="25"
+                  placeholder="Ingrediente (ej. Leche)"
+                  aria-label="Nombre del ingrediente"
+                  [value]="f.nombre"
+                  (input)="cambiarIngrediente(i, 'nombre', campoNombre.value)"
+                />
+                <input
+                  #campoCantidad
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="Cantidad"
+                  aria-label="Cantidad"
+                  [value]="f.cantidad"
+                  (input)="cambiarIngrediente(i, 'cantidad', campoCantidad.value)"
+                />
+                <select #campoUnidad aria-label="Unidad" (change)="cambiarIngrediente(i, 'unidad', campoUnidad.value)">
+                  @for (u of unidades; track u) {
+                    <option [value]="u" [selected]="u === f.unidad">{{ u }}</option>
+                  }
+                </select>
+                <button
+                  type="button"
+                  class="nueva__quitar"
+                  aria-label="Quitar ingrediente"
+                  [disabled]="ingredientes().length === 1"
+                  (click)="quitarIngrediente(i)"
+                >
+                  ×
+                </button>
+              </li>
+            }
+          </ul>
+
+          <button type="button" class="nueva__anadir" (click)="anadirIngrediente()">+ Añadir ingrediente</button>
+        </section>
+
+        <!-- Preparación -->
+        <section class="nueva__tarjeta">
+          <h2>Preparación</h2>
+
+          <ol class="nueva__pasos">
+            @for (p of pasos(); track $index; let i = $index) {
+              <li>
+                <span class="nueva__paso-num">{{ i + 1 }}</span>
+                <textarea
+                  #campoPaso
+                  rows="2"
+                  maxlength="1000"
+                  placeholder="Describe este paso"
+                  [attr.aria-label]="'Paso ' + (i + 1)"
+                  [value]="p"
+                  (input)="cambiarPaso(i, campoPaso.value)"
+                ></textarea>
+                <button
+                  type="button"
+                  class="nueva__quitar"
+                  aria-label="Quitar paso"
+                  [disabled]="pasos().length === 1"
+                  (click)="quitarPaso(i)"
+                >
+                  ×
+                </button>
+              </li>
+            }
+          </ol>
+
+          <button type="button" class="nueva__anadir" (click)="anadirPaso()">+ Añadir paso</button>
+        </section>
+
+        <!-- Enviar -->
+        @if (error()) {
+          <p class="nueva__error" role="alert">{{ error() }}</p>
+        }
+
+        <div class="nueva__acciones">
+          <button type="button" class="nueva__boton" [disabled]="enviando()" (click)="enviar()">
+            {{ enviando() ? 'Guardando…' : recetaCreadaId() !== null ? 'Reintentar subir la imagen' : 'Publicar receta' }}
+          </button>
+
+          @if (recetaCreadaId() !== null) {
+            <a [routerLink]="['/recetas', recetaCreadaId()]" class="nueva__cancelar">Ver la receta sin imagen</a>
+          } @else {
+            <a routerLink="/recetas" class="nueva__cancelar">Cancelar</a>
+          }
+
+          @if (enviando()) {
+            <span class="nueva__ayuda">Guardando la receta, puede tardar unos segundos…</span>
+          }
+        </div>
+      </div>
+
+      <!-- imagen -->
+      <aside class="nueva__lateral">
+        <section class="nueva__tarjeta">
+          <h2>Imagen (opcional)</h2>
+          <p class="nueva__ayuda">JPG, PNG o WebP, de hasta 5 MB.</p>
+
+          <input
+            #campoImagen
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            (change)="elegirImagen($event)"
+          />
+
+          @if (vistaPrevia()) {
+            <div class="nueva__imagen">
+              <img [src]="vistaPrevia()" alt="Vista previa de la imagen de la receta" />
+              <div class="nueva__imagen-acciones">
+                <button type="button" class="nueva__anadir" (click)="campoImagen.click()">Cambiar imagen</button>
+                <button type="button" class="nueva__anadir" (click)="quitarImagen()">Quitar</button>
+              </div>
+            </div>
+          } @else {
+            <button type="button" class="nueva__subir" (click)="campoImagen.click()">
+              <span aria-hidden="true"></span> Seleccionar imagen
+            </button>
+          }
+
+          @if (errorImagen()) {
+            <p class="nueva__error" role="alert">{{ errorImagen() }}</p>
+          }
+        </section>
+      </aside>
+    </div>
+  }
+</main>

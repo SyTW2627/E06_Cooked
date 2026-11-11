@@ -1,0 +1,379 @@
+$verde-fondo: #E9F5EE; 
+$verde-claro: #F4FAF6;
+$verde-borde: #CDE5D6;
+$verde: #B5DDC2;
+$berenjena: #4E2A47;
+$berenjena-hover: #68405F;
+$texto: #665F63;
+$texto-suave: #66545E;
+$error: #B3261E;
+
+:host {
+  display: block;
+}
+
+.nueva {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 40px 32px 64px;
+  box-sizing: border-box;
+  color: $texto;
+  font: 400 16px/24px 'Inter', sans-serif;
+}
+
+.nueva h1 {
+  margin: 0 0 24px;
+  color: $berenjena;
+  font: 800 40px/1.2 'Playfair Display', serif;
+}
+
+/* ---------- Ruta de naviegacion ---------- */
+.nueva__ruta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+  color: $texto-suave;
+  font: 400 13px/18px 'Inter', sans-serif;
+}
+
+.nueva__ruta a {
+  color: $texto-suave;
+  text-decoration: none;
+}
+
+.nueva__ruta a:hover {
+  color: $berenjena;
+  text-decoration: underline;
+}
+
+.nueva__ruta [aria-current='page'] {
+  color: $berenjena;
+  font-weight: 500;
+}
+
+/* ---------- formulario izquierda, imagen derecha ---------- */
+.nueva__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+}
+
+.nueva__lateral {
+  position: sticky;
+  top: 16px;
+}
+
+.nueva__lateral .nueva__tarjeta {
+  margin-bottom: 0;
+}
+
+/* ---------- Tarjetas ---------- */
+.nueva__tarjeta {
+  margin-bottom: 24px;
+  padding: 24px;
+  box-sizing: border-box;
+  background-color: $verde-fondo;
+  border: 1px solid $verde-borde;
+  border-radius: 16px;
+}
+
+.nueva__tarjeta h2 {
+  margin: 0 0 16px;
+  color: $berenjena;
+  font: 800 22px/1.2 'Playfair Display', serif;
+}
+
+.nueva__aviso {
+  padding: 12px 16px;
+  background-color: $verde-fondo;
+  border: 1px solid $verde-borde;
+  border-radius: 10px;
+  color: $berenjena;
+  font: 400 14px/20px 'Inter', sans-serif;
+}
+
+.nueva__aviso a {
+  color: $berenjena;
+  font-weight: 600;
+}
+
+.nueva__ayuda {
+  margin: 0 0 16px;
+  color: $texto-suave;
+  font: 400 13px/18px 'Inter', sans-serif;
+}
+
+/* ---------- Campos ---------- */
+.nueva__campo {
+  display: block;
+  margin: 16px 0 6px;
+  color: $berenjena;
+  font: 600 13px/18px 'Inter', sans-serif;
+}
+
+.nueva__tarjeta h2 + .nueva__campo {
+  margin-top: 0;
+}
+
+.nueva input:not([hidden]),
+.nueva textarea,
+.nueva select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background-color: #FFFFFF;
+  border: 1px solid $verde-borde;
+  border-radius: 10px;
+  color: $berenjena;
+  font: 400 14px/20px 'Inter', sans-serif;
+}
+
+.nueva textarea {
+  resize: vertical;
+}
+
+.nueva input:focus,
+.nueva textarea:focus,
+.nueva select:focus {
+  outline: none;
+  border-color: $berenjena;
+  box-shadow: 0 0 0 3px rgba(78, 42, 71, 0.12);
+}
+
+.nueva__fila {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* ---------- Categorías ---------- */
+.nueva__categorias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nueva__chip {
+  padding: 6px 14px;
+  border: 1px solid $verde-borde;
+  border-radius: 999px;
+  background-color: #FFFFFF;
+  color: $berenjena;
+  font: 500 13px/18px 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.nueva__chip:hover {
+  background-color: $verde-claro;
+}
+
+.nueva__chip--activo,
+.nueva__chip--activo:hover {
+  border-color: $berenjena;
+  background-color: $berenjena;
+  color: #FFFFFF;
+}
+
+/* ---------- Imagen ---------- */
+.nueva__subir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 28px 16px;
+  border: 2px dashed $verde;
+  border-radius: 12px;
+  background-color: #FFFFFF;
+  color: $berenjena;
+  font: 600 14px/20px 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.nueva__subir:hover {
+  border-color: $berenjena;
+  background-color: $verde-claro;
+}
+
+.nueva__imagen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nueva__imagen img {
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  border: 1px solid $verde-borde;
+  border-radius: 12px;
+}
+
+.nueva__imagen-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------- Ingredientes y pasos ---------- */
+.nueva__ingredientes,
+.nueva__pasos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.nueva__ingredientes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 100px 36px;
+  gap: 10px;
+  align-items: center;
+}
+
+.nueva__pasos li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.nueva__paso-num {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background-color: $verde;
+  color: $berenjena;
+  font: 700 13px/1 'Inter', sans-serif;
+}
+
+.nueva__quitar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid $verde-borde;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  color: $texto-suave;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nueva__quitar:hover:not(:disabled) {
+  color: $error;
+  border-color: $error;
+}
+
+.nueva__quitar:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.nueva__anadir {
+  padding: 8px 16px;
+  border: 1px dashed $berenjena;
+  border-radius: 8px;
+  background: none;
+  color: $berenjena;
+  font: 600 14px/20px 'Inter', sans-serif;
+  cursor: pointer;
+}
+
+.nueva__anadir:hover {
+  background-color: #FFFFFF;
+}
+
+/* ---------- Enviar ---------- */
+.nueva__error {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  background-color: #FFFFFF;
+  border: 1px solid $error;
+  border-radius: 10px;
+  color: $error;
+  font: 500 14px/20px 'Inter', sans-serif;
+}
+
+.nueva__tarjeta .nueva__error {
+  margin: 12px 0 0;
+}
+
+.nueva__acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.nueva__acciones .nueva__ayuda {
+  margin: 0;
+}
+
+.nueva__boton {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  background-color: $berenjena;
+  color: #FFFFFF;
+  font: 600 15px/20px 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.nueva__boton:hover:not(:disabled) {
+  background-color: $berenjena-hover;
+}
+
+.nueva__boton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.nueva__cancelar {
+  color: $texto-suave;
+  font: 500 14px/20px 'Inter', sans-serif;
+}
+
+
+@media (max-width: 900px) {
+  .nueva__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .nueva__lateral {
+    position: static;
+    order: -1; 
+  }
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 640px) {
+  .nueva {
+    padding: 24px 16px 48px;
+  }
+
+  .nueva__fila {
+    grid-template-columns: 1fr;
+  }
+
+  .nueva__ingredientes li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+  }
+
+  .nueva__ingredientes li input:first-child {
+    grid-column: 1 / -1; 
+  }
+}
