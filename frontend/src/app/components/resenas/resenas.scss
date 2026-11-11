@@ -349,20 +349,37 @@ $error: #B3261E;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 24px;
-  font: 400 14px/20px 'Inter', sans-serif;
 }
 
-.resenas__paginador .resenas__boton {
-  background-color: transparent;
-  color: $berenjena;
-}
-
-.resenas__paginador .resenas__boton:hover:not(:disabled) {
+.resenas__pagina {
+  width: 36px;
+  height: 36px;
+  border: 1px solid $verde-borde;
+  border-radius: 8px;
   background-color: #FFFFFF;
+  color: $berenjena;
+  font: 500 14px/20px 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
 }
 
+.resenas__pagina:hover {
+  background-color: $verde-fondo;
+}
+
+.resenas__pagina--activa,
+.resenas__pagina--activa:hover {
+  border-color: $berenjena;
+  background-color: $berenjena;
+  color: #FFFFFF;
+}
+
+.resenas__puntos {
+  color: $texto-suave;
+}
 /* ---------- Pantallas pequeñas ---------- */
 @media (max-width: 700px) {
   .resenas {

@@ -157,13 +157,22 @@
 
     @if (totalPaginas() > 1) {
       <nav class="resenas__paginador" aria-label="Paginación de reseñas">
-        <button type="button" class="resenas__boton" [disabled]="pagina() <= 1" (click)="irAPagina(pagina() - 1)">
-          ← Anterior
-        </button>
-        <span>Página {{ pagina() }} de {{ totalPaginas() }}</span>
-        <button type="button" class="resenas__boton" [disabled]="pagina() >= totalPaginas()" (click)="irAPagina(pagina() + 1)">
-          Siguiente →
-        </button>
+        @for (n of numerosDePagina(); track $index) {
+          @if (n === 0) {
+            <span class="resenas__puntos" aria-hidden="true">…</span>
+          } @else {
+            <button
+              type="button"
+              class="resenas__pagina"
+              [class.resenas__pagina--activa]="n === pagina()"
+              [attr.aria-current]="n === pagina() ? 'page' : null"
+              [attr.aria-label]="'Página ' + n"
+              (click)="irAPagina(n)"
+            >
+              {{ n }}
+            </button>
+          }
+        }
       </nav>
     }
   }

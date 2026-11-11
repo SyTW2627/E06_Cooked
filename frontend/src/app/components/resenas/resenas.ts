@@ -107,6 +107,26 @@ export class Resenas implements OnInit {
     this.pagina.set(n);
     this.cargar();
   }
+
+  numerosDePagina(): number[] {
+    const total = this.totalPaginas();
+    const actual = this.pagina();
+
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+
+    const visibles = [...new Set([1, total, actual - 1, actual, actual + 1])]
+      .filter((n) => n >= 1 && n <= total)
+      .sort((a, b) => a - b);
+
+    const resultado: number[] = [];
+    visibles.forEach((n, i) => {
+      const anterior = visibles[i - 1];
+      if (i > 0 && n - anterior === 2) resultado.push(anterior + 1); 
+      else if (i > 0 && n - anterior > 2) resultado.push(0); 
+      resultado.push(n);
+    });
+    return resultado;
+  }
   cambiarOrden(orden: 'recientes' | 'valoradas'): void {
     if (this.orden() === orden) return;
     this.orden.set(orden);
