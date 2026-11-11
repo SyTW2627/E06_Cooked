@@ -1,0 +1,157 @@
+<section class="biblioteca" aria-labelledby="titulo-biblioteca">
+  <header class="biblioteca__cabecera">
+    <div>
+      <h2 id="titulo-biblioteca">Mis recetas</h2>
+      <p>Organiza lo que quieres cocinar.</p>
+    </div>
+
+    <button
+      type="button"
+      class="biblioteca__boton biblioteca__boton--secundario"
+      [disabled]="cargando() || procesando() !== null"
+      (click)="cargar()"
+    >
+      Actualizar
+    </button>
+  </header>
+
+  <div class="biblioteca__estados" aria-label="Filtrar por estado">
+    @for (estado of estados; track estado.valor) {
+      <button
+        type="button"
+        class="biblioteca__pestana"
+        [class.biblioteca__pestana--activa]="
+          estadoActivo() === estado.valor
+        "
+        [attr.aria-pressed]="estadoActivo() === estado.valor"
+        (click)="seleccionarEstado(estado.valor)"
+      >
+        {{ estado.etiqueta }}
+        <span>{{ contar(estado.valor) }}</span>
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="biblioteca__error" role="alert">
+      {{ error() }}
+    </p>
+  }
+
+  @if (mensaje()) {
+    <p class="biblioteca__mensaje" role="status">
+      {{ mensaje() }}
+    </p>
+  }
+
+  @if (cargando()) {
+    <p class="biblioteca__vacio" role="status">
+      Cargando tu biblioteca…
+    </p>
+  } @else if (recetasVisibles().length > 0) {
+    <div class="biblioteca__lista">
+      @for (receta of recetasVisibles(); track receta.id) {
+        <article
+          class="biblioteca__receta"
+          [attr.aria-busy]="procesando() === receta.id"
+        >
+          <a
+            class="biblioteca__imagen"
+            [routerLink]="['/recetas', receta.id]"
+            [attr.aria-label]="'Ver receta: ' + receta.titulo"
+          >
+            @if (receta.imagen_url) {
+              <img
+                [src]="receta.imagen_url"
+                alt=""
+                loading="lazy"
+                width="160"
+                height="120"
+              />
+            } @else {
+              <span aria-hidden="true">🍽️</span>
+            }
+          </a>
+
+          <div class="biblioteca__contenido">
+            <h3>
+              <a [routerLink]="['/recetas', receta.id]">
+                {{ receta.titulo }}
+              </a>
+            </h3>
+
+            <p class="biblioteca__detalle">
+              {{ receta.tiempo_preparacion_min }} min
+              ·
+              @switch (receta.dificultad) {
+                @case ('facil') { Fácil }
+                @case ('media') { Media }
+                @case ('dificil') { Difícil }
+              }
+            </p>
+
+            <div class="biblioteca__acciones">
+              <div class="biblioteca__campo">
+                <label [for]="'estado-receta-' + receta.id">
+                  Estado
+                </label>
+
+                <select
+                  [id]="'estado-receta-' + receta.id"
+                  [value]="receta.estado"
+                  [disabled]="procesando() !== null"
+                  (change)="cambiarEstado(receta, $event)"
+                >
+                  @for (estado of estados; track estado.valor) {
+                    <option [value]="estado.valor">
+                      {{ estado.etiqueta }}
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <button
+                type="button"
+                class="biblioteca__quitar"
+                [disabled]="procesando() !== null"
+                [attr.aria-label]="
+                  'Quitar ' + receta.titulo + ' de tu biblioteca'
+                "
+                (click)="quitar(receta)"
+              >
+                Quitar
+              </button>
+            </div>
+
+            @if (procesando() === receta.id) {
+              <p class="biblioteca__detalle" role="status">
+                Guardando cambios…
+              </p>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  } @else if (!error()) {
+    <div class="biblioteca__vacio">
+      @switch (estadoActivo()) {
+        @case ('pendiente') {
+          <p>No tienes recetas pendientes.</p>
+          <p>Guarda recetas para cocinarlas más adelante.</p>
+        }
+        @case ('en_preparacion') {
+          <p>No tienes recetas en preparación.</p>
+          <p>Cambia el estado de una receta cuando empieces a cocinar.</p>
+        }
+        @case ('finalizada') {
+          <p>Todavía no tienes recetas finalizadas.</p>
+          <p>Aquí encontrarás las que marques como terminadas.</p>
+        }
+      }
+
+      <a class="biblioteca__boton" routerLink="/recetas">
+        Explorar recetas
+      </a>
+    </div>
+  }
+</section>
