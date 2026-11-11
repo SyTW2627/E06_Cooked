@@ -16,6 +16,7 @@ Los `**objetivos**` de esta iteración son:
 - Implementar y utilizar los modelos de datos de la aplicación.
 - Avanzar en las funcionalidades seleccionadas por el equipo y verificar su funcionamiento.
 - También se documenta la planificación del sprint actual y se analiza el rendimiento en comparación con el anterior.
+
 # Análisis, diseño y planificación
 
 ## Funcionalidades seleccionadas y objetivo del sprint
