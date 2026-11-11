@@ -1,0 +1,397 @@
+$verde-fondo: #E9F5EE;
+$verde-borde: #CDE5D6;
+$verde: #B5DDC2; 
+$berenjena: #4E2A47;
+$berenjena-hover: #68405F;
+$texto: #665F63;
+$texto-suave: #66545E;
+$dorado: #C6A15B;
+$error: #B3261E;
+
+:host {
+  display: block;
+  margin-top: 40px;
+}
+
+.resenas {
+  padding: 28px;
+  box-sizing: border-box;
+  background-color: $verde-fondo;
+  border: 1px solid $verde-borde;
+  border-radius: 16px;
+  color: $texto;
+  font: 400 15px/22px 'Inter', sans-serif;
+}
+
+.resenas h2 {
+  margin: 0 0 20px;
+  color: $berenjena;
+  font: 800 24px/1.2 'Playfair Display', serif;
+}
+
+.resenas__total {
+  color: $texto-suave;
+  font: 400 16px/1.2 'Inter', sans-serif;
+}
+
+.resenas__aviso {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  background-color: #FFFFFF;
+  border: 1px solid $verde-borde;
+  border-radius: 10px;
+  color: $berenjena;
+  font: 400 14px/20px 'Inter', sans-serif;
+}
+
+.resenas__aviso a {
+  color: $berenjena;
+  font-weight: 600;
+}
+
+.resenas__aviso--error {
+  color: $error;
+}
+
+/* ---------- reseña a la izquierda, desglose a la derecha ---------- */
+.resenas__fila {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px 40px;
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid $verde-borde;
+}
+
+.resenas__propia {
+  flex: 1;
+  min-width: 0;
+  max-width: 560px;
+}
+
+.resenas__propia > :last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- Desglose de puntuaciones ---------- */
+.resenas__barras {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-self: center;   
+  gap: 10px;
+  width: 320px;
+  margin: 0 auto;       
+  padding: 0;
+  list-style: none;
+  font: 400 14px/20px 'Inter', sans-serif;
+}
+
+.resenas__barras li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 12px;
+}
+
+.resenas__barra-etiqueta {
+  color: $berenjena;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.resenas__barra {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: #FFFFFF;
+}
+
+.resenas__barra-relleno {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background-color: $dorado;
+}
+
+.resenas__barra-cantidad {
+  color: $texto-suave;
+  text-align: right;
+}
+/* ---------- Reseña ---------- */
+.resenas__mia {
+  padding: 16px 18px 20px;
+  background-color: #FFFFFF;
+  border: 1px solid $verde;
+  border-radius: 12px;
+}
+
+.resenas__mia-titulo,
+.resenas__form-titulo {
+  margin: 0 0 4px;
+  color: $berenjena;
+  font: 700 15px/22px 'Inter', sans-serif;
+}
+
+.resenas__mia .resenas__acciones {
+  margin-top: 14px;
+}
+
+/* ---------- Formulario ---------- */
+.resenas__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resenas__puntuacion {
+  display: flex;
+  gap: 4px;
+}
+
+.resenas__puntuacion button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: $verde;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.resenas__puntuacion button:hover {
+  transform: scale(1.1);
+}
+
+.resenas__puntuacion button:hover,
+.resenas__puntuacion .resenas__estrella--activa {
+  color: $dorado;
+}
+
+.resenas__form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  background-color: #FFFFFF;
+  border: 1px solid $verde-borde;
+  border-radius: 10px;
+  color: $berenjena;
+  font: 400 14px/20px 'Inter', sans-serif;
+  resize: vertical;
+}
+
+.resenas__form textarea:focus {
+  outline: none;
+  border-color: $berenjena;
+  box-shadow: 0 0 0 3px rgba(78, 42, 71, 0.12);
+}
+
+.resenas__error {
+  margin: 0;
+  color: $error;
+  font: 500 13px/18px 'Inter', sans-serif;
+}
+
+.resenas__acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ---------- Botones ---------- */
+.resenas__boton {
+  padding: 10px 18px;
+  border: 1px solid $berenjena;
+  border-radius: 8px;
+  background-color: $berenjena;
+  color: #FFFFFF;
+  font: 600 14px/20px 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.resenas__boton:hover:not(:disabled) {
+  background-color: $berenjena-hover;
+}
+
+.resenas__boton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.resenas__boton--secundario {
+  background-color: transparent;
+  color: $berenjena;
+}
+
+.resenas__boton--secundario:hover:not(:disabled) {
+  background-color: #FFFFFF;
+}
+
+/* ---------- Ordenar la lista ---------- */
+.resenas__orden {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: $texto-suave;
+  font: 400 13px/18px 'Inter', sans-serif;
+}
+
+.resenas__orden button {
+  padding: 4px 12px;
+  border: 1px solid $verde-borde;
+  border-radius: 999px;
+  background-color: #FFFFFF;
+  color: $berenjena;
+  font: 500 13px/18px 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.resenas__orden button:hover {
+  background-color: $verde-fondo;
+}
+
+.resenas__orden .resenas__orden--activo,
+.resenas__orden .resenas__orden--activo:hover {
+  border-color: $berenjena;
+  background-color: $berenjena;
+  color: #FFFFFF;
+}
+
+/* ---------- Lista ---------- */
+.resenas__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resenas__item {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  background-color: #FFFFFF;
+  border: 1px solid $verde-borde;
+  border-radius: 12px;
+}
+
+.resenas__avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: $verde;
+  color: $berenjena;
+  font: 700 16px/1 'Inter', sans-serif;
+}
+
+.resenas__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.resenas__contenido {
+  flex: 1;
+  min-width: 0;
+}
+
+.resenas__cabecera {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.resenas__cabecera strong {
+  color: $berenjena;
+}
+
+.resenas__fecha {
+  color: $texto-suave;
+  font: 400 12px/18px 'Inter', sans-serif;
+}
+
+
+.resenas__tu {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: $verde;
+  color: $berenjena;
+  font: 600 11px/16px 'Inter', sans-serif;
+}
+
+.resenas__estrellas {
+  margin: 2px 0 6px;
+  color: $dorado;
+  letter-spacing: 2px;
+}
+
+.resenas__comentario {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Paginador ---------- */
+.resenas__paginador {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.resenas__pagina {
+  width: 36px;
+  height: 36px;
+  border: 1px solid $verde-borde;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  color: $berenjena;
+  font: 500 14px/20px 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.resenas__pagina:hover {
+  background-color: $verde-fondo;
+}
+
+.resenas__pagina--activa,
+.resenas__pagina--activa:hover {
+  border-color: $berenjena;
+  background-color: $berenjena;
+  color: #FFFFFF;
+}
+
+.resenas__puntos {
+  color: $texto-suave;
+}
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 700px) {
+  .resenas {
+    padding: 20px 16px;
+  }
+
+  .resenas__fila {
+    flex-direction: column-reverse; 
+  }
+
+  .resenas__propia {
+    width: 100%;
+    max-width: none;
+  }
+}

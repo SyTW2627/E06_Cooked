@@ -1,6 +1,11 @@
 import { pool } from '../db.js';
 
-export async function listarResenas(recetaId, pagina, limite) {
+const ORDENAR = {
+  recientes: 'r.creado_en DESC, r.id DESC',
+  valoradas: 'r.puntuacion DESC, r.creado_en DESC, r.id DESC',
+}
+
+export async function listarResenas(recetaId, pagina, limite, orden = 'recientes') {
   const conteo = await pool.query(
     `SELECT COUNT(*) AS total FROM resenas WHERE receta_id = $1`,
     [recetaId]
@@ -13,12 +18,22 @@ export async function listarResenas(recetaId, pagina, limite) {
        FROM resenas r
        JOIN usuarios u ON u.id = r.usuario_id
       WHERE r.receta_id = $1
-      ORDER BY r.creado_en DESC, r.id DESC
+      ORDER BY ${ORDENAR[orden] ?? ORDENAR.recientes}
       LIMIT $2 OFFSET $3`,
     [recetaId, limite, offset]
   );
 
-  return { items: lista.rows, total: conteo.rows[0].total, pagina, limite };
+  const reparto = await pool.query(
+    `SELECT puntuacion, COUNT(*)::int AS cantidad
+    FROM resenas
+    WHERE receta_id = $1
+    GROUP BY puntuacion`, [recetaId]
+  );
+  const distribucion = [0,0,0,0,0];
+  for (const fila of reparto.rows) {
+    distribucion[fila.puntuacion - 1] = fila.cantidad;
+  }
+  return { items: lista.rows, total: conteo.rows[0].total, pagina, limite, distribucion };
 }
 
 export async function guardarResena(recetaId, usuarioId, puntuacion, comentario) {

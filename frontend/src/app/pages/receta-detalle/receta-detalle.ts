@@ -3,10 +3,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Navbar } from '../../components/navbar/navbar';
 import { IngredienteReceta, Receta } from '../../models/receta';
 import { RecetasService } from '../../services/recetas.service';
+import { Resenas } from '../../components/resenas/resenas';
 
 @Component({
   selector: 'app-receta-detalle',
-  imports: [RouterLink, Navbar],
+  imports: [RouterLink, Navbar, Resenas],
   templateUrl: './receta-detalle.html',
   styleUrl: './receta-detalle.scss',
 })
@@ -38,6 +39,15 @@ export class RecetaDetalle implements OnInit {
         this.error.set(err.status === 404 ? 'Receta no encontrada' : 'No se pudo cargar la receta');
         this.cargando.set(false);
       },
+    });
+  }
+
+  actualizarValoracion(): void {
+    const actual = this.receta();
+    if (!actual) return;
+
+    this.recetasService.obtener(actual.id).subscribe({
+      next: (receta) => this.receta.set(receta),
     });
   }
 
