@@ -37,4 +37,15 @@ export class AuthService {
     localStorage.removeItem('token_expira');
     localStorage.removeItem('usuario');
   }
+
+  usuarioActual(): Usuario | null {
+  const datos = localStorage.getItem('usuario');
+  if (!datos) return null;
+
+  try {
+    return JSON.parse(datos) as Usuario;
+  } catch {
+    return null;
+  }
+}
 }

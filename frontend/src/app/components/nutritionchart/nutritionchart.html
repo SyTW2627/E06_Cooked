@@ -1,0 +1,10 @@
+<div class="chart" role="img" aria-label="Gráfico nutricional" [style.background]="gradiente">
+  <div class="chart__center">{{ centro }}</div>
+</div>
+
+<div class="chart__legend">
+  <div class="chart__item" *ngFor="let s of segmentos">
+    <span class="chart__dot" [style.background-color]="s.color"></span>
+    <span>{{ s.etiqueta }} <strong>{{ s.valor }} {{ s.unidad }}</strong></span>
+  </div>
+</div>
