@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, inject, signal, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, NgZone, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -23,6 +23,7 @@ export class Login implements AfterViewInit {
   private auth = inject(AuthService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private ngZone = inject(NgZone);
 
   @ViewChild('googleButton')
   googleButton!: ElementRef<HTMLDivElement>;
@@ -54,7 +55,9 @@ export class Login implements AfterViewInit {
       window.google.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
         callback: (response) => {
-          this.iniciarSesionGoogle(response.credential);
+          this.ngZone.run(() => {
+            this.iniciarSesionGoogle(response.credential);
+          });
         },
         auto_select: false
       });

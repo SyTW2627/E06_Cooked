@@ -38,10 +38,12 @@ export class AuthService {
   }
 
   private guardarSesion(res: LoginRespuesta): void {
-    localStorage.setItem('token', res.token);
-    localStorage.setItem('token_expira', String(Date.now() + res.expires_in * 1000));
-    localStorage.setItem('usuario', JSON.stringify(res.usuario));
-  }
+  localStorage.setItem('token', res.token);
+  localStorage.setItem('token_expira', String(Date.now() + res.expires_in * 1000));
+  localStorage.setItem('usuario', JSON.stringify(res.usuario));
+
+  this.tokenActual.set(res.token);
+}
 
   register(datos: {
     correo: string;
