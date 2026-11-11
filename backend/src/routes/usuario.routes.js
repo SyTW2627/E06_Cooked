@@ -12,6 +12,11 @@ import {
     requerirAutenticacion
 } from '../middleware/auth.middleware.js';
 
+
+import {
+    obtenerEstadisticasPerfil
+} from '../services/estadisticas.service.js';
+
 const router = Router();
 
 function validarCamposPerfil(datos) {
@@ -130,6 +135,25 @@ router.get('/me', requerirAutenticacion, (req, res) => {
         usuario: req.usuario
     });
 });
+
+
+router.get(
+    '/me/estadisticas',
+    requerirAutenticacion,
+    async (req, res, next) => {
+        try {
+            const estadisticas = await obtenerEstadisticasPerfil(
+                req.usuario.id
+            );
+
+            return res.status(200).json({
+                estadisticas
+            });
+        } catch (error) {
+            return next(error);
+        }
+    }
+);
 
 router.patch('/me', requerirAutenticacion, async (req, res, next) => {
     const validacion = prepararCambiosPerfil(req.body);

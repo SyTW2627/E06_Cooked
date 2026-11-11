@@ -8,6 +8,10 @@ import {
   PerfilRespuesta,
 } from '../models/usuario';
 
+import {
+  EstadisticasPerfilRespuesta
+} from '../models/estadisticas';
+
 @Injectable({ providedIn: 'root' })
 export class UsuarioService {
   private http = inject(HttpClient);
@@ -48,6 +52,13 @@ export class UsuarioService {
     return this.http.post<PerfilRespuesta>(
       `${this.apiUrl}/me/avatar`,
       formulario,
+      { headers: this.obtenerCabeceras() }
+    );
+  }
+
+  obtenerMisEstadisticas(): Observable<EstadisticasPerfilRespuesta> {
+    return this.http.get<EstadisticasPerfilRespuesta>(
+      `${this.apiUrl}/me/estadisticas`,
       { headers: this.obtenerCabeceras() }
     );
   }

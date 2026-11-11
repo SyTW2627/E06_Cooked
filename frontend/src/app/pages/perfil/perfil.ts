@@ -15,7 +15,7 @@ import { UsuarioPerfil } from '../../models/usuario';
 import { UsuarioService } from '../../services/usuario.service';
 import { AuthService } from '../../services/auth.service';
 import { PanelSocial } from '../../components/panel-social/panel-social';
-
+import { EstadisticasPerfil } from '../../models/estadisticas';
 
 @Component({
   imports: [Navbar, ReactiveFormsModule, PanelSocial],
@@ -42,6 +42,10 @@ export class Perfil implements OnInit {
   readonly guardandoPerfil = signal(false);
   readonly errorEdicion = signal('');
   readonly mensajeEdicion = signal('');
+
+  readonly estadisticas = signal<EstadisticasPerfil | null>(null);
+  readonly cargandoEstadisticas = signal(false);
+  readonly errorEstadisticas = signal('');
 
   readonly formPerfil = this.fb.nonNullable.group({
     nombre_visible: [
@@ -82,6 +86,7 @@ export class Perfil implements OnInit {
         next: (respuesta) => {
           this.usuario.set(respuesta.usuario);
           this.cargando.set(false);
+          this.cargarEstadisticas();
         },
         error: (error: HttpErrorResponse) => {
           this.cargando.set(false);
@@ -345,6 +350,37 @@ export class Perfil implements OnInit {
       }
     });
   }
+
+  cargarEstadisticas(): void {
+    if (this.cargandoEstadisticas()) {
+      return;
+    }
+
+    this.cargandoEstadisticas.set(true);
+    this.errorEstadisticas.set('');
+
+    this.usuarios.obtenerMisEstadisticas()
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: (respuesta) => {
+          this.estadisticas.set(respuesta.estadisticas);
+          this.cargandoEstadisticas.set(false);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.cargandoEstadisticas.set(false);
+
+          if (error.status === 401) {
+            this.cerrarSesionCaducada();
+            return;
+          }
+
+          this.errorEstadisticas.set(
+            'No se han podido cargar las estadísticas.'
+          );
+        },
+      });
+  }
+
   private cerrarSesionCaducada(): void {
     this.auth.logout();
     void this.router.navigate(['/login']);

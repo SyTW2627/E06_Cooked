@@ -3,7 +3,7 @@
 <main class="perfil">
   <header class="perfil__titulo">
     <h1>Mi perfil</h1>
-    <p>Bienvenido Cooker, estas listo para Cookear?.</p>
+    <p>Bienvenid@, Cooker. ¿Estás listo para cookear?</p>
   </header>
 
   @if (cargando()) {
@@ -59,12 +59,52 @@
         </button>
 
         @if (errorAvatar()) {
-          <p class="perfil__error" role="alert">{{ errorAvatar() }}</p>
+          <p class="perfil__error" role="alert">
+            {{ errorAvatar() }}
+          </p>
         }
 
         @if (mensajeAvatar()) {
           <p role="status">{{ mensajeAvatar() }}</p>
         }
+
+        <div class="perfil__resumen">
+          @if (cargandoEstadisticas()) {
+            <p role="status">Cargando estadísticas…</p>
+          } @else if (errorEstadisticas()) {
+            <p class="perfil__error" role="alert">
+              {{ errorEstadisticas() }}
+            </p>
+
+            <button
+              type="button"
+              class="perfil__boton perfil__boton--secundario"
+              (click)="cargarEstadisticas()"
+            >
+              Reintentar
+            </button>
+          } @else if (estadisticas(); as resumen) {
+            <dl
+              class="perfil__estadisticas"
+              aria-label="Estadísticas del perfil"
+            >
+              <div>
+                <dt>Recetas</dt>
+                <dd>{{ resumen.recetas_publicadas }}</dd>
+              </div>
+
+              <div>
+                <dt>Amigos</dt>
+                <dd>{{ resumen.amigos }}</dd>
+              </div>
+
+              <div>
+                <dt>Reseñas</dt>
+                <dd>{{ resumen.resenas_publicadas }}</dd>
+              </div>
+            </dl>
+          }
+        </div>
       </div>
 
       <button
@@ -83,7 +123,10 @@
 
     <div class="perfil__paneles">
       <div class="perfil__columna">
-        <section class="perfil__tarjeta" aria-labelledby="titulo-datos">
+        <section
+          class="perfil__tarjeta"
+          aria-labelledby="titulo-datos"
+        >
           <h2 id="titulo-datos">Información personal</h2>
 
           @if (mensajeEdicion()) {
@@ -148,7 +191,11 @@
 
                 <div class="perfil__acciones">
                   <button type="submit" class="perfil__boton">
-                    {{ guardandoPerfil() ? 'Guardando…' : 'Guardar cambios' }}
+                    {{
+                      guardandoPerfil()
+                        ? 'Guardando…'
+                        : 'Guardar cambios'
+                    }}
                   </button>
 
                   <button
@@ -181,7 +228,10 @@
           }
         </section>
 
-        <section class="perfil__tarjeta" aria-labelledby="titulo-seguridad">
+        <section
+          class="perfil__tarjeta"
+          aria-labelledby="titulo-seguridad"
+        >
           <div class="perfil__encabezado">
             <div>
               <h2 id="titulo-seguridad">Seguridad</h2>
@@ -214,7 +264,9 @@
 
               <fieldset [disabled]="guardandoContrasena()">
                 <div class="perfil__campo">
-                  <label for="contrasena-actual">Contraseña actual</label>
+                  <label for="contrasena-actual">
+                    Contraseña actual
+                  </label>
                   <input
                     id="contrasena-actual"
                     type="password"
@@ -224,7 +276,9 @@
                 </div>
 
                 <div class="perfil__campo">
-                  <label for="contrasena-nueva">Nueva contraseña</label>
+                  <label for="contrasena-nueva">
+                    Nueva contraseña
+                  </label>
                   <input
                     id="contrasena-nueva"
                     type="password"
@@ -232,7 +286,9 @@
                     autocomplete="new-password"
                     aria-describedby="ayuda-contrasena"
                   />
-                  <p id="ayuda-contrasena">Entre 5 y 18 caracteres.</p>
+                  <p id="ayuda-contrasena">
+                    Entre 5 y 18 caracteres.
+                  </p>
                 </div>
 
                 <div class="perfil__campo">
@@ -254,7 +310,11 @@
 
                 <div class="perfil__acciones">
                   <button type="submit" class="perfil__boton">
-                    {{ guardandoContrasena() ? 'Guardando…' : 'Guardar contraseña' }}
+                    {{
+                      guardandoContrasena()
+                        ? 'Guardando…'
+                        : 'Guardar contraseña'
+                    }}
                   </button>
 
                   <button
@@ -270,9 +330,14 @@
           }
         </section>
 
-        <app-panel-social />
+        <app-panel-social
+          (amistadesActualizadas)="cargarEstadisticas()"
+        />
 
-        <section class="perfil__tarjeta" aria-labelledby="titulo-resenas">
+        <section
+          class="perfil__tarjeta"
+          aria-labelledby="titulo-resenas"
+        >
           <h2 id="titulo-resenas">Mis reseñas</h2>
           <p class="perfil__pendiente">
             Próximamente podrás consultar aquí tus reseñas publicadas.
@@ -281,7 +346,10 @@
       </div>
 
       <aside class="perfil__columna" aria-label="Tus recetas">
-        <section class="perfil__tarjeta" aria-labelledby="titulo-recetas">
+        <section
+          class="perfil__tarjeta"
+          aria-labelledby="titulo-recetas"
+        >
           <h2 id="titulo-recetas">Mis recetas</h2>
           <p>Organiza lo que quieres cocinar.</p>
 
