@@ -1,91 +1,292 @@
-# Base de datos
 
-**Responsable:** [Nombre del integrante].
+<!-- Plantilla de contenido para el informe de la iteración 1 de Cooked.
+Reemplaza los marcadores [COMPLETAR] y elimina las instrucciones antes de entregar.
+Este archivo no incluye YAML ni portada: reutiliza la configuración de tu proyecto Quarto.
+Las imágenes están comentadas para que no falle la generación mientras no existan.
+-->
 
-[Espacio reservado para el resumen del trabajo realizado en la base de datos.]
+# Introducción y objetivos
 
-<!-- Añadir aquí las tablas y relaciones implementadas, los datos de ejemplo y las comprobaciones realizadas. -->
+Cooked es una aplicación web orientada a [COMPLETAR: finalidad y usuarios]. El proyecto se desarrolla en equipo utilizando Angular en el frontend, Node.js con Express en el backend y PostgreSQL para la persistencia de los datos.
 
+Esta primera iteración tiene como objetivo definir e implementar un modelo de datos básico e integrarlo con las primeras funcionalidades de la aplicación.
 
-
-# Backend: API y registro de usuarios
-
-**Responsable:** Joel Escobar.  
-**Tarea de Jira:** SCRUM-8 — Registro de usuarios.
-
-Se ha implementado el registro de usuarios en el backend de Cooked, desarrollado con Node.js y Express y conectado a la base de datos PostgreSQL compartida en el IaaS.
-
-La ruta `POST /api/auth/register` recibe el correo, el nombre de usuario, el nombre visible y la contraseña. Antes de insertar los datos, comprueba los campos obligatorios, sus tipos y formatos y la longitud permitida. El correo y el nombre de usuario se normalizan a minúsculas.
-
-La contraseña se transforma en un hash Argon2id y la inserción se realiza mediante una consulta SQL parametrizada. La respuesta devuelve los datos básicos del usuario creado, excluyendo la contraseña y su hash. También se gestionan los registros duplicados y los datos inválidos.
-
-## Comprobaciones realizadas
-
-Se han realizado peticiones manuales con Thunder Client y una consulta de los datos almacenados con DBeaver.
-
-| Comprobación | Resultado observado |
-|--------------|---------------------|
-| Registro con datos válidos | `201 Created`. |
-| Repetición del mismo correo y nombre de usuario | `409 Conflict`. |
-| Campos obligatorios ausentes | `400 Bad Request`. |
-| Correo con formato inválido | `400 Bad Request`. |
-| Contraseña demasiado corta | `400 Bad Request`. |
-| Consulta del usuario registrado en PostgreSQL | Usuario creado y prefijo `$argon2id$` confirmado en el hash almacenado. |
-
-Durante la configuración se corrigió la dirección de conexión del backend para utilizar la base de datos del IaaS. Las credenciales se mantienen en `backend/.env`, archivo ignorado por Git.
-
-El trabajo se desarrolla en la rama `feature/SCRUM-8-registro-usuarios`. Quedan pendientes la revisión e integración mediante pull request. El inicio de sesión y la gestión de JWT se abordarán en sus tareas correspondientes.
-
-
-## Inicio de sesión — SCRUM-12
-
-Se ha implementado `POST /api/auth/login` para comprobar el correo y la contraseña del usuario mediante PostgreSQL y `argon2.verify`. Se utiliza un hash de apoyo para reducir las diferencias de tiempo cuando el usuario no existe.
-
-Las pruebas manuales con Thunder Client han confirmado:
-
-- Credenciales correctas: `200 OK`.
-- Contraseña incorrecta: `401 Unauthorized`.
-- Correo inexistente: `401 Unauthorized`, con el mismo mensaje.
-- Campos obligatorios ausentes: `400 Bad Request`.
-
-La gestión de JWT queda pendiente de su tarea correspondiente.
-
-
-## Autenticación mediante JWT — SCRUM-17
-
-Se ha ampliado `POST /api/auth/login` para devolver un JWT firmado
-con HS256 y una validez de 15 minutos. El cliente envía este token
-en la cabecera `Authorization: Bearer`.
-
-Se ha implementado un middleware que verifica la firma, la caducidad,
-el emisor y el destinatario del token, y comprueba que el usuario
-sigue existiendo en PostgreSQL. La clave de firma se obtiene de la
-variable de entorno `JWT_SECRET`.
-
-La ruta protegida `GET /api/usuario/me` devuelve el perfil del usuario
-identificado por el token, excluyendo el hash de su contraseña.
-
-### Comprobaciones realizadas
-
-Se han realizado pruebas con Thunder Client y una comprobación
-programática de la caducidad.
-
-| Caso | Resultado |
+| Dato | Información |
 |---|---|
-| Token válido | 200 y datos del perfil |
-| Sin token | 401 |
-| Token mal formado | 401 |
-| Firma modificada | 401 |
-| Token caducado | 401 |
+| Asignatura | Sistemas y Tecnología Web |
+| Equipo e integrantes | [COMPLETAR] |
+| Periodo documentado | [COMPLETAR] |
+| Sprint actual | [COMPLETAR] |
+| Sprint anterior analizado | [COMPLETAR] |
+| Repositorio | <https://github.com/SyTW2627/E06_Cooked> |
+| Rama y commit de referencia | [COMPLETAR: versión exacta del informe] |
 
-La integración con Angular y el cierre de sesión con invalidación
-del token quedan pendientes de sus tareas correspondientes.
+Los objetivos concretos de esta iteración son:
 
-# Frontend
+- [COMPLETAR: definir las entidades y sus relaciones].
+- [COMPLETAR: implementar los modelos y su uso mediante servicios].
+- [COMPLETAR: implementar y verificar las funcionalidades seleccionadas].
+- Documentar la planificación actual y analizar el rendimiento del sprint anterior.
 
-**Responsable:** [Nombre del integrante].
+# Análisis y diseño
 
-[Espacio reservado para el resumen del trabajo realizado en el frontend.]
+## Necesidades y funcionalidades seleccionadas
 
-<!-- Añadir aquí las pantallas y componentes implementados en Angular, su conexión con la API y las comprobaciones realizadas. -->
+[COMPLETAR: explicar brevemente qué necesidades se identificaron, cómo se priorizaron y qué funcionalidades se eligieron para esta iteración. Relacionarlas con las tareas de Jira.]
 
+| Necesidad | Funcionalidad propuesta | Tarea de Jira |
+|---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+## Entidades del dominio
+
+<!-- Ajustar esta tabla al modelo real de la versión documentada. -->
+
+| Entidad | Responsabilidad | Datos principales |
+|---|---|---|
+| Usuario | Representar una cuenta y su perfil | [COMPLETAR] |
+| Receta | Representar una preparación culinaria y su autor | [COMPLETAR] |
+| Ingrediente | Representar un ingrediente y sus datos nutricionales | [COMPLETAR] |
+| Categoría | Clasificar las recetas | [COMPLETAR] |
+| Reseña | Registrar una valoración y un comentario | [COMPLETAR] |
+| Amistad | Representar una solicitud o una amistad aceptada | [COMPLETAR] |
+| Receta compartida | Registrar el envío de una receta entre usuarios | [COMPLETAR] |
+
+## Relaciones y modelo de persistencia
+
+[COMPLETAR: explicar las relaciones y cardinalidades principales. Distinguir las tablas intermedias de las entidades principales e indicar las claves externas relevantes.]
+
+<!-- Descomentar cuando exista la imagen:
+![Diagrama de entidades y relaciones de Cooked.](imagenes/modelo-datos.png){#fig-modelo-datos width=100%}
+-->
+
+## Decisiones de diseño
+
+| Decisión | Justificación | Consecuencia o limitación |
+|---|---|---|
+| Interfaces TypeScript para describir datos | [COMPLETAR] | No existen durante la ejecución ni validan por sí solas los datos recibidos |
+| Separación de componentes, servicios y acceso a datos | [COMPLETAR] | [COMPLETAR] |
+| PostgreSQL como almacenamiento persistente | [COMPLETAR] | [COMPLETAR] |
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+# Implementación del modelo de datos
+
+## Organización del código
+
+| Ubicación | Responsabilidad | Ejemplo de archivo |
+|---|---|---|
+| `frontend/src/app/models/` | Definir estructuras y tipos de datos | [COMPLETAR] |
+| `frontend/src/app/services/` | Comunicarse con la API desde Angular | [COMPLETAR] |
+| Componentes y páginas de Angular | Gestionar la interacción y presentar datos | [COMPLETAR] |
+| `backend/src/routes/` | Definir endpoints, autenticación y validación de entrada | [COMPLETAR] |
+| `backend/src/services/` | Implementar operaciones y acceso a datos | [COMPLETAR] |
+| `database/` | Mantener los scripts SQL disponibles | [COMPLETAR] |
+
+## Modelos de Angular
+
+Los modelos del frontend se representan mediante interfaces TypeScript. Estas definen los campos y tipos esperados y permiten comprobar su uso durante el desarrollo. Las interfaces desaparecen al compilar y no sustituyen la validación de entradas en el backend.
+
+[COMPLETAR: justificar esta elección para Cooked y describir cómo se utilizan realmente las interfaces.]
+
+### Ejemplo de modelo principal
+
+Archivo: `[COMPLETAR: ruta del modelo de usuario o receta]`.
+
+```typescript
+// COMPLETAR: pegar un fragmento representativo del modelo real.
+```
+
+[COMPLETAR: explicar sus campos principales, tipos, relaciones y campos opcionales o que admiten null.]
+
+### Ejemplo de reutilización de modelos
+
+Archivo: `frontend/src/app/models/social.ts`.
+
+```typescript
+// COMPLETAR: pegar las interfaces reales UsuarioSocial y Amigo,
+// o un ejemplo equivalente que permita explicar extends.
+```
+
+[COMPLETAR: explicar qué datos se reutilizan y por qué se añaden campos específicos de una amistad. Distinguir el id del usuario del identificador de la amistad.]
+
+## Correspondencia entre persistencia, API y frontend
+
+| Concepto | Tabla o consulta de PostgreSQL | Respuesta de la API | Modelo del frontend |
+|---|---|---|---|
+| Perfil de usuario | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| Receta | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| Amistad | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+[COMPLETAR: explicar si la API combina tablas, cambia nombres de campos o devuelve solo una parte de los datos. No incluir contraseñas, hashes ni tokens.]
+
+## Ejemplo completo de funcionamiento
+
+Caso seleccionado: **[COMPLETAR: por ejemplo, listar amigos o consultar una receta]**.
+
+1. El usuario [COMPLETAR: acción en la interfaz].
+2. El componente [COMPLETAR: archivo y método] llama al servicio Angular.
+3. El servicio realiza [COMPLETAR: método HTTP y endpoint].
+4. El backend [COMPLETAR: autenticación, validación y operación].
+5. PostgreSQL [COMPLETAR: consulta o actualización].
+6. La API devuelve [COMPLETAR: estructura resumida].
+7. El componente actualiza [COMPLETAR: estado y elementos de la interfaz].
+
+```json
+{
+  "COMPLETAR": "Ejemplo anonimizado de una respuesta real"
+}
+```
+
+## Validación e integridad
+
+[COMPLETAR: describir únicamente mecanismos presentes en el código, como validación de identificadores y campos, comprobación de permisos, consultas parametrizadas y restricciones de la base de datos.]
+
+| Regla | Dónde se aplica | Comportamiento ante un incumplimiento |
+|---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+# Funcionalidades y verificación
+
+## Funcionalidades implementadas en esta iteración
+
+<!-- Incluir el trabajo del equipo, no solo el de un integrante.
+No presentar el mockup o un botón desactivado como una función terminada. -->
+
+| Funcionalidad | Responsable | Tarea de Jira | Estado y evidencia |
+|---|---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+## Otras funcionalidades desarrolladas
+
+[COMPLETAR: avances de la aplicación que no estén centrados en el modelo de datos. Si procede, describir la reorganización visual o la gestión de imágenes y señalar su alcance real.]
+
+## Pruebas realizadas
+
+| Caso | Procedimiento o entrada | Resultado esperado | Resultado obtenido | Evidencia |
+|---|---|---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+[COMPLETAR: indicar las herramientas utilizadas, la versión probada y si las pruebas son manuales o automatizadas. Una compilación correcta no demuestra por sí sola el funcionamiento de todos los flujos.]
+
+<!-- Descomentar cuando existan las capturas:
+![Ejemplo de funcionamiento en la interfaz.](imagenes/prueba-interfaz.png){#fig-prueba-interfaz width=90%}
+
+![Prueba de la API con datos sensibles ocultos.](imagenes/prueba-api.png){#fig-prueba-api width=90%}
+-->
+
+## Integración del trabajo
+
+[COMPLETAR: explicar el uso de ramas, commits y pull requests, las revisiones realizadas y los conflictos relevantes resueltos.]
+
+| Pull request o commit | Cambios incorporados | Estado |
+|---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+# Sprint backlog del sprint actual
+
+## Objetivo y planificación
+
+- **Sprint:** [COMPLETAR].
+- **Fechas:** [COMPLETAR].
+- **Objetivo acordado:** [COMPLETAR].
+- **Unidad de estimación utilizada:** [COMPLETAR: puntos, horas u otra].
+
+[COMPLETAR: explicar cómo se seleccionaron las tareas y se distribuyó el trabajo. No interpretar las estimaciones como horas si el equipo no utiliza esa unidad.]
+
+## Backlog del equipo
+
+| Identificador | Tarea | Responsable | Estimación | Criterio de aceptación resumido | Estado a fecha del informe |
+|---|---|---|---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+<!--
+![Sprint backlog del equipo en Jira.](imagenes/sprint-backlog.png){#fig-sprint-backlog width=100%}
+-->
+
+## Ajustes de alcance y bloqueos
+
+[COMPLETAR: indicar tareas añadidas, retiradas o redefinidas, su motivo y su impacto. Si no hubo ajustes, indicarlo. Distinguir el estado a fecha de redacción del cierre definitivo del sprint.]
+
+# Análisis del rendimiento del sprint anterior
+
+## Datos del dashboard de la iteración 0
+
+- **Sprint analizado:** [COMPLETAR].
+- **Periodo:** [COMPLETAR].
+- **Fecha de extracción del dashboard:** [COMPLETAR].
+
+| Indicador | Valor | Fuente o criterio |
+|---|---|---|
+| Tareas comprometidas al inicio | [COMPLETAR] | [COMPLETAR] |
+| Tareas del compromiso inicial terminadas | [COMPLETAR] | [COMPLETAR] |
+| Tareas del compromiso inicial pendientes | [COMPLETAR] | [COMPLETAR] |
+| Trabajo añadido durante el sprint | [COMPLETAR] | [COMPLETAR] |
+| Estimación inicial total, si está disponible | [COMPLETAR] | [COMPLETAR: unidad] |
+| Estimación del compromiso inicial completado, si está disponible | [COMPLETAR] | [COMPLETAR: misma unidad] |
+
+<!--
+![Dashboard utilizado para analizar el sprint anterior.](imagenes/dashboard-anterior.png){#fig-dashboard-anterior width=100%}
+-->
+
+## Interpretación de los resultados
+
+[COMPLETAR: comparar lo planificado con lo terminado e interpretar las gráficas reales del dashboard. Explicar los cambios de alcance para que la comparación sea coherente. No inventar métricas que Jira no proporcione.]
+
+Si se calcula el cumplimiento por número de tareas, utilizar:
+
+$$
+\text{Cumplimiento del compromiso inicial (\%)} =
+\frac{\text{Tareas iniciales terminadas}}{\text{Tareas comprometidas al inicio}}
+\times 100
+$$
+
+[COMPLETAR: sustituir por los valores reales e interpretar el resultado. Si no hubo tareas comprometidas, el porcentaje no se calcula. El número de tareas no refleja necesariamente su esfuerzo.]
+
+## Dificultades y causas
+
+| Dificultad observada | Evidencia | Causa identificada | Impacto |
+|---|---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+## Mejoras para el sprint actual
+
+| Mejora acordada | Problema que aborda | Cómo se comprobará |
+|---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+# Conclusiones y trabajo pendiente
+
+[COMPLETAR: resumir qué objetivos se alcanzaron, cómo el modelo de datos facilita el desarrollo y qué dificultades se resolvieron.]
+
+| Trabajo pendiente | Motivo | Próxima acción o tarea |
+|---|---|---|
+| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+
+[COMPLETAR: distinguir los compromisos de esta iteración de las mejoras futuras.]
+
+# Referencias
+
+<!-- Añadir solo fuentes realmente consultadas. Si ya utilizas un archivo .bib,
+reemplaza esta lista por citas de Quarto y conserva la configuración existente. -->
+
+- Enunciado de «Proyecto: iteración #1. Data Models», Campus Virtual de la ULL. [COMPLETAR: URL y fecha de consulta].
+- Repositorio del proyecto Cooked. <https://github.com/SyTW2627/E06_Cooked>. Versión: [COMPLETAR].
+- Tablero y dashboard de Jira del equipo. [COMPLETAR: enlace y fecha].
+- [COMPLETAR: documentación técnica realmente consultada].
+
+<!-- COMPROBACIÓN ANTES DE ENTREGAR
+- No quedan marcadores COMPLETAR ni instrucciones de la plantilla.
+- Se explica el modelo de datos y su uso real en la aplicación.
+- El backlog incluye al equipo completo.
+- Se interpreta el dashboard del sprint anterior.
+- Se distingue lo terminado de lo previsto o pendiente.
+- Las capturas no contienen tokens, contraseñas ni credenciales.
+- Todas las imágenes existen y Quarto genera el informe correctamente.
+-->
