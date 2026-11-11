@@ -26,7 +26,7 @@
           }
         </div>
 
-        <section class="receta__tarjeta receta__nutricion">   
+        <section class="receta__tarjeta receta__nutricion">
       <p class="receta__nutricion-titulo">Por ración · valores orientativos</p>
 
           <ul class="receta__valores">
@@ -65,9 +65,46 @@
             </ul>
           }
 
-          @if (r.descripcion) {
-            <p class="receta__descripcion">{{ r.descripcion }}</p>
-          }
+        @if (r.descripcion) {
+          <p class="receta__descripcion">{{ r.descripcion }}</p>
+        }
+
+        <div class="receta__guardar">
+          <button
+            type="button"
+            class="receta__boton-guardar"
+            [disabled]="
+              comprobandoBiblioteca() ||
+              guardandoReceta() ||
+              recetaGuardada()
+            "
+            (click)="guardarEnBiblioteca()"
+          >
+            @if (comprobandoBiblioteca()) {
+              Comprobando…
+            } @else if (guardandoReceta()) {
+              Guardando…
+            } @else if (recetaGuardada()) {
+              ✓ En tu biblioteca
+            } @else {
+              + Guardar receta
+            }
+          </button>
+
+          <a routerLink="/perfil">Ver mi biblioteca</a>
+        </div>
+
+        @if (mensajeGuardado()) {
+          <p class="receta__mensaje-guardado" role="status">
+            {{ mensajeGuardado() }}
+          </p>
+        }
+
+        @if (errorGuardado()) {
+          <p class="receta__error-guardado" role="alert">
+            {{ errorGuardado() }}
+          </p>
+        }
         </header>
 
         <div class="receta__cuerpo">

@@ -16,9 +16,10 @@ import { UsuarioService } from '../../services/usuario.service';
 import { AuthService } from '../../services/auth.service';
 import { PanelSocial } from '../../components/panel-social/panel-social';
 import { EstadisticasPerfil } from '../../models/estadisticas';
+import { ListasRecetas } from '../../components/listas-recetas/listas-recetas';
 
 @Component({
-  imports: [Navbar, ReactiveFormsModule, PanelSocial],
+  imports: [Navbar, ReactiveFormsModule, PanelSocial, ListasRecetas],
   selector: 'app-perfil',
   styleUrl: './perfil.scss',
   templateUrl: './perfil.html',

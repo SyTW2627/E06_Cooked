@@ -293,3 +293,45 @@
     height: 240px;
   }
 }
+
+// configfuraciones de guardar la receta
+.receta__guardar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.receta__boton-guardar {
+  padding: 12px 18px;
+  border: 1px solid #4e2a47;
+  border-radius: 10px;
+  background: #4e2a47;
+  color: #fcf8f0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.receta__boton-guardar:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.receta__guardar a {
+  color: #4e2a47;
+  text-underline-offset: 3px;
+}
+
+.receta__guardar :is(button, a):focus-visible {
+  outline: 3px solid #4e2a47;
+  outline-offset: 4px;
+}
+
+.receta__mensaje-guardado {
+  color: #36533d;
+}
+
+.receta__error-guardado {
+  color: #9b2c2c;
+}

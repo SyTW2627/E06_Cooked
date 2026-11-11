@@ -1,9 +1,17 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, OnInit, inject, signal, DestroyRef } from '@angular/core';
+import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { Navbar } from '../../components/navbar/navbar';
 import { IngredienteReceta, Receta } from '../../models/receta';
 import { RecetasService } from '../../services/recetas.service';
 import { Resenas } from '../../components/resenas/resenas';
+
+import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
+import { RecetasGuardadasService } from '../../services/recetas-guardadas.service';
+import { AuthService } from '../../services/auth.service';
+
+
 
 @Component({
   selector: 'app-receta-detalle',
@@ -14,7 +22,16 @@ import { Resenas } from '../../components/resenas/resenas';
 export class RecetaDetalle implements OnInit {
   private route = inject(ActivatedRoute);
   private recetasService = inject(RecetasService);
+  private readonly biblioteca = inject(RecetasGuardadasService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly destruccion = inject(DestroyRef);
 
+  readonly guardandoReceta = signal(false);
+  readonly comprobandoBiblioteca = signal(false);
+  readonly recetaGuardada = signal(false);
+  readonly errorGuardado = signal('');
+  readonly mensajeGuardado = signal('');
   receta = signal<Receta | null>(null);
   cargando = signal(true);
   error = signal('');
@@ -34,6 +51,7 @@ export class RecetaDetalle implements OnInit {
       next: (receta) => {
         this.receta.set(receta);
         this.cargando.set(false);
+        this.comprobarBiblioteca(receta.id);
       },
       error: (err) => {
         this.error.set(err.status === 404 ? 'Receta no encontrada' : 'No se pudo cargar la receta');
@@ -78,4 +96,92 @@ export class RecetaDetalle implements OnInit {
       { etiqueta: 'grasas', texto: dato(p.grasas_g, ' g') },
     ];
   }
+
+  guardarEnBiblioteca(): void {
+    const receta = this.receta();
+
+    if (!receta || this.comprobandoBiblioteca() || this.guardandoReceta() || this.recetaGuardada()) {
+      return;
+    }
+
+    if (!localStorage.getItem('token')) {
+      void this.router.navigate(['/login']);
+      return;
+    }
+
+    this.guardandoReceta.set(true);
+    this.errorGuardado.set('');
+    this.mensajeGuardado.set('');
+
+    this.biblioteca.guardar(receta.id)
+      .pipe(
+        takeUntilDestroyed(this.destruccion),
+        finalize(() => this.guardandoReceta.set(false))
+      )
+      .subscribe({
+        next: () => {
+          this.recetaGuardada.set(true);
+          this.mensajeGuardado.set(
+            'Receta añadida a tus pendientes.'
+          );
+        },
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) {
+            this.auth.logout();
+            void this.router.navigate(['/login']);
+            return;
+          }
+
+          if (error.status === 409) {
+            this.recetaGuardada.set(true);
+            this.mensajeGuardado.set(
+              'Esta receta ya está en tu biblioteca. Conservamos su estado.'
+            );
+            return;
+          }
+
+          const mensaje = error.error?.error;
+
+          this.errorGuardado.set(
+            typeof mensaje === 'string'
+              ? mensaje
+              : 'No se ha podido guardar la receta. Inténtalo de nuevo.'
+          );
+        },
+      });
+  }
+
+  comprobarBiblioteca(recetaId: number): void {
+    if (!localStorage.getItem('token')) {
+      return;
+    }
+
+    this.comprobandoBiblioteca.set(true);
+    this.errorGuardado.set('');
+
+    this.biblioteca.listar()
+      .pipe(
+        takeUntilDestroyed(this.destruccion),
+        finalize(() => this.comprobandoBiblioteca.set(false))
+      )
+      .subscribe({
+        next: respuesta => {
+          this.recetaGuardada.set(
+            respuesta.recetas.some(receta => receta.id === recetaId)
+          );
+        },
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) {
+            this.auth.logout();
+            this.recetaGuardada.set(false);
+            return;
+          }
+
+          this.errorGuardado.set(
+            'No se pudo comprobar si esta receta está guardada.'
+          );
+        },
+      });
+  }
+
 }
