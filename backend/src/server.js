@@ -7,6 +7,7 @@ import usuariosRoutes from './routes/usuario.routes.js';
 import cors from 'cors';
 import resenasRoutes from './routes/resenas.routes.js';
 import socialRoutes from './routes/social.routes.js';
+import recetasGuardadasRoutes from './routes/recetas-guardadas.routes.js';
 
 
 const app = express();
@@ -19,6 +20,7 @@ app.use(express.json());
 app.use('/api/categorias', categoriasRoutes);
 app.use('/api/usuario', usuariosRoutes);
 app.use('/api/social', socialRoutes);
+app.use('/api/recetas-guardadas', recetasGuardadasRoutes);
 
 app.get('/cook', async (req, res) => {
   try {
