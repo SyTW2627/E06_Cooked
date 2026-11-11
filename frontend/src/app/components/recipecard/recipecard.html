@@ -1,0 +1,50 @@
+<div class="card">
+  <div class="card__image">
+    <img [src]="imagenActual" [alt]="receta.titulo" (error)="onImagenError()" />
+    <button
+      class="card__favorite"
+      type="button"
+      [attr.aria-label]="esFavorita ? 'Quitar de favoritos' : 'Guardar receta en favoritos'"
+      title="Guardar en favoritos"
+      (click)="onFavorito()"
+    >
+      {{ esFavorita ? '♥' : '♡' }}
+    </button>
+  </div>
+
+  <div class="card__content">
+    <span class="card__label">{{ etiqueta }}</span>
+    <h2>{{ receta.titulo }}</h2>
+
+    @if (receta.descripcion) {
+      <p>{{ receta.descripcion }}</p>
+    }
+
+    <div class="card__info">
+      <span class="card__item">
+        <span class="card__icon" aria-hidden="true">◷</span>
+        <span>{{ receta.tiempo_preparacion_min }} min</span>
+      </span>
+      <span class="card__item">
+        <span class="card__icon" aria-hidden="true">♨</span>
+        <span>{{ etiquetaDificultad[receta.dificultad] }}</span>
+      </span>
+      <span class="card__item">
+        <span class="card__icon" aria-hidden="true">★</span>
+        <span>{{ rating }}</span>
+        @if (receta.num_resenas > 0) {
+          <span class="card__reviews">({{ receta.num_resenas }})</span>
+        }
+      </span>
+    </div>
+
+    @if (segmentosNutricion.length > 0) {
+      <app-nutritionchart [segmentos]="segmentosNutricion" />
+    }
+
+    <button class="card__button" (click)="onVerReceta()">
+      Ver receta
+      <span class="card__arrow" aria-hidden="true">➜</span>
+    </button>
+  </div>
+</div>
