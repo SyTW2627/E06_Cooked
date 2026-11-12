@@ -8,6 +8,7 @@ import cors from 'cors';
 import resenasRoutes from './routes/resenas.routes.js';
 import socialRoutes from './routes/social.routes.js';
 import recetasGuardadasRoutes from './routes/recetas-guardadas.routes.js';
+import recuperacionRoutes from './routes/recuperacion.routes.js';
 
 
 const app = express();
@@ -48,6 +49,7 @@ app.use('/api/recetas', recetasRoutes);
 app.use('/api/recetas', resenasRoutes);
 
 app.use('/api/auth', authRoutes);
+app.use('/api/auth', recuperacionRoutes);
 
 
 app.use((err, req, res, next) => {
