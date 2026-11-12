@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {pool} from '../db.js';
 import argon2 from 'argon2';
+import { listarMisResenas } from '../services/resenas.service.js';
 
 import {
     recibirAvatar,
@@ -149,6 +150,51 @@ router.get(
             return res.status(200).json({
                 estadisticas
             });
+        } catch (error) {
+            return next(error);
+        }
+    }
+);
+
+// Listar reseñas del usuario autenticado
+router.get(
+    '/me/resenas',
+    requerirAutenticacion,
+    async (req, res, next) => {
+        const paginaTexto = req.query.pagina ?? '1';
+        const limiteTexto = req.query.limite ?? '5';
+
+        const esEnteroPositivo = valor =>
+            typeof valor === 'string' &&
+            /^[1-9]\d*$/.test(valor) &&
+            Number.isSafeInteger(Number(valor));
+
+        if (
+            !esEnteroPositivo(paginaTexto) ||
+            !esEnteroPositivo(limiteTexto)
+        ) {
+            return res.status(400).json({
+                error: 'La página y el límite deben ser enteros positivos.'
+            });
+        }
+
+        const pagina = Number(paginaTexto);
+        const limite = Math.min(Number(limiteTexto), 50);
+
+        if (!Number.isSafeInteger((pagina - 1) * limite)) {
+            return res.status(400).json({
+                error: 'La página solicitada es demasiado grande.'
+            });
+        }
+
+        try {
+            const resultado = await listarMisResenas(
+                req.usuario.id,
+                pagina,
+                limite
+            );
+
+            return res.status(200).json(resultado);
         } catch (error) {
             return next(error);
         }

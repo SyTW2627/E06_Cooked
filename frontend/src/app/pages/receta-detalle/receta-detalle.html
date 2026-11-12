@@ -155,6 +155,12 @@
         </div>
       </div>
     </div>
-    <app-resenas [recetaId]="r.id" [autorId]="r.autor.id" (cambio)="actualizarValoracion()" />
+    <div id="resenas" #seccionResenas>
+      <app-resenas
+        [recetaId]="r.id"
+        [autorId]="r.autor.id"
+        (cambio)="actualizarValoracion()"
+      />
+    </div>
   }
 </main>

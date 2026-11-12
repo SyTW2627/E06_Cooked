@@ -13,3 +13,13 @@ export interface Resena {
 export interface PaginaResenas extends Pagina<Resena> {
   distribucion: number[];
 }
+
+export interface ResenaPropia {
+  id: number;
+  puntuacion: number;
+  comentario: string | null;
+  creado_en: string;
+  actualizado_en: string;
+  receta_id: number;
+  receta_titulo: string;
+}

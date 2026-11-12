@@ -1,4 +1,14 @@
-import { Component, OnInit, inject, signal, DestroyRef } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  inject,
+  signal,
+  DestroyRef,
+  ElementRef,
+  ViewChild,
+  Injector,
+  afterNextRender,
+} from '@angular/core';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { Navbar } from '../../components/navbar/navbar';
 import { IngredienteReceta, Receta } from '../../models/receta';
@@ -26,6 +36,22 @@ export class RecetaDetalle implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destruccion = inject(DestroyRef);
+
+  private readonly injector = inject(Injector);
+
+  @ViewChild('seccionResenas')
+  set seccionResenas(elemento: ElementRef<HTMLElement> | undefined) {
+    if (!elemento || this.route.snapshot.fragment !== 'resenas') {
+      return;
+    }
+
+    afterNextRender(() => {
+      elemento.nativeElement.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, { injector: this.injector });
+  }
 
   readonly guardandoReceta = signal(false);
   readonly comprobandoBiblioteca = signal(false);

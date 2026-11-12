@@ -60,3 +60,33 @@ export async function eliminarResena(recetaId, usuarioId) {
   );
   return resultado.rowCount > 0;
 }
+
+export async function listarMisResenas(usuarioId, pagina, limite) {
+  const conteo = await pool.query(
+    `SELECT COUNT(*)::int AS total
+     FROM resenas
+     WHERE usuario_id = $1`,
+    [usuarioId]
+  );
+
+  const offset = (pagina - 1) * limite;
+
+  const lista = await pool.query(
+    `SELECT re.id, re.puntuacion, re.comentario,
+            re.creado_en, re.actualizado_en,
+            r.id AS receta_id, r.titulo AS receta_titulo
+     FROM resenas re
+     JOIN recetas r ON r.id = re.receta_id
+     WHERE re.usuario_id = $1
+     ORDER BY re.creado_en DESC, re.id DESC
+     LIMIT $2 OFFSET $3`,
+    [usuarioId, limite, offset]
+  );
+
+  return {
+    items: lista.rows,
+    total: conteo.rows[0].total,
+    pagina,
+    limite,
+  };
+}
