@@ -61,8 +61,7 @@ El periodo documentado corresponde al sprint 1 del informe, denominado Sprint 2 
 | SCRUM-17 | Implementar la autenticación mediante JWT | Joel | Pendiente de consultar | Finalizado |
 | SCRUM-35 | Permitir modificar la información personal | Joel | Pendiente de consultar | Finalizado |
 
-<!-- GONZALO AQUI EXPLICA LA DIFERENCIA ENTRE SCRUM 73 Y SCRUM 74. Y LA DIFERENCIA ENTRE SCRUM-82 Y SCRUM-83 -->
-
+Hay diferencias entre los SCRUMS 72 y 82, así como los 73 y 83, pueden parecer que son lo mismo pero se hizo la división entre ello puesto que los 73 y 74 se refieren a las funcionalidades de las páginas, básicamente los archivos .ts, tanto el poder hacer el login como el registro desde el frontend, y por otro lado los 82 y 83, se refieren a lo puramente visual, escribiendo código en html y css.
 
 
 # Implementación del modelo de datos
@@ -133,7 +132,26 @@ La cuenta que se modifica se determina a partir de la sesión autenticada (por e
 ### Interfaz y navegación
 
 <!-- GONZALO: completar las filas correspondientes y describir las pantallas, navegación e integración realizadas durante el sprint. Aclarar la diferencia entre las tareas con títulos similares. -->
+| Funcionalidad | Trabajo realizado y resultado | Responsable | Tarea de Jira |
+|---|---|---|---|
+| Implementar la barra de navegación y la estructura general | Desarrollo de una primera versión de la pantalla home así como la barra de navegación superior | Gonzalo | SCRUM-38 |
+| Desarrollar la pantalla de registro | Hacer las funcionalidades que tiene que terner la pantalla para que un usuario pueda registrarse desde la web | Gonzalo | SCRUM-73 |
+| Desarrollar la pantalla de login | Hacer las funcionaldades que tiene que terner la pantalla para que un usuario pueda iniciar sesión desde la web | Gonzalo | SCRUM-74 |
+| Pantalla de login | Apartado visual de la pantalla de login | Gonzalo | SCRUM-82 |
+| Pantalla de registro  | Apartado visual de la pantalla de registro | Gonzalo | SCRUM-83 |
 
+Esta primera imagen representa la pantalla principal de la aplicación que se encuentra el usuario una vez entra. En este punto es funcional en cuanto a la barra de navegación que te lleva a las diferentes páginas, así como los diferentes botones. En los próximos sprints se completará una vez se consiga implementar mas funciones.
+
+![Pantalla home](imagenes/pantalla_home.png){#fig-pantalla-home width=100%}
+
+Esta es la pantalla que le aparecerá al usuario una vez quiera iniciar sesión en la app de Cooked. Necesitará el correo electrónico con el que está registrado y la contraseña. Se puede ver que está el icono de Google puesto que a partir del siguiente sprint será posible iniciar sesión mediante la cuenta de Google, que es una función que puede hacer más sencillo el login para el usuari que lo prefiera.
+Una vez se inicie la sesión será redirigido a la pantalla principal.
+
+![Pantalla login](imagenes/pantalla_login.png){#fig-pantalla-login width=100%}
+
+En la pantalla de registro el usuario deberá de introducir su nombre, el nombre de usuario, su correo electrónico y la contraseña, que deberá repetirla.
+
+![Pantalla registro](imagenes/pantalla_registro.png){#fig-pantalla-registro width=100%}
 
 ## Tecnologías, librerías y decisiones relevantes
 
