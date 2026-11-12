@@ -29,6 +29,20 @@ export class AuthService {
       );
   }
 
+  solicitarRecuperacion(correo: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(
+      `${this.apiUrl}/recuperar-password`,
+      { correo }
+    );
+  }
+
+  restablecerPassword(token: string, contrasena_nueva: string): Observable<{ message: string }> {
+  return this.http.post<{ message: string }>(
+    `${this.apiUrl}/restablecer-password`,
+    { token, contrasena_nueva }
+  );
+}
+
   loginGoogle(credential:string): Observable<LoginRespuesta> {
     return this.http
       .post<LoginRespuesta>(`${this.apiUrl}/google`, { credential })
@@ -38,12 +52,12 @@ export class AuthService {
   }
 
   private guardarSesion(res: LoginRespuesta): void {
-  localStorage.setItem('token', res.token);
-  localStorage.setItem('token_expira', String(Date.now() + res.expires_in * 1000));
-  localStorage.setItem('usuario', JSON.stringify(res.usuario));
+    localStorage.setItem('token', res.token);
+    localStorage.setItem('token_expira', String(Date.now() + res.expires_in * 1000));
+    localStorage.setItem('usuario', JSON.stringify(res.usuario));
 
-  this.tokenActual.set(res.token);
-}
+    this.tokenActual.set(res.token);
+  }
 
   register(datos: {
     correo: string;

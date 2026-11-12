@@ -11,6 +11,8 @@ import { Recomiendame } from './pages/recomiendame/recomiendame';
 import { CocinaGuiada } from './pages/cocina-guiada/cocina-guiada';
 import { CrearReceta } from './pages/crear-receta/crear-receta';
 import { authGuard } from './guards/auth.guard';
+import { RecuperarPassword } from './pages/recuperar-password/recuperar-password';
+import { RestablecerPassword } from './pages/restablecer-password/restablecer-password';
 
 export const routes: Routes = [
   { path: '', component: Home, title: 'Inicio | Cooked' },
@@ -25,4 +27,6 @@ export const routes: Routes = [
   { path: 'planificador', component: Planificador, canActivate: [authGuard], title: 'Planificador | Cooked' },
   { path: 'recomiendame', component: Recomiendame, canActivate: [authGuard], title: 'Te recomendamos | Cooked' },
   { path: 'cocina-guiada', component: CocinaGuiada, canActivate: [authGuard], title: 'Cocina guiada | Cooked' },
+  { path: 'recuperar-password', component: RecuperarPassword, title: 'Recuperar contraseña | Cooked' },
+  { path: 'restablecer-password', component: RestablecerPassword, title: 'Restablecer contraseña | Cooked' },
 ];
