@@ -31,10 +31,8 @@
       #block(width: 100%, height: 64mm, above: 0pt, below: 0pt, breakable: false)[
         #align(center + horizon)[
           #set par(justify: false, spacing: 0pt, leading: 0.5em)
-          #text(font: "DejaVu Sans", size: 50pt, weight: "bold", fill: principal)[#nombre-web]
-          #v(5mm)
-          #text(size: 14pt, fill: secundario)[#lema]
-          #v(5mm)
+          #image("imagenes/Cooked-logo.svg", width: 95mm)
+          #v(6mm)
           #text(size: 14pt, fill: secundario, weight: "bold")[#descripcion-web]
 
         ]

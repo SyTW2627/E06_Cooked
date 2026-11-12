@@ -104,31 +104,77 @@ Se ha optado por esta organización porque permite separar responsabilidades y r
 
 | Funcionalidad | Trabajo realizado y resultado | Responsable | Tarea de Jira |
 |---|---|---|---|
-| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| Registro de usuarios | Implementación del registro y almacenamiento de las contraseñas mediante Argon2id. | Joel | SCRUM-8 |
+| Inicio de sesión | Comprobación de las credenciales a nivel API para permitir el acceso a una cuenta existente. | Joel | SCRUM-12 |
+| Autenticación mediante JWT | Emisión de tokens y comprobación de su firma y caducidad mediante middleware para proteger las operaciones privadas de la API. | Joel | SCRUM-17 |
+| Diseño pantalla de usuario | Diseño de la pantalla de perfil para presentar la información personal del usuario. | Joel | SCRUM-72 |
+| Modificación de información personal | Implementación de la consulta y actualización de los datos personales desde el perfil. | Joel | SCRUM-35 |
 
-[COMPLETAR: explicar brevemente los principales avances del equipo, incluidos los que no se centran en el modelo de datos. Por cada avance, indicar qué se añadió, qué necesidad resuelve y cuál es su alcance real.]
+### Usuarios y autenticación
 
-<!-- Esta sección describe resultados; evitar repetir toda la planificación del backlog. No presentar las pantallas provisionales como funcionalidades terminadas. -->
+Se implementaron el registro y el inicio de sesión para que cada usuario pudiera disponer de una cuenta propia. Durante el registro, el backend utiliza Argon2id para generar un hash de la contraseña antes de almacenarla en PostgreSQL. Este proceso incorpora una sal aleatoria, de modo que dos usuarios con la misma contraseña obtienen hashes diferentes. La contraseña original no se guarda en la base de datos.
+
+Al iniciar sesión, el backend recupera el hash asociado a la cuenta y utiliza la función de verificación de la librería para comprobar la contraseña introducida. No se descifra el hash: se verifica si la contraseña corresponde al valor almacenado. Si las credenciales son correctas, se permite el inicio de sesión; en caso contrario, se rechaza.
+
+Se eligió Argon2id porque permite ajustar el coste de memoria y procesamiento del cálculo, dificultando los intentos masivos de adivinar contraseñas si los hashes fueran obtenidos por un atacante.
+
+Pero claro, ¿Cómo se autentican a los usuarios en la plataforma? Una vez verificadas las credenciales, el backend genera un JSON Web Token (JWT) firmado y con un tiempo de caducidad, en nuestro caso establecimos 15 minutos `(15 × 60 × 1000 = 900 000 milisegundos = 900 segundos)`. El frontend envía este token en la cabecera Authorization, utilizando el formato **Bearer**, cuando realiza una petición a una operación protegida.
+
+El middleware auth.middleware.js comprueba la firma y la caducidad del token para verificar su autenticidad y vigencia. Si la comprobación es correcta, identifica al usuario y permite continuar con la petición; si el token falta, es inválido o ha caducado, rechaza el acceso. Además, las operaciones que lo requieren comprueban los permisos del usuario sobre los datos solicitados.
+
+También se desarrolló la pantalla de perfil, desde la que el usuario puede consultar y modificar su información personal. Al guardar los cambios, el frontend envía una petición autenticada a la API. El backend identifica al usuario mediante el JWT validado, comprueba los datos recibidos y actualiza su cuenta en PostgreSQL.
+
+La cuenta que se modifica se determina a partir de la sesión autenticada (por el JWT), evitando que el usuario pueda alterar el perfil de otra persona cambiando un identificador en la petición. Si la actualización se completa, la interfaz muestra los datos actualizados; si se produce un error de validación, se informa al usuario.
+
+### Gestión y consulta de recetas
+
+<!-- ISMAEL: completar las filas correspondientes y resumir las funcionalidades desarrolladas durante el sprint. Precisar el alcance de la gestión de recetas y reseñas al cierre del 6 de noviembre. -->
+
+### Interfaz y navegación
+
+<!-- GONZALO: completar las filas correspondientes y describir las pantallas, navegación e integración realizadas durante el sprint. Aclarar la diferencia entre las tareas con títulos similares. -->
+
 
 ## Tecnologías, librerías y decisiones relevantes
 
 La aplicación utiliza Angular y TypeScript para la interfaz, Node.js con Express para la API y PostgreSQL como base de datos. El uso de interfaces permite describir las estructuras de datos del frontend, mientras que PostgreSQL facilita la persistencia de información relacionada y la aplicación de restricciones para mantener su integridad.
 
-| Decisión | Motivo |
+| Tecnología o decisión | Uso y motivo de elección |
 |---|---|
-| Interfaces TypeScript para los modelos | Definir los datos esperados y detectar incompatibilidades durante la compilación, sin añadir código en ejecución. |
-| Separación entre componentes, servicios y consultas | Mantener responsabilidades diferenciadas y facilitar el mantenimiento y el trabajo del equipo. |
-| PostgreSQL para la persistencia | Representar las relaciones entre los datos y utilizar restricciones y claves externas para mantener su integridad. |
+| Interfaces TypeScript | Describir los modelos de datos y detectar incompatibilidades durante la compilación. |
+| Separación entre componentes, servicios y consultas | Distribuir las responsabilidades y facilitar el mantenimiento y el trabajo en equipo. |
+| PostgreSQL | Almacenar los datos relacionados y mantener su integridad mediante restricciones y claves externas. |
+| `pg` | Conectar el backend con PostgreSQL y ejecutar consultas parametrizadas. |
+| `argon2`, utilizando Argon2id | Generar y verificar los hashes de las contraseñas, evitando almacenarlas en texto plano. |
+| `jsonwebtoken` | Generar y verificar los tokens JWT utilizados para autenticar las peticiones privadas de la API. |
 
-[COMPLETAR: añadir únicamente las librerías nuevas o decisiones relevantes de esta iteración y explicar su finalidad y el motivo de elección. Si las tecnologías anteriores ya se justificaron en el anteproyecto, mantener esta explicación como contexto breve.]
 
 # Verificación y resultados
 
-[COMPLETAR: indicar qué pruebas se realizaron, con qué herramientas y si fueron manuales o automatizadas. Identificar la versión probada.]
+
+Las funcionalidades de usuarios y autenticación se comprobaron mediante pruebas manuales de la API con `Thunder Client`, una extensión de Visual Studio Code que permite enviar peticiones HTTP e inspeccionar sus respuestas. Se probaron tanto operaciones con datos válidos como situaciones de error, para comprobar la validación de entradas y la protección de los datos personales.
+
 
 | Comprobación | Resultado esperado | Resultado obtenido |
 |---|---|---|
-| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+| Registro con datos válidos | Crear la cuenta sin devolver la contraseña ni su hash. | [COMPLETAR] |
+| Registro con correo ya utilizado | Rechazar la creación de una cuenta duplicada. | [COMPLETAR] |
+| Inicio de sesión con credenciales correctas | Permitir el acceso y devolver un JWT. | [COMPLETAR] |
+| Inicio de sesión con contraseña incorrecta | Rechazar el acceso. | [COMPLETAR] |
+| Consulta del perfil con un token válido | Devolver los datos del usuario autenticado. | [COMPLETAR] |
+| Acceso a una operación protegida sin token | Rechazar la petición. | [COMPLETAR] |
+| Acceso con un token inválido o caducado | Rechazar la petición. | [COMPLETAR] |
+| Modificación del perfil con datos válidos | Actualizar la información de la cuenta y conservar los cambios al consultarla nuevamente. | [COMPLETAR] |
+
+Entre las diversas dificultades encontradas, destacamos:
+
+- **Invalidación de sesiones al cambiar la contraseña:** detectamos que un JWT ya emitido podía seguir siendo válido hasta su caducidad, aunque el usuario cambiase su contraseña. Para solucionarlo, añadimos el campo `version_sesion` al usuario en PostgreSQL y al token. Al cambiar la contraseña, esta versión se incrementa y el middleware rechaza los tokens que contienen una versión anterior.
+
+- **Primera toma de contacto con Angular:** fue necesario familiarizarnos con los componentes, servicios y modelos, así como con la comunicación con la API. Consultamos documentación y realizamos pruebas progresivas para integrar las primeras funcionalidades.
+
+- **Elección y utilización de Argon2id:** tuvimos que investigar cómo proteger las contraseñas y distinguir entre cifrado y hash. Tras consultar referencias, elegimos Argon2id y aprendimos a utilizar la librería `argon2` para generar los hashes durante el registro y verificar las contraseñas al iniciar sesión.
+-
+<!-- ISMAEL Y GONZALO: añadir las pruebas de recetas, interfaz e integración realizadas durante este sprint. -->
 
 [COMPLETAR: resumir los resultados y las limitaciones detectadas. Una compilación correcta complementa las pruebas de funcionamiento, pero no las sustituye.]
 
@@ -138,32 +184,71 @@ La aplicación utiliza Angular y TypeScript para la interfaz, Node.js con Expres
 
 ## Resultados del dashboard
 
-- **Sprint analizado y periodo:** [COMPLETAR].
-- **Fecha de consulta del dashboard:** [COMPLETAR].
+- **Sprint analizado:** sprint 1 de la práctica, denominado Sprint 2 en Jira.
+- **Periodo:** del 30 de octubre al 6 de noviembre de 2026.
 
-<!-- Incluir una captura del dashboard creado en la iteración 0. -->
+Para analizar el rendimiento se consultó el informe histórico del sprint en Jira, utilizando principalmente la gráfica de estimaciones temporales, ya que fue el criterio empleado inicialmente por el equipo.
 
-| Indicador disponible en el dashboard | Valor | Interpretación |
-|---|---|---|
-| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+![Evolución de las estimaciones temporales del Sprint 2 en Jira.](imagenes/sprint-2-punto-de-tiempo.png){#fig-sprint2-tiempo width=100%}
 
-[COMPLETAR: comparar lo planificado con lo terminado e interpretar las gráficas reales del dashboard. Explicar las tareas pendientes y los cambios de alcance. No inventar métricas ni interpretar las estimaciones como horas si esa no es la unidad del equipo.]
+La gráfica presenta aumentos y descensos durante el sprint y termina con un valor de cero. Su evolución no representa por sí sola las horas realmente trabajadas, ya que también intervienen las modificaciones de las estimaciones y del alcance.
+
+El informe de cierre recoge 18 actividades completadas, relacionadas con el modelo de datos, la gestión y consulta de recetas, la autenticación, el perfil y la interfaz. No aparecen actividades incompletas ni completadas fuera del sprint.
+
+![Estado de las actividades incompletas al cierre del sprint.](imagenes/sprint1-incompletas.png){#fig-sprint2-incompletas width=90%}
+
+Estos resultados corresponden al alcance final del sprint.
 
 ## Dificultades y mejoras acordadas
 
-| Dificultad observada | Efecto en el trabajo | Mejora acordada para el sprint actual |
-|---|---|---|
-| [COMPLETAR] | [COMPLETAR] | [COMPLETAR] |
+La gráfica de puntos de historia permite observar la falta de estimaciones homogéneas durante este periodo, que motivó la revisión del criterio utilizado por el equipo.
+
+![Evolución de los puntos de historia del Sprint 2 en Jira.](imagenes/sprint-1-puntos-historia.png){#fig-sprint1-historia width=100%}
+
+
+- **Confusión en el criterio de estimación:** inicialmente utilizamos estimaciones temporales. Durante la elaboración del informe de la iteración 0 detectamos que habíamos confundido este criterio con los puntos de historia. Para el siguiente sprint comenzamos a utilizar puntos de historia como una medida relativa del esfuerzo, bajo el criterio comentado en clase 1 unidad = 8 horas de trabajo (como si fuera un horario laboral).
+
+- **Limitación de los datos del dashboard:** el campo de puntos de historia no se utilizó de forma homogénea desde el inicio del sprint, por lo que su gráfica no permite valorar de forma consistente todo el trabajo realizado, de hecho se aprecia que en el momento de darse cuenta los miembros cambian la forma de trabajar y hay un repunte a lo bruto de las actividades registradas. Para este análisis se utilizan las estimaciones temporales y el informe de cierre. Como mejora, se acordó mantener un mismo criterio de estimación y completar las estimaciones antes de iniciar los siguientes sprints.
 
 # Conclusiones y trabajo pendiente
 
-[COMPLETAR: resumir qué objetivos se alcanzaron, cómo el modelo de datos facilita el desarrollo y cuáles fueron las principales dificultades resueltas.]
+Durante esta iteración se implementó el modelo de datos básico de Cooked y se avanzó en la conexión entre Angular, la API y PostgreSQL. Se alcanzó la meta principal del sprint: consultar el catálogo, buscar recetas por nombre y acceder a su ficha con ingredientes y pasos de preparación. También se desarrollaron el registro, el inicio de sesión, la autenticación mediante JWT y la consulta y modificación de la información personal.
 
-[COMPLETAR: indicar qué quedó pendiente y cuáles serán los próximos pasos. Distinguir los compromisos de esta iteración de las mejoras futuras.]
+La implementación del modelo de datos permitió establecer una base común para almacenar y utilizar la información de usuarios y recetas. Además, el trabajo realizado ayudó al equipo a familiarizarse con Angular y a resolver dificultades relacionadas con la protección de contraseñas y la invalidación de sesiones.
+
+![Comparativa del Sprint-0 vs Sprint-1 - según puntos de actividad](imagenes/sprint-0-historia.png){#fig-sprint0-actividad width=100%}
+
+La comparación con el sprint anterior muestra una evolución en nuestra forma de organizar y registrar el trabajo. En el sprint 0 agrupamos las actividades como subtareas de **SCRUM-65**. La gráfica de recuento reflejaba únicamente la tarea principal y la de puntos de historia no mostraba estimaciones, lo que limitaba el análisis del progreso.
+
+![Comparativa del Sprint-0 vs Sprint-1 - según puntos de historia](imagenes/sprint-0-actividad.png){#fig-sprint0-historia width=100%}
+
+
+En el sprint 1 distribuimos el trabajo en tareas independientes, con responsables y estimaciones, obteniendo un seguimiento más detallado. Sin embargo, todavía existía confusión entre las estimaciones temporales y los puntos de historia. Por este motivo, las gráficas permiten apreciar una mejora en la visibilidad del trabajo, pero no comparar directamente la productividad de ambos sprints.
+
+Como mejora para los siguientes sprints, acordamos utilizar un criterio común de estimación mediante puntos de historia, concretar el alcance de las tareas y mantener actualizado su estado en Jira.
+
+Los siguientes pasos consisten en completar el trabajo pendiente y continuar desarrollando las funcionalidades previstas en el backlog del proyecto, priorizándolas según las necesidades de la aplicación y la capacidad del equipo.
 
 # Referencias
 
-- Enunciado de «Proyecto: iteración #1. Data Models», Campus Virtual de la ULL. [COMPLETAR: enlace].
-- Repositorio del proyecto Cooked: <https://github.com/SyTW2627/E06_Cooked>. Versión: [COMPLETAR].
-- Tablero y dashboard de Jira del equipo. [COMPLETAR: enlace y fecha de consulta].
-- [COMPLETAR: documentación técnica realmente consultada, si procede].
+- Universidad de La Laguna. *Proyecto: iteración #1. Data Models*. Campus Virtual de Sistemas y Tecnología Web. [https://campusvirtual.ull.es/2627/ingenieriaytecnologia/mod/assign/view.php?id=12684].
+
+- Equipo 6. *Cooked: repositorio del proyecto*. [https://github.com/SyTW2627/E06_Cooked]
+
+- Equipo 6. *Tablero de planificación y dashboard del proyecto Cooked*. Jira. [https://ull-team-u2xf2v5r.atlassian.net/jira/software/projects/SCRUM/boards/1/reports/burnup].
+
+- Angular. *Documentación oficial: servicios e inyección de dependencias*. [https://angular.dev/essentials/dependency-injection]
+
+- TypeScript. *Object Types*. [https://www.typescriptlang.org/docs/handbook/2/objects.html]
+
+- Express. *Utilización de middleware*. [https://expressjs.com/es/guide/using-middleware.html]
+
+- PostgreSQL. *Documentación oficial*. [https://www.postgresql.org/docs/]
+
+- node-postgres. *Queries*. [https://node-postgres.com/features/queries]
+
+- node-argon2. *Documentación de la librería argon2 para Node.js*. [https://github.com/ranisalt/node-argon2]
+
+- Auth0. *node-jsonwebtoken: documentación de la librería*. [https://github.com/auth0/node-jsonwebtoken]
+
+- Thunder Client. *Documentación oficial*. [https://docs.thunderclient.com/]
