@@ -12,7 +12,7 @@ Esta primera iteración tiene como objetivo implementar un modelo de datos bási
 | Sprint anterior analizado | [Sprint-0] |
 | Repositorio | <https://github.com/SyTW2627/E06_Cooked> |
 
-Los `**objetivos**` de esta iteración son:
+Los **objetivos** de esta iteración son:
 - Implementar y utilizar los modelos de datos de la aplicación.
 - Avanzar en las funcionalidades seleccionadas por el equipo y verificar su funcionamiento.
 - También se documenta la planificación del sprint actual y se analiza el rendimiento en comparación con el anterior.
@@ -34,6 +34,10 @@ Una vez teniamos el modelo de la base de datos, para organizarnos decidimos divi
  - `Recetas`: La cual se encargó de su implementación Ismael Acosta Febles además de la especificaciones en la base de datos
  - `Usuarios`: La cual se encargó de su implementación Joel Francisco Escobar Socas además del inicio de sesión de los mismos a través de JWT.
  - `Interfaz`: La cual se encargó de su implementación Gonzalo Barroso González además de definir todas las pantallas, su estructura y su navegación.
+
+
+![Lista de tareas del Sprint](imagenes/sprint-1-tareas.png){#fig-tareas-sprint width=100%}
+
 
 El periodo documentado corresponde al sprint 1 del informe, denominado Sprint 2 en Jira, ya que el equipo comenzó allí la numeración en 1.
 
@@ -86,7 +90,7 @@ También se incorporaron restricciones de integridad, índices y disparadores pa
 
 ## Integración con las funcionalidades de la aplicación
 
-Para implementar el modelo de datos en Angular se han utilizado `**interfaces TypeScript**` que describen las estructuras con las que trabaja la aplicación, como los usuarios y las recetas. Estas permiten definir los campos y tipos esperados y comprobar su uso durante el desarrollo.
+Para implementar el modelo de datos (Domain Models) en Angular se han utilizado `**interfaces TypeScript**` que describen las estructuras con las que trabaja la aplicación, como los usuarios y las recetas. Estas permiten definir los campos y tipos esperados y comprobar su uso durante el desarrollo.
 
 Se mantienen los nombres de los campos utilizados por la API para facilitar la correspondencia entre los datos recibidos y su uso en Angular. Por ejemplo, el modelo de una receta agrupa la información que PostgreSQL almacena en varias tablas: datos básicos, autor, ingredientes, pasos y categorías.
 
@@ -113,17 +117,28 @@ Se ha optado por esta organización porque permite separar responsabilidades y r
 
 Se implementaron el registro y el inicio de sesión para que cada usuario pudiera disponer de una cuenta propia. Durante el registro, el backend utiliza Argon2id para generar un hash de la contraseña antes de almacenarla en PostgreSQL. Este proceso incorpora una sal aleatoria, de modo que dos usuarios con la misma contraseña obtienen hashes diferentes. La contraseña original no se guarda en la base de datos.
 
+![Pruebas registro ThunderClient](imagenes/sprint-1register-user.png){#fig-register-test width=100%}
+
 Al iniciar sesión, el backend recupera el hash asociado a la cuenta y utiliza la función de verificación de la librería para comprobar la contraseña introducida. No se descifra el hash: se verifica si la contraseña corresponde al valor almacenado. Si las credenciales son correctas, se permite el inicio de sesión; en caso contrario, se rechaza.
 
 Se eligió Argon2id porque permite ajustar el coste de memoria y procesamiento del cálculo, dificultando los intentos masivos de adivinar contraseñas si los hashes fueran obtenidos por un atacante.
+
+![Pruebas Inicio Sesion ThunderClient](imagenes/sprint-1-login-test.png){#fig-login-test width=100%}
 
 Pero claro, ¿Cómo se autentican a los usuarios en la plataforma? Una vez verificadas las credenciales, el backend genera un JSON Web Token (JWT) firmado y con un tiempo de caducidad, en nuestro caso establecimos 15 minutos `(15 × 60 × 1000 = 900 000 milisegundos = 900 segundos)`. El frontend envía este token en la cabecera Authorization, utilizando el formato **Bearer**, cuando realiza una petición a una operación protegida.
 
 El middleware auth.middleware.js comprueba la firma y la caducidad del token para verificar su autenticidad y vigencia. Si la comprobación es correcta, identifica al usuario y permite continuar con la petición; si el token falta, es inválido o ha caducado, rechaza el acceso. Además, las operaciones que lo requieren comprueban los permisos del usuario sobre los datos solicitados.
 
+![Obtener el usuario en ThunderClient](imagenes/sprint-1-get-usuario.png){#fig-get-user width=100%}
+
+
 También se desarrolló la pantalla de perfil, desde la que el usuario puede consultar y modificar su información personal. Al guardar los cambios, el frontend envía una petición autenticada a la API. El backend identifica al usuario mediante el JWT validado, comprueba los datos recibidos y actualiza su cuenta en PostgreSQL.
 
 La cuenta que se modifica se determina a partir de la sesión autenticada (por el JWT), evitando que el usuario pueda alterar el perfil de otra persona cambiando un identificador en la petición. Si la actualización se completa, la interfaz muestra los datos actualizados; si se produce un error de validación, se informa al usuario.
+
+![Pagina del perfil de usuario ](imagenes/sprint-1-perfil_incial.png){#fig-perfil-page width=100%}
+
+
 
 ### Gestión y consulta de recetas
 
@@ -169,24 +184,27 @@ La aplicación utiliza Angular y TypeScript para la interfaz, Node.js con Expres
 
 # Verificación y resultados
 
-
 Las funcionalidades de usuarios y autenticación se comprobaron mediante pruebas manuales de la API con `Thunder Client`, una extensión de Visual Studio Code que permite enviar peticiones HTTP e inspeccionar sus respuestas. Se probaron tanto operaciones con datos válidos como situaciones de error, para comprobar la validación de entradas y la protección de los datos personales.
 
+{{< pagebreak >}}
 
 | Comprobación | Resultado esperado | Resultado obtenido |
 |---|---|---|
-| Registro con datos válidos | Crear la cuenta sin devolver la contraseña ni su hash. | [COMPLETAR] |
-| Registro con correo ya utilizado | Rechazar la creación de una cuenta duplicada. | [COMPLETAR] |
-| Inicio de sesión con credenciales correctas | Permitir el acceso y devolver un JWT. | [COMPLETAR] |
-| Inicio de sesión con contraseña incorrecta | Rechazar el acceso. | [COMPLETAR] |
-| Consulta del perfil con un token válido | Devolver los datos del usuario autenticado. | [COMPLETAR] |
-| Acceso a una operación protegida sin token | Rechazar la petición. | [COMPLETAR] |
-| Acceso con un token inválido o caducado | Rechazar la petición. | [COMPLETAR] |
-| Modificación del perfil con datos válidos | Actualizar la información de la cuenta y conservar los cambios al consultarla nuevamente. | [COMPLETAR] |
+| Registro con datos válidos | Crear la cuenta sin devolver la contraseña ni su hash. | La cuenta se creó correctamente y la respuesta no incluyó la contraseña ni su hash. |
+| Registro con correo ya utilizado | Rechazar la creación de una cuenta duplicada. | Se rechazó el registro y se informó de que el correo ya estaba utilizado. |
+| Inicio de sesión con credenciales correctas | Permitir el acceso y devolver un JWT. | Se permitió el inicio de sesión y se devolvió un JWT. |
+| Inicio de sesión con contraseña incorrecta | Rechazar el acceso. | Se rechazó el acceso y se mostró un mensaje de credenciales incorrectas. |
+| Consulta del perfil con un token válido | Devolver los datos del usuario autenticado. | Se devolvieron correctamente los datos del usuario autenticado. |
+| Acceso a una operación protegida sin token | Rechazar la petición. | Se rechazó la petición al no incluir un token de autenticación. |
+| Acceso con un token inválido o caducado | Rechazar la petición. | Se rechazó la petición y se indicó que la sesión no era válida o había caducado. |
+| Modificación del perfil con datos válidos | Actualizar la información de la cuenta y conservar los cambios al consultarla nuevamente. | Los datos se actualizaron y los cambios se conservaron al consultar nuevamente el perfil. |
 
 Entre las diversas dificultades encontradas, destacamos:
 
 - **Invalidación de sesiones al cambiar la contraseña:** detectamos que un JWT ya emitido podía seguir siendo válido hasta su caducidad, aunque el usuario cambiase su contraseña. Para solucionarlo, añadimos el campo `version_sesion` al usuario en PostgreSQL y al token. Al cambiar la contraseña, esta versión se incrementa y el middleware rechaza los tokens que contienen una versión anterior.
+
+![Añadir version_sesion](imagenes/version_sesion_en_db.png){#fig-version-sesion width=100%}
+
 
 - **Primera toma de contacto con Angular:** fue necesario familiarizarnos con los componentes, servicios y modelos, así como con la comunicación con la API. Consultamos documentación y realizamos pruebas progresivas para integrar las primeras funcionalidades.
 
@@ -194,9 +212,6 @@ Entre las diversas dificultades encontradas, destacamos:
 -
 <!-- ISMAEL Y GONZALO: añadir las pruebas de recetas, interfaz e integración realizadas durante este sprint. -->
 
-[COMPLETAR: resumir los resultados y las limitaciones detectadas. Una compilación correcta complementa las pruebas de funcionamiento, pero no las sustituye.]
-
-<!-- Añadir unas pocas capturas representativas de la interfaz o de la API, ocultando credenciales y tokens. -->
 
 # Análisis del rendimiento del sprint anterior
 
@@ -207,13 +222,13 @@ Entre las diversas dificultades encontradas, destacamos:
 
 Para analizar el rendimiento se consultó el informe histórico del sprint en Jira, utilizando principalmente la gráfica de estimaciones temporales, ya que fue el criterio empleado inicialmente por el equipo.
 
-![Evolución de las estimaciones temporales del Sprint 2 en Jira.](imagenes/sprint-2-punto-de-tiempo.png){#fig-sprint2-tiempo width=100%}
+![Evolución de las estimaciones temporales del Sprint 1 en Jira.](imagenes/sprint-2-punto-de-tiempo.png){#fig-sprint1-tiempo width=100%}
 
 La gráfica presenta aumentos y descensos durante el sprint y termina con un valor de cero. Su evolución no representa por sí sola las horas realmente trabajadas, ya que también intervienen las modificaciones de las estimaciones y del alcance.
 
 El informe de cierre recoge 18 actividades completadas, relacionadas con el modelo de datos, la gestión y consulta de recetas, la autenticación, el perfil y la interfaz. No aparecen actividades incompletas ni completadas fuera del sprint.
 
-![Estado de las actividades incompletas al cierre del sprint.](imagenes/sprint1-incompletas.png){#fig-sprint2-incompletas width=90%}
+![Estado de las actividades incompletas al cierre del sprint 1.](imagenes/sprint1-incompletas.png){#fig-sprint1-incompletas width=90%}
 
 Estos resultados corresponden al alcance final del sprint.
 
@@ -221,7 +236,7 @@ Estos resultados corresponden al alcance final del sprint.
 
 La gráfica de puntos de historia permite observar la falta de estimaciones homogéneas durante este periodo, que motivó la revisión del criterio utilizado por el equipo.
 
-![Evolución de los puntos de historia del Sprint 2 en Jira.](imagenes/sprint-1-puntos-historia.png){#fig-sprint1-historia width=100%}
+![Evolución de los puntos de historia del Sprint 1 en Jira.](imagenes/sprint-1-puntos-historia.png){#fig-sprint1-historia width=100%}
 
 
 - **Confusión en el criterio de estimación:** inicialmente utilizamos estimaciones temporales. Durante la elaboración del informe de la iteración 0 detectamos que habíamos confundido este criterio con los puntos de historia. Para el siguiente sprint comenzamos a utilizar puntos de historia como una medida relativa del esfuerzo, bajo el criterio comentado en clase 1 unidad = 8 horas de trabajo (como si fuera un horario laboral).
