@@ -45,12 +45,33 @@ export class Catalogo implements OnInit {
     });
 
     this.route.queryParamMap.subscribe((params) => {
+      const autorParametro = params.get('autor_id');
+      const autorId = Number(autorParametro);
+
+      const autorValido =
+        autorParametro !== null &&
+        /^[1-9]\d*$/.test(autorParametro) &&
+        Number.isSafeInteger(autorId);
+
+      if (autorParametro !== null && !autorValido) {
+        this.recetas.set([]);
+        this.total.set(0);
+        this.totalPaginas.set(1);
+        this.error.set('El identificador del autor no es válido.');
+        this.cargando.set(false);
+        return;
+      }
+
       this.filtros.set({
         q: params.get('q') ?? '',
-        categorias: params.getAll('categoria').map(Number).filter((n) => Number.isInteger(n) && n > 0),
+        categorias: params.getAll('categoria')
+          .map(Number)
+          .filter((n) => Number.isInteger(n) && n > 0),
         tiempoMax: params.get('tiempo_max') ?? '',
         pagina: Number(params.get('pagina')) || 1,
+        autorId: autorValido ? autorId : undefined,
       });
+
       this.cargarRecetas();
     });
   }
@@ -118,7 +139,12 @@ export class Catalogo implements OnInit {
   }
 
   limpiar(): void {
-    this.router.navigate([], { relativeTo: this.route });
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        autor_id: this.filtros().autorId ?? null,
+      },
+    });
   }
 
   hayFiltros(): boolean {

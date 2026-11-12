@@ -1,4 +1,4 @@
-import { pool } from '../db.js';   
+import { pool } from '../db.js';
 import { calcularIngredientesNuevos, calcularNutricion } from './ingredientes.service.js';
 
 // GET
@@ -66,7 +66,7 @@ export async function obtenerReceta(id) {
 //module.exports = { obtenerReceta };
 
 // GET catalogo
-export async function listarRecetas({ q, categorias, tiempoMax = null, kcalMax = null, pagina, limite }) {
+export async function listarRecetas({ q, categorias, tiempoMax = null, kcalMax = null,  autorId = null, pagina, limite }) {
   const condiciones = [];
   const valores = [];
 
@@ -82,6 +82,11 @@ export async function listarRecetas({ q, categorias, tiempoMax = null, kcalMax =
   if (kcalMax !== null) {
     valores.push(kcalMax);
     condiciones.push(`n.kcal_racion <= $${valores.length}`);
+  }
+
+  if (autorId !== null) {
+    valores.push(autorId);
+    condiciones.push(`r.autor_id = $${valores.length}`);
   }
   for (const idCategoria of categorias) {
   valores.push(idCategoria);
@@ -119,9 +124,9 @@ export async function listarRecetas({ q, categorias, tiempoMax = null, kcalMax =
 //POST
 export async function crearReceta(autorId, datos) {
   const nutrientesNuevos = await calcularIngredientesNuevos(datos.ingredientes);
-  
+
   const client = await pool.connect();
-  
+
   try {
     await client.query('BEGIN');
 
@@ -139,7 +144,7 @@ export async function crearReceta(autorId, datos) {
       await client.query(
         `INSERT INTO pasos_receta (receta_id, numero, instruccion)
         VALUES ($1, $2, $3)`,
-        [recetaId, i+1, datos.pasos[i].trim()]        
+        [recetaId, i+1, datos.pasos[i].trim()]
       );
     }
 

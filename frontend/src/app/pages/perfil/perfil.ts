@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink} from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Navbar } from '../../components/navbar/navbar';
 import { UsuarioPerfil } from '../../models/usuario';
@@ -19,7 +19,7 @@ import { EstadisticasPerfil } from '../../models/estadisticas';
 import { ListasRecetas } from '../../components/listas-recetas/listas-recetas';
 
 @Component({
-  imports: [Navbar, ReactiveFormsModule, PanelSocial, ListasRecetas],
+  imports: [Navbar, ReactiveFormsModule, PanelSocial, ListasRecetas, RouterLink],
   selector: 'app-perfil',
   styleUrl: './perfil.scss',
   templateUrl: './perfil.html',

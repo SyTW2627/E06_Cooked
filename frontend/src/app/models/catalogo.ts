@@ -25,6 +25,7 @@ export interface FiltrosCatalogo {
   categorias: number[];
   tiempoMax: string;
   pagina: number;
+  autorId?: number;
 }
 
 export const ETIQUETA_DIFICULTAD: Record<string, string> = {
