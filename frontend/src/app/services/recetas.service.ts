@@ -51,6 +51,9 @@ export class RecetasService {
     let params = new HttpParams().set('pagina', f.pagina).set('limite', 8);
     if (f.q) params = params.set('q', f.q);
     if (f.tiempoMax) params = params.set('tiempo_max', f.tiempoMax);
+    if (f.autorId !== undefined) {
+      params = params.set('autor_id', f.autorId);
+    }
     for (const id of f.categorias) params = params.append('categoria', id);
 
     return this.http.get<Pagina<RecetaResumen>>('/api/recetas', { params });

@@ -56,6 +56,23 @@ router.get('/', async (req, res) => {
   const tiempoMax = req.query.tiempo_max === undefined ? null : Number(req.query.tiempo_max);
   const kcalMax = req.query.kcal_max === undefined ? null : Number(req.query.kcal_max);
 
+  // Validar autor_id si está presente
+  const autorParametro = req.query.autor_id;
+  let autorId = null;
+
+  if (autorParametro !== undefined) {
+    if (
+      typeof autorParametro !== 'string' ||
+      !/^[1-9]\d*$/.test(autorParametro) ||
+      !Number.isSafeInteger(Number(autorParametro))
+    ) {
+      return res.status(400).json({ error: 'autor_id inválido' });
+    }
+
+    autorId = Number(autorParametro);
+  }
+
+
   let categorias = req.query.categoria ?? [];
   if (!Array.isArray(categorias)) categorias = [categorias];
   categorias = categorias.map(Number);
@@ -78,9 +95,12 @@ router.get('/', async (req, res) => {
     categorias,
     tiempoMax,
     kcalMax,
+    autorId,
     pagina,
     limite: Math.min(limite, 50),
   });
+
+
   res.json(resultado);
 });
 

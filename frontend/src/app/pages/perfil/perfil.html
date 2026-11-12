@@ -345,25 +345,40 @@
         </section>
       </div>
 
-      <aside class="perfil__columna" aria-label="Tus recetas">
-        <app-listas-recetas />
-        <section
-          class="perfil__tarjeta perfil__crear"
-          aria-labelledby="titulo-crear"
+    <aside class="perfil__columna" aria-label="Tus recetas">
+      <section
+        class="perfil__tarjeta"
+        aria-labelledby="titulo-publicadas"
+      >
+        <h2 id="titulo-publicadas">Mis recetas publicadas</h2>
+        <p>Consulta las recetas que has compartido con la comunidad.</p>
+
+        <a
+          class="perfil__boton perfil__boton--secundario"
+          [routerLink]="['/recetas']"
+          [queryParams]="{ autor_id: datos.id }"
         >
-          <span class="perfil__crear-icono" aria-hidden="true">+</span>
-          <h2 id="titulo-crear">¿Qué cocinamos hoy?</h2>
-          <p>Comparte tu receta con la comunidad.</p>
+          Ver mis recetas publicadas
+        </a>
+      </section>
 
-          <button type="button" class="perfil__boton" disabled>
-            + Añadir receta
-          </button>
+      <app-listas-recetas />
 
-          <p class="perfil__nota">
-            Disponible cuando conectemos el formulario de creación.
-          </p>
-        </section>
-      </aside>
+      <section
+        class="perfil__tarjeta perfil__crear"
+        aria-labelledby="titulo-crear"
+      >
+        <span class="perfil__crear-icono" aria-hidden="true">+</span>
+        <h2 id="titulo-crear">¿Qué cocinamos hoy?</h2>
+        <p>Comparte tu receta con la comunidad.</p>
+
+        <a class="perfil__boton" routerLink="/recetas/nueva">
+          + Añadir receta
+        </a>
+      </section>
+    </aside>
+
+
     </div>
   }
 </main>
