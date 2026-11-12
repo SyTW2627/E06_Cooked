@@ -1,7 +1,8 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { PaginaResenas } from '../models/resena';
+import { PaginaResenas, ResenaPropia } from '../models/resena';
+import { Pagina } from '../models/catalogo';
 
 @Injectable({ providedIn: 'root' })
 export class ResenasService {
@@ -24,6 +25,23 @@ export class ResenasService {
   // Borra la reseña del usuario con sesión
   eliminar(recetaId: number): Observable<void> {
     return this.http.delete<void>(`/api/recetas/${recetaId}/resenas`, { headers: this.cabeceras() });
+  }
+
+  listarMias(
+    pagina = 1,
+    limite = 5
+  ): Observable<Pagina<ResenaPropia>> {
+      const params = new HttpParams()
+        .set('pagina', pagina)
+        .set('limite', limite);
+
+      return this.http.get<Pagina<ResenaPropia>>(
+        '/api/usuario/me/resenas',
+        {
+          params,
+          headers: this.cabeceras(),
+        }
+      );
   }
 
   private cabeceras(): HttpHeaders {

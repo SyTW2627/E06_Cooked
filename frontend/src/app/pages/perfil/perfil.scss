@@ -477,3 +477,26 @@
     overflow-wrap: normal;
   }
 }
+
+.perfil__resenas {
+  display: grid;
+  gap: 16px;
+}
+
+.perfil__resena {
+  padding: 16px 0;
+  border-top: 1px solid #e5dcd8;
+
+  h3 {
+    margin: 0 0 8px;
+  }
+
+  a {
+    color: #512b4b;
+  }
+}
+
+.perfil__resena-comentario {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

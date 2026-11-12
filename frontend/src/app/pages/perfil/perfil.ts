@@ -17,9 +17,12 @@ import { AuthService } from '../../services/auth.service';
 import { PanelSocial } from '../../components/panel-social/panel-social';
 import { EstadisticasPerfil } from '../../models/estadisticas';
 import { ListasRecetas } from '../../components/listas-recetas/listas-recetas';
+import { DatePipe } from '@angular/common';
+import { ResenaPropia } from '../../models/resena';
+import { ResenasService } from '../../services/resenas.service';
 
 @Component({
-  imports: [Navbar, ReactiveFormsModule, PanelSocial, ListasRecetas, RouterLink],
+  imports: [Navbar, ReactiveFormsModule, PanelSocial, ListasRecetas, RouterLink, DatePipe,],
   selector: 'app-perfil',
   styleUrl: './perfil.scss',
   templateUrl: './perfil.html',
@@ -47,6 +50,15 @@ export class Perfil implements OnInit {
   readonly estadisticas = signal<EstadisticasPerfil | null>(null);
   readonly cargandoEstadisticas = signal(false);
   readonly errorEstadisticas = signal('');
+
+  readonly misResenas = signal<ResenaPropia[]>([]);
+  readonly cargandoResenas = signal(false);
+  readonly errorResenas = signal('');
+  readonly paginaResenas = signal(1);
+  readonly totalResenas = signal(0);
+  readonly totalPaginasResenas = signal(1);
+
+  private resenasService = inject(ResenasService);
 
   readonly formPerfil = this.fb.nonNullable.group({
     nombre_visible: [
@@ -88,6 +100,7 @@ export class Perfil implements OnInit {
           this.usuario.set(respuesta.usuario);
           this.cargando.set(false);
           this.cargarEstadisticas();
+          this.cargarMisResenas();
         },
         error: (error: HttpErrorResponse) => {
           this.cargando.set(false);
@@ -377,6 +390,54 @@ export class Perfil implements OnInit {
 
           this.errorEstadisticas.set(
             'No se han podido cargar las estadísticas.'
+          );
+        },
+      });
+  }
+
+  cargarMisResenas(pagina = this.paginaResenas()): void {
+    if (
+      this.cargandoResenas() ||
+      !Number.isInteger(pagina) ||
+      pagina < 1
+    ) {
+      return;
+    }
+
+    this.cargandoResenas.set(true);
+    this.errorResenas.set('');
+
+    this.resenasService.listarMias(pagina)
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: (respuesta) => {
+          const ultima = Math.max(
+            1,
+            Math.ceil(respuesta.total / respuesta.limite)
+          );
+
+          this.cargandoResenas.set(false);
+
+          if (pagina > ultima) {
+            this.cargarMisResenas(ultima);
+            return;
+          }
+
+          this.misResenas.set(respuesta.items);
+          this.totalResenas.set(respuesta.total);
+          this.paginaResenas.set(respuesta.pagina);
+          this.totalPaginasResenas.set(ultima);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.cargandoResenas.set(false);
+
+          if (error.status === 401) {
+            this.cerrarSesionCaducada();
+            return;
+          }
+
+          this.errorResenas.set(
+            'No se han podido cargar tus reseñas. Inténtalo de nuevo.'
           );
         },
       });

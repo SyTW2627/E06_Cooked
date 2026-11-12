@@ -334,50 +334,143 @@
           (amistadesActualizadas)="cargarEstadisticas()"
         />
 
+
         <section
           class="perfil__tarjeta"
           aria-labelledby="titulo-resenas"
         >
-          <h2 id="titulo-resenas">Mis reseñas</h2>
-          <p class="perfil__pendiente">
-            Próximamente podrás consultar aquí tus reseñas publicadas.
-          </p>
+          <div class="perfil__encabezado">
+            <h2 id="titulo-resenas">Mis reseñas</h2>
+
+            <button
+              type="button"
+              class="perfil__boton perfil__boton--secundario"
+              [disabled]="cargandoResenas()"
+              (click)="cargarMisResenas()"
+            >
+              Actualizar
+            </button>
+          </div>
+
+          @if (cargandoResenas()) {
+            <p role="status">Cargando tus reseñas…</p>
+          } @else if (errorResenas()) {
+            <p class="perfil__error" role="alert">
+              {{ errorResenas() }}
+            </p>
+
+            <button
+              type="button"
+              class="perfil__boton perfil__boton--secundario"
+              (click)="cargarMisResenas()"
+            >
+              Reintentar
+            </button>
+          } @else if (totalResenas() === 0) {
+            <p>Todavía no has escrito ninguna reseña.</p>
+            <a routerLink="/recetas">Explorar recetas</a>
+          } @else {
+            <p>
+              {{ totalResenas() }}
+              {{ totalResenas() === 1 ? 'reseña publicada' : 'reseñas publicadas' }}
+            </p>
+
+            <div class="perfil__resenas">
+              @for (resena of misResenas(); track resena.id) {
+                <article class="perfil__resena">
+                  <h3>{{ resena.receta_titulo }}</h3>
+
+                  <p>
+                    <span aria-label="Puntuación">
+                      ★ {{ resena.puntuacion }}/5
+                    </span>
+                    ·
+                    <time [attr.datetime]="resena.creado_en">
+                      {{ resena.creado_en | date:'dd/MM/yyyy' }}
+                    </time>
+                  </p>
+
+                  @if (resena.comentario) {
+                    <p class="perfil__resena-comentario">
+                      {{ resena.comentario }}
+                    </p>
+                  }
+
+                  <a
+                    [routerLink]="['/recetas', resena.receta_id]"
+                    fragment="resenas"
+                  >
+                    Ver reseña
+                  </a>
+                </article>
+              }
+            </div>
+
+            @if (totalPaginasResenas() > 1) {
+              <nav
+                class="perfil__acciones"
+                aria-label="Paginación de mis reseñas"
+              >
+                <button
+                  type="button"
+                  class="perfil__boton perfil__boton--secundario"
+                  [disabled]="paginaResenas() === 1"
+                  (click)="cargarMisResenas(paginaResenas() - 1)"
+                >
+                  Anterior
+                </button>
+
+                <span>
+                  Página {{ paginaResenas() }}
+                  de {{ totalPaginasResenas() }}
+                </span>
+
+                <button
+                  type="button"
+                  class="perfil__boton perfil__boton--secundario"
+                  [disabled]="paginaResenas() === totalPaginasResenas()"
+                  (click)="cargarMisResenas(paginaResenas() + 1)"
+                >
+                  Siguiente
+                </button>
+              </nav>
+            }
+          }
         </section>
       </div>
 
-    <aside class="perfil__columna" aria-label="Tus recetas">
-      <section
-        class="perfil__tarjeta"
-        aria-labelledby="titulo-publicadas"
-      >
-        <h2 id="titulo-publicadas">Mis recetas publicadas</h2>
-        <p>Consulta las recetas que has compartido con la comunidad.</p>
-
-        <a
-          class="perfil__boton perfil__boton--secundario"
-          [routerLink]="['/recetas']"
-          [queryParams]="{ autor_id: datos.id }"
+      <aside class="perfil__columna" aria-label="Tus recetas">
+        <section
+          class="perfil__tarjeta"
+          aria-labelledby="titulo-publicadas"
         >
-          Ver mis recetas publicadas
-        </a>
-      </section>
+          <h2 id="titulo-publicadas">Mis recetas publicadas</h2>
+          <p>Consulta las recetas que has compartido con la comunidad.</p>
 
-      <app-listas-recetas />
+          <a
+            class="perfil__boton perfil__boton--secundario"
+            [routerLink]="['/recetas']"
+            [queryParams]="{ autor_id: datos.id }"
+          >
+            Ver mis recetas publicadas
+          </a>
+        </section>
 
-      <section
-        class="perfil__tarjeta perfil__crear"
-        aria-labelledby="titulo-crear"
-      >
-        <span class="perfil__crear-icono" aria-hidden="true">+</span>
-        <h2 id="titulo-crear">¿Qué cocinamos hoy?</h2>
-        <p>Comparte tu receta con la comunidad.</p>
+        <app-listas-recetas />
 
-        <a class="perfil__boton" routerLink="/recetas/nueva">
-          + Añadir receta
-        </a>
-      </section>
-    </aside>
+        <section
+          class="perfil__tarjeta perfil__crear"
+          aria-labelledby="titulo-crear"
+        >
+          <span class="perfil__crear-icono" aria-hidden="true">+</span>
+          <h2 id="titulo-crear">¿Qué cocinamos hoy?</h2>
+          <p>Comparte tu receta con la comunidad.</p>
 
+          <a class="perfil__boton" routerLink="/recetas/nueva">
+            + Añadir receta
+          </a>
+        </section>
+      </aside>
 
     </div>
   }
