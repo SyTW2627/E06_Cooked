@@ -46,24 +46,24 @@ El periodo documentado corresponde al sprint 1 del informe, denominado Sprint 2 
 
 | Tarea de Jira | Trabajo previsto | Responsable | Estimación | Estado al cierre |
 |---|---|---|---|---|
-| SCRUM-18 | Diseñar el modelo de datos de recetas y usuarios | Ismael | Pendiente de consultar | Finalizado |
-| SCRUM-71 | Crear la base de datos de recetas y usuarios | Ismael | Pendiente de consultar | Finalizado |
-| SCRUM-77 | Incorporar restricciones CHECK, índices y triggers | Ismael | Pendiente de consultar | Finalizado |
-| SCRUM-20 | Implementar la creación de recetas | Ismael | Pendiente de consultar | Finalizado |
-| SCRUM-21 | Implementar la edición y eliminación de recetas | Ismael | Pendiente de consultar | Finalizado |
-| SCRUM-24 | Implementar la visualización de recetas | Ismael | Pendiente de consultar | Finalizado |
-| SCRUM-25 | Implementar reseñas y valoraciones de usuarios | Ismael | Pendiente de consultar | Finalizado |
-| SCRUM-49 | Implementar la búsqueda y el filtrado de recetas | Ismael | Pendiente de consultar | Finalizado |
-| SCRUM-38 | Implementar la barra de navegación y la estructura general | Gonzalo | Pendiente de consultar | Finalizado |
-| SCRUM-73 | Desarrollar la pantalla de registro | Gonzalo | Pendiente de consultar | Finalizado |
-| SCRUM-74 | Desarrollar la pantalla de login | Gonzalo | Pendiente de consultar | Finalizado |
-| SCRUM-82 | Pantalla de login | Gonzalo | Pendiente de consultar | Finalizado |
-| SCRUM-83 | Pantalla de registro | Gonzalo | Pendiente de consultar | Finalizado |
-| SCRUM-72 | Diseñar la pantalla de usuario | Joel | Pendiente de consultar | Finalizado |
-| SCRUM-8 | Implementar el registro de usuarios | Joel | Pendiente de consultar | Finalizado |
-| SCRUM-12 | Implementar el inicio de sesión | Joel | Pendiente de consultar | Finalizado |
-| SCRUM-17 | Implementar la autenticación mediante JWT | Joel | Pendiente de consultar | Finalizado |
-| SCRUM-35 | Permitir modificar la información personal | Joel | Pendiente de consultar | Finalizado |
+| SCRUM-18 | Diseñar el modelo de datos de recetas y usuarios | Ismael | 1 | Finalizado |
+| SCRUM-71 | Crear la base de datos de recetas y usuarios | Ismael | 0.5 | Finalizado |
+| SCRUM-77 | Incorporar restricciones CHECK, índices y triggers | Ismael | 0.5 | Finalizado |
+| SCRUM-20 | Implementar la creación de recetas | Ismael | 1 | Finalizado |
+| SCRUM-21 | Implementar la edición y eliminación de recetas | Ismael | 0.5 | Finalizado |
+| SCRUM-24 | Implementar la visualización de recetas | Ismael | 0.5 | Finalizado |
+| SCRUM-25 | Implementar reseñas y valoraciones de usuarios | Ismael | 0.5 | Finalizado |
+| SCRUM-49 | Implementar la búsqueda y el filtrado de recetas | Ismael | 0.5 | Finalizado |
+| SCRUM-38 | Implementar la barra de navegación y la estructura general | Gonzalo | 1 | Finalizado |
+| SCRUM-73 | Desarrollar la pantalla de registro | Gonzalo | 1 | Finalizado |
+| SCRUM-74 | Desarrollar la pantalla de login | Gonzalo | 1 | Finalizado |
+| SCRUM-82 | Pantalla de login | Gonzalo | 1 | Finalizado |
+| SCRUM-83 | Pantalla de registro | Gonzalo | 1 | Finalizado |
+| SCRUM-72 | Diseñar la pantalla de usuario | Joel | 1 | Finalizado |
+| SCRUM-8 | Implementar el registro de usuarios | Joel | 1 | Finalizado |
+| SCRUM-12 | Implementar el inicio de sesión | Joel | 1 | Finalizado |
+| SCRUM-17 | Implementar la autenticación mediante JWT | Joel | 1.5 | Finalizado |
+| SCRUM-35 | Permitir modificar la información personal | Joel | 0.5 | Finalizado |
 
 Hay diferencias entre los SCRUMS 72 y 82, así como los 73 y 83, pueden parecer que son lo mismo pero se hizo la división entre ello puesto que los 73 y 74 se refieren a las funcionalidades de las páginas, básicamente los archivos .ts, tanto el poder hacer el login como el registro desde el frontend, y por otro lado los 82 y 83, se refieren a lo puramente visual, escribiendo código en html y css.
 
@@ -90,7 +90,7 @@ También se incorporaron restricciones de integridad, índices y disparadores pa
 
 ## Integración con las funcionalidades de la aplicación
 
-Para implementar el modelo de datos (Domain Models) en Angular se han utilizado `**interfaces TypeScript**` que describen las estructuras con las que trabaja la aplicación, como los usuarios y las recetas. Estas permiten definir los campos y tipos esperados y comprobar su uso durante el desarrollo.
+Para implementar el modelo de datos (Domain Models) en Angular se han utilizado **interfaces TypeScript** que describen las estructuras con las que trabaja la aplicación, como los usuarios y las recetas. Estas permiten definir los campos y tipos esperados y comprobar su uso durante el desarrollo.
 
 Se mantienen los nombres de los campos utilizados por la API para facilitar la correspondencia entre los datos recibidos y su uso en Angular. Por ejemplo, el modelo de una receta agrupa la información que PostgreSQL almacena en varias tablas: datos básicos, autor, ingredientes, pasos y categorías.
 
@@ -138,15 +138,59 @@ La cuenta que se modifica se determina a partir de la sesión autenticada (por e
 
 ![Pagina del perfil de usuario ](imagenes/sprint-1-perfil_incial.png){#fig-perfil-page width=100%}
 
+{{< pagebreak >}}
 
+## Funcionalidades implementadas: base de datos, receta y reseñas
+
+| Funcionalidad | Trabajo realizado y resultado | Responsable | Tarea de Jira |
+|---|---|---|---|
+| Modelo relacional de recetas y usuarios | Diseño de las entidades y sus relaciones: usuarios, recetas, pasos, ingredientes, categorías y reseñas. | Ismael | SCRUM-18 |
+| Base de datos | Creación de tablas e inserción de datos de ejemplo | Ismael | SCRUM-71 |
+| Restricciones, índices y triggers | Restricciones `CHECK`, índices y disparadores. | Ismael | SCRUM-77 |
+| Creación de recetas | Endpoint que guarda la receta y todos sus datos en una transacción. | Ismael | SCRUM-20 |
+| Edición y eliminación de recetas | Solo el autor puede editar o eliminar su receta. | Ismael | SCRUM-21 |
+| Visualización de recetas | Endpoint que devuelve la receta con su autor, ingredientes, pasos y categorías. | Ismael | SCRUM-24 |
+| Reseñas y valoraciones | Crear, actualizar, borrar y listar reseñas. | Ismael | SCRUM-25 |
+| Búsqueda y filtrado | Listado de recetas (catalogo) y búsqueda por nombre, categoría y tiempo. | Ismael | SCRUM-49 |
+
+### Modelo, restricciones y disparadores
+
+A partir del modelo acordado con el equipo (@fig-modelo-datos), se tomaron las siguientes decisiones de diseño:
+
+- Restricciones `CHECK`: rechaza los datos incoherentes. Se comprueba que las raciones sean mayores que 0, que el tiempo de preparación no sea negativo, que la valoración media esté entre 0 y 5, que el número de reseñas no sea negativo...
+- Índices: Para acelerar las búsquedas de texto se añadieron índices de trigramas (`pg_trgm`) sobre el título de las recetas y el nombre de los ingredientes. También se indexaron las claves externas y los criterios con los que se ordenan y filtran los listados: el autor, el tiempo y la valoración de las recetas, y las reseñas de una receta ordenadas por fecha.
+- Disparadores: cada vez que se inserta, edita o borra una reseña, un disparador recalcula la valoración media y el número de reseñas de su receta (@fig-trigger-valoracion).
+
+![Disparador](imagenes/sprint-1-trigger-valoracion.PNG){#fig-trigger-valoracion width=60%}
 
 ### Gestión y consulta de recetas
 
-<!-- ISMAEL: completar las filas correspondientes y resumir las funcionalidades desarrolladas durante el sprint. Precisar el alcance de la gestión de recetas y reseñas al cierre del 6 de noviembre. -->
 
-### Interfaz y navegación
+Se implementó la gestión de las recetas en el backend como una API REST: crear, consultar, editar, eliminar, buscar y filtrar, además de las reseñas con sus valoraciones. Las operaciones que modifican datos exigen una sesión iniciada con un JWT válido, la identidad del autor se toma siempre del token, nunca del cuerpo de la petición, de modo que nadie puede publicar o editar a nombre de otra persona.
 
-<!-- GONZALO: completar las filas correspondientes y describir las pantallas, navegación e integración realizadas durante el sprint. Aclarar la diferencia entre las tareas con títulos similares. -->
+![Creación de una receta con sesión iniciada.](imagenes/sprint-1-post-receta.PNG){#fig-recetas-crear width=75%}
+
+El catálogo de recetas se obtiene con `GET /api/recetas`, un endpoint público que devuelve las recetas por páginas. La petición indica la página y el número de recetas por página, la API responde con las recetas de esa página junto con el total de coincidencias.
+
+![Petición GET /api/recetas](imagenes/sprint-1-get-catalogo.PNG){#fig-get-catalogo width=90%}
+{{< pagebreak >}}
+
+### Reseñas y valoraciones
+
+Cada usuario con sesión iniciada puede valorar una receta con una puntuación de 1 a 5 y un comentario opcional, mediante `POST /api/recetas/:id/reseñas`. La base de datos garantiza una sola reseña por usuario y receta, así que si el usuario vuelve a reseñar la misma receta, la API actualiza su reseña en lugar de crear otra. 
+
+El usuario se identifica a partir del token, no del cuerpo de la petición, y la media de la receta y su número de reseñas no los calcula la aplicación: los mantiene el disparador de la base de datos descrito en el apartado anterior.
+
+![Petición POST de reseña](imagenes/sprint-1-post-resena.PNG){#fig-post-resena width=75%}
+
+#### Alcance al cierre del sprint
+
+Al cierre del sprint estaban implementadas las operaciones de recetas y reseñas en la API. Quedaban para los siguientes sprints: las reseñas en la interfaz, la creación de recetas desde la interfaz y el diseño definitivo de las pantallas de receta y catálogo.
+
+{{< pagebreak >}}
+
+## Funcionalidades implementadas: Interfaz y navegación
+
 | Funcionalidad | Trabajo realizado y resultado | Responsable | Tarea de Jira |
 |---|---|---|---|
 | Implementar la barra de navegación y la estructura general | Desarrollo de una primera versión de la pantalla home así como la barra de navegación superior | Gonzalo | SCRUM-38 |
@@ -154,6 +198,11 @@ La cuenta que se modifica se determina a partir de la sesión autenticada (por e
 | Desarrollar la pantalla de login | Hacer las funcionaldades que tiene que terner la pantalla para que un usuario pueda iniciar sesión desde la web | Gonzalo | SCRUM-74 |
 | Pantalla de login | Apartado visual de la pantalla de login | Gonzalo | SCRUM-82 |
 | Pantalla de registro  | Apartado visual de la pantalla de registro | Gonzalo | SCRUM-83 |
+
+
+### Interfaz y navegación
+
+<!-- GONZALO: completar las filas correspondientes y describir las pantallas, navegación e integración realizadas durante el sprint. Aclarar la diferencia entre las tareas con títulos similares. -->
 
 Esta primera imagen representa la pantalla principal de la aplicación que se encuentra el usuario una vez entra. En este punto es funcional en cuanto a la barra de navegación que te lleva a las diferentes páginas, así como los diferentes botones. En los próximos sprints se completará una vez se consiga implementar mas funciones.
 
@@ -209,9 +258,29 @@ Entre las diversas dificultades encontradas, destacamos:
 - **Primera toma de contacto con Angular:** fue necesario familiarizarnos con los componentes, servicios y modelos, así como con la comunicación con la API. Consultamos documentación y realizamos pruebas progresivas para integrar las primeras funcionalidades.
 
 - **Elección y utilización de Argon2id:** tuvimos que investigar cómo proteger las contraseñas y distinguir entre cifrado y hash. Tras consultar referencias, elegimos Argon2id y aprendimos a utilizar la librería `argon2` para generar los hashes durante el registro y verificar las contraseñas al iniciar sesión.
--
-<!-- ISMAEL Y GONZALO: añadir las pruebas de recetas, interfaz e integración realizadas durante este sprint. -->
 
+<!-- ISMAEL Y GONZALO: añadir las pruebas de recetas, interfaz e integración realizadas durante este sprint. -->
+{{< pagebreak >}}
+Por otro lado, las funcionalidades de recetas y reseñas se comprobaron mediante pruebas de la API mandando peticiones HTTP con Postman. Se probaron cuerpos de petición válidos y erroneos para afinar los mensajes de error.
+
+| Comprobación | Resultado esperado | Resultado obtenido |
+|---|---|---|
+| Crear una receta con sesión y datos válidos | Guardar la receta con sus pasos, categorías e ingredientes y mostrarla en la ficha. | `201` con `{ "id": N }`. Se muestra JSON de la receta. |
+| Crear una receta sin Bearer token | Rechazar la petición. | `401` {Sesión no válida o caducada. Inicia sesión.} |
+| Crear una receta con datos inválidos | Rechazar la petición con un mensaje claro. | `400` {El título es obligatorio} No se creó ninguna receta. |
+| Crear una receta con un ingrediente que no existe | Rechazar la petición sin dejar datos a medias. | `400` {El ingrediente "Dragón" no existe en el catálogo} |
+| Consultar una receta existente, una inexistente y un identificador no numérico | Recibir codigo y mensajes pertinentes | `200`, `404` {Receta no encontrada} y `400` {id inválido} |
+| Buscar por nombre,  categoría y por tiempo, con paginación | Devolver las recetas que cumplen los filtros y el total correcto. | `200` con `{ items, total, pagina, limite }` |
+| Buscar con un parámetro inválido | Rechazar el parámetro inválido | `400` |
+| Editar o eliminar una receta siendo su autor | Actualizar o eliminar la receta. | `200` con `{ "id": N }` La edición conservó las reseñas. `204` la eliminación borró sus datos asociados. |
+| Editar o eliminar una receta ajena | Rechazar la operación. | `403` {Solo el autor puede editar/eliminar su receta} |
+| Escribir una reseña, volver a escribirla y borrarla | Crear la reseña, actualizarla sin duplicarla y borrarla, con la media actualizada. | `200` al crearla/reescribirla. `204` al borrarla. La media de valoraciones cambia en cada paso.|
+
+Dificultades en el desarrollo:
+
+- **Guardar una receta en varias tablas sin dejar datos a medias:** una receta se reparte en cuatro tablas (receta, pasos, categorías e ingredientes), si el guardado fallaba a mitad quedaba una receta incompleta. Lo resolvimos con una transacción: se abre una conexión propia, se guarda todo y se confirma al final, o se deshace todo si algo falla.
+
+- **Ingredientes nuevos al crear una receta:** se valoró crear automáticamente los ingredientes que no existían, pero se decidió que deben estar ya en el catálogo, para no llenarlo de variantes mal escritas, en el siguiente sprint se usará una API externa para comprobar si el ingrediente es válido.
 
 # Análisis del rendimiento del sprint anterior
 
@@ -261,6 +330,8 @@ En el sprint 1 distribuimos el trabajo en tareas independientes, con responsable
 Como mejora para los siguientes sprints, acordamos utilizar un criterio común de estimación mediante puntos de historia, concretar el alcance de las tareas y mantener actualizado su estado en Jira.
 
 Los siguientes pasos consisten en completar el trabajo pendiente y continuar desarrollando las funcionalidades previstas en el backlog del proyecto, priorizándolas según las necesidades de la aplicación y la capacidad del equipo.
+
+{{< pagebreak >}}
 
 # Referencias
 

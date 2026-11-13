@@ -51,7 +51,7 @@
       [
         #set text(size: 8pt, fill: secundario)
         #nombre-web \
-        #text(size: 7pt)[SyTW · Anteproyecto]
+        #text(size: 7pt)[SyTW · Sprint 1]
       ],
     )
     #v(2.5mm)
