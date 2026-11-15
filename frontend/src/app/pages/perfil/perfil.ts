@@ -251,7 +251,7 @@ export class Perfil implements OnInit {
 
     if (longitudNueva < 5 || longitudNueva > 18) {
       this.errorContrasena.set(
-        'La nueva contraseña debe tener entre 5 y 128 caracteres.'
+        'La nueva contraseña debe tener entre 5 y 18 caracteres.'
       );
       return;
     }
