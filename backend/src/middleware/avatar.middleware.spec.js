@@ -1,0 +1,250 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const simulados = vi.hoisted(() => ({
+  recibirArchivo: vi.fn(),
+  sharp: vi.fn(),
+  metadata: vi.fn(),
+  rotate: vi.fn(),
+  resize: vi.fn(),
+  webp: vi.fn(),
+  toBuffer: vi.fn(),
+}));
+
+vi.mock('multer', () => {
+  class MulterError extends Error {
+    constructor(code) {
+      super(code);
+      this.code = code;
+    }
+  }
+
+  const multer = Object.assign(
+    () => ({
+      single: () => simulados.recibirArchivo,
+    }),
+    {
+      memoryStorage: vi.fn(),
+      MulterError,
+    }
+  );
+
+  return { default: multer };
+});
+
+vi.mock('sharp', () => ({
+  default: simulados.sharp,
+}));
+
+import multer from 'multer';
+import {
+  recibirAvatar,
+  guardarAvatar,
+} from './avatar.middleware.js';
+
+describe('Avatar del usuario', () => {
+  let req;
+  let res;
+  let next;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+
+    req = {
+      file: {
+        buffer: Buffer.from('imagen-de-prueba'),
+      },
+    };
+
+    res = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn().mockReturnThis(),
+    };
+
+    next = vi.fn();
+
+    simulados.recibirArchivo.mockImplementation(
+      (_req, _res, callback) => callback()
+    );
+
+    const procesador = {
+      metadata: simulados.metadata,
+      rotate: simulados.rotate,
+      resize: simulados.resize,
+      webp: simulados.webp,
+      toBuffer: simulados.toBuffer,
+    };
+
+    simulados.sharp.mockReturnValue(procesador);
+    simulados.rotate.mockReturnValue(procesador);
+    simulados.resize.mockReturnValue(procesador);
+    simulados.webp.mockReturnValue(procesador);
+
+    simulados.metadata.mockResolvedValue({
+      format: 'png',
+      pages: 1,
+    });
+
+    simulados.toBuffer.mockResolvedValue(
+      Buffer.from('imagen-webp')
+    );
+  });
+
+  it('continúa cuando se recibe un archivo', () => {
+    recibirAvatar(req, res, next);
+
+    expect(next).toHaveBeenCalledExactlyOnceWith();
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it('rechaza una petición sin archivo', () => {
+    delete req.file;
+
+    recibirAvatar(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'Debes seleccionar una imagen.',
+    });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('devuelve 413 cuando Multer detecta un archivo demasiado grande', () => {
+    simulados.recibirArchivo.mockImplementation(
+      (_req, _res, callback) => {
+        callback(new multer.MulterError('LIMIT_FILE_SIZE'));
+      }
+    );
+
+    recibirAvatar(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(413);
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'La imagen no puede superar los 2 MB.',
+    });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('rechaza un campo de archivo no permitido', () => {
+    simulados.recibirArchivo.mockImplementation(
+      (_req, _res, callback) => {
+        callback(new multer.MulterError('LIMIT_UNEXPECTED_FILE'));
+      }
+    );
+
+    recibirAvatar(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'Envía únicamente una imagen en el campo avatar.',
+    });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('envía un error inesperado de recepción al gestor de errores', () => {
+    const error = new Error('Fallo de recepción');
+
+    simulados.recibirArchivo.mockImplementation(
+      (_req, _res, callback) => callback(error)
+    );
+
+    recibirAvatar(req, res, next);
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it.each(['jpeg', 'png', 'webp'])(
+    'procesa una imagen %s y prepara el avatar WebP',
+    async (format) => {
+      simulados.metadata.mockResolvedValue({
+        format,
+        pages: 1,
+      });
+
+      await guardarAvatar(req, res, next);
+
+      expect(simulados.sharp).toHaveBeenCalledWith(
+        req.file.buffer,
+        {
+          limitInputPixels: 16_000_000,
+          failOn: 'warning',
+        }
+      );
+
+      expect(simulados.rotate).toHaveBeenCalledTimes(1);
+      expect(simulados.resize).toHaveBeenCalledExactlyOnceWith(
+        512,
+        512,
+        {
+          fit: 'cover',
+          position: 'centre',
+        }
+      );
+      expect(simulados.webp).toHaveBeenCalledExactlyOnceWith({
+        quality: 85,
+      });
+
+      expect(req.avatarGuardado).toEqual({
+        datos: Buffer.from('imagen-webp'),
+      });
+      expect(next).toHaveBeenCalledExactlyOnceWith();
+      expect(res.status).not.toHaveBeenCalled();
+    }
+  );
+
+  it('rechaza un formato de imagen no permitido', async () => {
+    simulados.metadata.mockResolvedValue({
+      format: 'gif',
+      pages: 1,
+    });
+
+    await guardarAvatar(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(simulados.toBuffer).not.toHaveBeenCalled();
+    expect(req.avatarGuardado).toBeUndefined();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('rechaza una imagen animada', async () => {
+    simulados.metadata.mockResolvedValue({
+      format: 'webp',
+      pages: 2,
+    });
+
+    await guardarAvatar(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(simulados.toBuffer).not.toHaveBeenCalled();
+    expect(req.avatarGuardado).toBeUndefined();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('rechaza una imagen que no puede leerse', async () => {
+    simulados.metadata.mockRejectedValue(
+      new Error('Imagen inválida')
+    );
+
+    await guardarAvatar(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({
+      error:
+        'La imagen no es válida o supera las dimensiones permitidas.',
+    });
+    expect(req.avatarGuardado).toBeUndefined();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('rechaza la imagen si falla su conversión', async () => {
+    simulados.toBuffer.mockRejectedValue(
+      new Error('Fallo de conversión')
+    );
+
+    await guardarAvatar(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(req.avatarGuardado).toBeUndefined();
+    expect(next).not.toHaveBeenCalled();
+  });
+});
