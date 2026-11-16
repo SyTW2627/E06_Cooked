@@ -1,0 +1,138 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RecetaDetalle } from '../../app/pages/receta-detalle/receta-detalle';
+import { RecetasService } from '../../app/services/recetas.service';
+import { RecetasGuardadasService } from '../../app/services/recetas-guardadas.service';
+import { AuthService } from '../../app/services/auth.service';
+import { IngredienteReceta, Receta } from '../../app/models/receta';
+
+describe('RecetaDetalle', () => {
+  const recetas = { obtener: vi.fn() };
+  const biblioteca = { guardar: vi.fn(), listar: vi.fn() };
+  const auth = { logout: vi.fn() };
+  const router = { navigate: vi.fn() };
+
+  const receta = {
+    id: 5,
+    raciones: 2,
+    nutricion: { por_racion: { kcal: 250, proteinas_g: null, hidratos_g: 10, grasas_g: 5 } },
+  } as unknown as Receta;
+
+  function crearComponente() {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }), fragment: null } } },
+        { provide: RecetasService, useValue: recetas },
+        { provide: RecetasGuardadasService, useValue: biblioteca },
+        { provide: AuthService, useValue: auth },
+        { provide: Router, useValue: router },
+      ],
+    });
+    const componente = TestBed.runInInjectionContext(() => new RecetaDetalle());
+    componente.ngOnInit();
+    return componente;
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    TestBed.resetTestingModule();
+    recetas.obtener.mockReturnValue(of(receta));
+  });
+
+  afterEach(() => localStorage.removeItem('token'));
+
+  it('carga la receta de la ruta y deja de mostrar el estado de carga', () => {
+    const componente = crearComponente();
+
+    expect(recetas.obtener).toHaveBeenCalledWith(5);
+    expect(componente.receta()).toEqual(receta);
+    expect(componente.cargando()).toBe(false);
+  });
+
+  it.each([
+    [404, 'Receta no encontrada'],
+    [500, 'No se pudo cargar la receta'],
+  ])('muestra el error correcto si la API responde %i', (status, mensaje) => {
+    recetas.obtener.mockReturnValue(throwError(() => ({ status })));
+
+    const componente = crearComponente();
+
+    expect(componente.error()).toBe(mensaje);
+    expect(componente.cargando()).toBe(false);
+  });
+
+  it('vuelve a pedir la receta al actualizar la valoración', () => {
+    const componente = crearComponente();
+
+    componente.actualizarValoracion();
+
+    expect(recetas.obtener).toHaveBeenCalledTimes(2);
+  });
+
+  it('escala las cantidades al cambiar las raciones sin pasarse de 1 a 100', () => {
+    const componente = crearComponente();
+    const harina = { cantidad: 100, unidad: 'g' } as IngredienteReceta;
+
+    componente.cambiarRaciones(receta, 2);
+    expect(componente.cantidad(harina, receta)).toBe('200 g');
+
+    componente.cambiarRaciones(receta, -10);
+    expect(componente.raciones(receta)).toBe(1);
+    expect(componente.cantidad({ cantidad: null } as IngredienteReceta, receta)).toBe('');
+  });
+
+  it('muestra "–" en los nutrientes que no se han podido calcular', () => {
+    const [kcal, proteinas] = crearComponente().nutrientes(receta);
+
+    expect(kcal).toEqual({ etiqueta: 'kcal', texto: '~250' });
+    expect(proteinas.texto).toBe('–');
+  });
+
+  it('marca la receta como guardada si ya está en la biblioteca del usuario', () => {
+    localStorage.setItem('token', 'token-de-prueba');
+    biblioteca.listar.mockReturnValue(of({ recetas: [{ id: 5 }] }));
+
+    const componente = crearComponente();
+
+    expect(componente.recetaGuardada()).toBe(true);
+  });
+
+  it('redirige al login si se intenta guardar sin sesión', () => {
+    const componente = crearComponente();
+
+    componente.guardarEnBiblioteca();
+
+    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    expect(biblioteca.guardar).not.toHaveBeenCalled();
+  });
+
+  it('guarda la receta en la biblioteca con sesión iniciada', () => {
+    const componente = crearComponente();
+    localStorage.setItem('token', 'token-de-prueba');
+    biblioteca.guardar.mockReturnValue(of({}));
+
+    componente.guardarEnBiblioteca();
+
+    expect(biblioteca.guardar).toHaveBeenCalledWith(5);
+    expect(componente.recetaGuardada()).toBe(true);
+    expect(componente.guardandoReceta()).toBe(false);
+  });
+
+  it.each([
+    [401, 'cierra la sesión y redirige al login'],
+    [409, 'la da por guardada'],
+    [500, 'muestra un error'],
+  ])('si guardar responde %i: %s', (status, _accion) => {
+    const componente = crearComponente();
+    localStorage.setItem('token', 'token-de-prueba');
+    biblioteca.guardar.mockReturnValue(throwError(() => ({ status, error: {} })));
+
+    componente.guardarEnBiblioteca();
+
+    expect(auth.logout).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
+    expect(componente.recetaGuardada()).toBe(status === 409);
+    expect(componente.errorGuardado() !== '').toBe(status === 500);
+  });
+});
