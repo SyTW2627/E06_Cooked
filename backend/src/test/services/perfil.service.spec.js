@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prepararCambiosPerfil } from './perfil.service.js';
+import { prepararCambiosPerfil } from '../../services/perfil.service.js';
 
 describe('Preparación de cambios del perfil', () => {
   it.each([null, undefined, [], 'texto', 123])(

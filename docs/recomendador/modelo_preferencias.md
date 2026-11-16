@@ -134,3 +134,55 @@ Incluye el modelo, la migración y la comprobación de restricciones.
 
 La API, el formulario y los cálculos de contenido y colaboración
 se implementan en sus tareas correspondientes.
+
+
+---
+## API de preferencias — SCRUM-44
+
+Ambos endpoints requieren autenticación Bearer.
+La identidad se obtiene de la sesión autenticada.
+
+### GET /api/usuario/me/preferencias
+
+Devuelve 200 con:
+
+{
+  "preferencias": {
+    "categorias_favoritas": [],
+    "ingredientes_excluidos": []
+  }
+}
+
+Si no existe configuración, devuelve ambas listas vacías.
+
+### PUT /api/usuario/me/preferencias
+
+Sustituye la configuración completa. Requiere ambas listas:
+
+{
+  "categorias_favoritas": [2],
+  "ingredientes_excluidos": [12]
+}
+
+Los identificadores del ejemplo deben existir en el catálogo.
+
+Cada lista admite hasta 100 identificadores enteros positivos,
+sin duplicados. No se admiten campos adicionales.
+Ambas listas vacías permiten eliminar las preferencias declaradas
+y las exclusiones.
+
+Devuelve 200 con un mensaje y las preferencias guardadas.
+Devuelve 400 si los datos son inválidos o alguna referencia no existe.
+Las peticiones sin una sesión válida devuelven 401.
+
+El guardado se realiza en una transacción y utiliza un bloqueo
+sobre la configuración del usuario para serializar sus actualizaciones.
+Si una operación falla, se revierte la transacción.
+
+### Verificación
+
+Se comprobó manualmente la consulta, el guardado, la conservación
+de datos tras rechazar un ingrediente inexistente y el vaciado.
+
+Se añadieron 30 pruebas unitarias del servicio: validaciones,
+consulta, confirmación, rollback y liberación de conexiones.

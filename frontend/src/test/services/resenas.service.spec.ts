@@ -5,9 +5,9 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ResenasService } from './resenas.service';
-import { Pagina } from '../models/catalogo';
-import { ResenaPropia } from '../models/resena';
+import { ResenasService } from '../../app/services/resenas.service';
+import { Pagina } from '../../app/models/catalogo';
+import { ResenaPropia } from '../../app/models/resena';
 
 describe('ResenasService: mis reseñas', () => {
   let servicio: ResenasService;

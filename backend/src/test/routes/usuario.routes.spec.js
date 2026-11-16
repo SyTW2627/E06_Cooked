@@ -11,7 +11,7 @@ vi.mock('express', () => ({
   Router: () => {
     const router = {};
 
-    for (const metodo of ['get', 'post', 'patch']) {
+    for (const metodo of ['get', 'post', 'patch', 'put']) {
       router[metodo] = (ruta, ...handlers) => {
         simulados.rutas.set(
           `${metodo} ${ruta}`,
@@ -24,7 +24,7 @@ vi.mock('express', () => ({
   },
 }));
 
-vi.mock('../db.js', () => ({
+vi.mock('../../db.js', () => ({
   pool: {
     query: simulados.query,
   },
@@ -38,24 +38,24 @@ vi.mock('argon2', () => ({
   },
 }));
 
-vi.mock('../middleware/auth.middleware.js', () => ({
+vi.mock('../../middleware/auth.middleware.js', () => ({
   requerirAutenticacion: vi.fn(),
 }));
 
-vi.mock('../middleware/avatar.middleware.js', () => ({
+vi.mock('../../middleware/avatar.middleware.js', () => ({
   recibirAvatar: vi.fn(),
   guardarAvatar: vi.fn(),
 }));
 
-vi.mock('../services/estadisticas.service.js', () => ({
+vi.mock('../../services/estadisticas.service.js', () => ({
   obtenerEstadisticasPerfil: vi.fn(),
 }));
 
-vi.mock('../services/resenas.service.js', () => ({
+vi.mock('../../services/resenas.service.js', () => ({
   listarMisResenas: vi.fn(),
 }));
 
-await import('./usuario.routes.js');
+await import('../../routes/usuario.routes.js');
 
 describe('Actualización del perfil', () => {
   let req;

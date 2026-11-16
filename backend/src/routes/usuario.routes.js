@@ -5,6 +5,11 @@ import { listarMisResenas } from '../services/resenas.service.js';
 import { prepararCambiosPerfil } from '../services/perfil.service.js';
 
 import {
+  obtenerPreferencias,
+  guardarPreferencias,
+} from '../services/preferencias.service.js';
+
+import {
     recibirAvatar,
     guardarAvatar
 } from '../middleware/avatar.middleware.js';
@@ -344,5 +349,48 @@ router.get('/:id/avatar', async (req, res, next) => {
         return next(error);
     }
 });
+
+// Calculo del Sistema recomendador
+router.get(
+  '/me/preferencias',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    try {
+      const preferencias = await obtenerPreferencias(
+        req.usuario.id
+      );
+
+      return res.status(200).json({ preferencias });
+    } catch (error) {
+      return next(error);
+    }
+  }
+);
+
+router.put(
+  '/me/preferencias',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    try {
+      const preferencias = await guardarPreferencias(
+        req.usuario.id,
+        req.body
+      );
+
+      return res.status(200).json({
+        message: 'Preferencias actualizadas correctamente.',
+        preferencias,
+      });
+    } catch (error) {
+      if (error.status === 400) {
+        return res.status(400).json({
+          error: error.message,
+        });
+      }
+
+      return next(error);
+    }
+  }
+);
 
 export default router;

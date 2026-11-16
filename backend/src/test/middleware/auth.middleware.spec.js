@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 
-vi.mock('../db.js', () => ({
+vi.mock('../../db.js', () => ({
   pool: {
     query: vi.fn(),
   },
 }));
 
-vi.mock('../services/tokens.service.js', () => ({
+vi.mock('../../services/tokens.service.js', () => ({
   verificarTokenAcceso: vi.fn(),
 }));
 
-import { pool } from '../db.js';
-import { verificarTokenAcceso } from '../services/tokens.service.js';
-import { requerirAutenticacion } from './auth.middleware.js';
+import { pool } from '../../db.js';
+import { verificarTokenAcceso } from '../../services/tokens.service.js';
+import { requerirAutenticacion } from '../../middleware/auth.middleware.js';
 
 describe('requerirAutenticacion', () => {
   let req;

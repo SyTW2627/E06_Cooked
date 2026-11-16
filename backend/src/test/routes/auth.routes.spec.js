@@ -16,7 +16,7 @@ vi.mock('express', () => ({
   }),
 }));
 
-vi.mock('../db.js', () => ({
+vi.mock('../../db.js', () => ({
   pool: { query: simulados.query },
 }));
 
@@ -28,7 +28,7 @@ vi.mock('argon2', () => ({
   },
 }));
 
-vi.mock('../services/tokens.service.js', () => ({
+vi.mock('../../services/tokens.service.js', () => ({
   crearTokenAcceso: simulados.crearToken,
   duracionTokenSegundos: 900,
 }));
@@ -39,7 +39,7 @@ vi.mock('google-auth-library', () => ({
   },
 }));
 
-await import('./auth.routes.js');
+await import('../../routes/auth.routes.js');
 
 describe('Registro de usuarios', () => {
   let req;
