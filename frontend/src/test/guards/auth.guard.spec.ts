@@ -7,8 +7,8 @@ import {
   UrlTree,
 } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthService } from '../services/auth.service';
-import { authGuard } from './auth.guard';
+import { AuthService } from '../../app/services/auth.service';
+import { authGuard } from '../../app/guards/auth.guard';
 
 describe('authGuard', () => {
   const authSimulado = {

@@ -5,12 +5,12 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { RecetasService } from './recetas.service';
+import { RecetasService } from '../../app/services/recetas.service';
 import {
   FiltrosCatalogo,
   Pagina,
   RecetaResumen,
-} from '../models/catalogo';
+} from '../../app/models/catalogo';
 
 describe('RecetasService: listado por autor', () => {
   let servicio: RecetasService;

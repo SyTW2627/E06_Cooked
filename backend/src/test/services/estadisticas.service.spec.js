@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../db.js', () => ({
+vi.mock('../../db.js', () => ({
   pool: {
     query: vi.fn(),
   },
 }));
 
-import { pool } from '../db.js';
-import { obtenerEstadisticasPerfil } from './estadisticas.service.js';
+import { pool } from '../../db.js';
+import { obtenerEstadisticasPerfil } from '../../services/estadisticas.service.js';
 
 describe('Estadísticas del perfil', () => {
   beforeEach(() => {

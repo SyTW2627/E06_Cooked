@@ -5,9 +5,9 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { UsuarioService } from './usuario.service';
-import { PerfilRespuesta } from '../models/usuario';
-import { EstadisticasPerfilRespuesta } from '../models/estadisticas';
+import { UsuarioService } from '../../app/services/usuario.service';
+import { PerfilRespuesta } from '../../app/models/usuario';
+import { EstadisticasPerfilRespuesta } from '../../app/models/estadisticas';
 
 describe('UsuarioService', () => {
   let servicio: UsuarioService;

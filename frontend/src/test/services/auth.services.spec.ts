@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AuthService } from './auth.service';
-import { LoginRespuesta, Usuario } from '../models/auth';
+import { AuthService } from '../../app/services/auth.service';
+import { LoginRespuesta, Usuario } from '../../app/models/auth';
 import { vi } from 'vitest';
 import {
   HttpTestingController,
