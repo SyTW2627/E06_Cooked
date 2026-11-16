@@ -180,4 +180,34 @@ describe('Catalogo: recetas por autor', () => {
     expect(componente.error()).toBe('No se pudo cargar el catálogo');
     expect(componente.cargando()).toBe(false);
   });
+
+  it('pasa a la consulta la búsqueda, las categorías, el tiempo y la página de la URL', () => {
+    rutaSimulada.queryParamMap = of(convertToParamMap({
+      q: 'pasta',
+      categoria: ['2', '5'],
+      tiempo_max: '30',
+      pagina: '2',
+    }));
+
+    componente.ngOnInit();
+
+    expect(recetasSimuladas.listar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        q: 'pasta',
+        categorias: [2, 5],
+        tiempoMax: '30',
+        pagina: 2,
+      })
+    );
+  });
+
+  it('muestra las recetas y el total que devuelve el servicio', () => {
+    const items = [{ id: 1, titulo: 'Pasta al pesto' }];
+    recetasSimuladas.listar.mockReturnValue(of({ items, total: 9, pagina: 1, limite: 8 }));
+
+    componente.ngOnInit();
+
+    expect(componente.recetas()).toEqual(items);
+    expect(componente.total()).toBe(9);
+  });
 });
