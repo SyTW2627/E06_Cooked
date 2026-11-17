@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   BONUS_CATEGORIA_FAVORITA,
   MINIMO_VOTOS,
+  calcularIdf,
+  perfilUsuario,
   puntuacionPopularidad,
+  puntuacionesContenido,
   recomendar,
+  similitudCoseno,
+  terminosReceta,
+  vectorTfIdf,
 } from '../../src/services/recomendador.service.js';
 
 const USUARIO = 1;
@@ -259,5 +265,175 @@ describe('recomendar sin historial: categorías favoritas', () => {
       preferencias: { categorias_favoritas: [7], ingredientes_excluidos: [] },
     });
     expect(ids(resultado)).toEqual([1, 2]);
+  });
+});
+
+// SCRUM 51: recomendación por contenido
+
+const R1 = receta(1, { titulo: 'Pasta al pesto', categorias: [4], ingredientes: [7, 8, 5] });
+const R2 = receta(2, { titulo: 'Pasta con setas', categorias: [4], ingredientes: [7, 2, 5] });
+const R3 = receta(3, { titulo: 'Risotto de setas', categorias: [5], ingredientes: [1, 2, 5] });
+const R4 = receta(4, { titulo: 'Ensalada de espinacas', categorias: [9], ingredientes: [16, 15, 5] });
+const CATALOGO = [R1, R2, R3, R4];
+
+function resena(receta_id, puntuacion, usuario_id = USUARIO) {
+  return { usuario_id, receta_id, puntuacion };
+}
+
+describe('contenido: términos e idf', () => {
+  it('convierte la receta en términos con prefijo c: (categoría) e i: (ingrediente)', () => {
+    expect(terminosReceta(R1)).toEqual(['c:4', 'i:7', 'i:8', 'i:5']);
+  });
+
+  it.each([
+    ['i:5', 0],             
+    ['c:4', Math.log(2)],   
+    ['i:2', Math.log(2)],   
+    ['i:8', Math.log(4)],   
+    ['c:5', Math.log(4)],   
+  ])('idf de %s = %f', (termino, esperado) => {
+    expect(calcularIdf(CATALOGO).get(termino)).toBeCloseTo(esperado);
+  });
+
+  it('el vector de una receta tiene como peso el idf de cada término (tf = 1)', () => {
+    const vector = vectorTfIdf(R1, calcularIdf(CATALOGO));
+    expect(vector.get('c:4')).toBeCloseTo(Math.log(2));
+    expect(vector.get('i:8')).toBeCloseTo(Math.log(4));
+    expect(vector.get('i:5')).toBe(0);
+  });
+});
+
+describe('contenido: similitud del coseno', () => {
+  const a = new Map([['c:4', 1], ['i:7', 2]]);
+
+  it('dos vectores iguales tienen similitud 1', () => {
+    expect(similitudCoseno(a, a)).toBeCloseTo(1);
+  });
+
+  it('sin términos en común la similitud es 0', () => {
+    expect(similitudCoseno(a, new Map([['i:8', 3]]))).toBe(0);
+  });
+
+  it('con un vector vacío o de ceros devuelve 0, no NaN', () => {
+    expect(similitudCoseno(a, new Map())).toBe(0);
+    expect(similitudCoseno(a, new Map([['c:4', 0]]))).toBe(0);
+  });
+
+  it('ejemplo del plan: Pasta al pesto vs Pasta con setas ≈ 0,47', () => {
+    const idf = calcularIdf(CATALOGO);
+    expect(similitudCoseno(vectorTfIdf(R1, idf), vectorTfIdf(R2, idf))).toBeCloseTo(0.471, 3);
+  });
+});
+
+describe('contenido: perfil del usuario', () => {
+  const idf = calcularIdf(CATALOGO);
+  const vectores = new Map(CATALOGO.map(r => [r.id, vectorTfIdf(r, idf)]));
+
+  it.each([
+    [5, 2],
+    [4, 1],
+    [3, 0],
+    [2, -1],
+    [1, -2],
+  ])('una reseña de %i pesa %i', (puntuacion, peso) => {
+    const perfil = perfilUsuario(USUARIO, [resena(1, puntuacion)], vectores);
+    expect(perfil.get('i:8') ?? 0).toBeCloseTo(peso * Math.log(4));
+  });
+
+  it('ignora las reseñas de otros usuarios', () => {
+    expect(perfilUsuario(USUARIO, [resena(1, 5, 7)], vectores).size).toBe(0);
+  });
+
+  it('ignora sin fallar una reseña de una receta que no está en el catálogo', () => {
+    expect(perfilUsuario(USUARIO, [resena(99, 5)], vectores).size).toBe(0);
+  });
+});
+
+describe('contenido: puntuacionesContenido', () => {
+  it('con 5 a Pasta al pesto, Pasta con setas queda por delante del risotto y la ensalada', () => {
+    const puntuaciones = puntuacionesContenido({
+      usuarioId: USUARIO, recetas: CATALOGO, resenas: [resena(1, 5)],
+    });
+    expect(puntuaciones.get(2).puntuacion).toBeCloseTo(0.471, 3);
+    expect(puntuaciones.get(3).puntuacion).toBe(0);
+    expect(puntuaciones.get(4).puntuacion).toBe(0);
+  });
+
+  it.each([
+    ['sin reseñas', []],
+    ['solo reseñas neutrales', [resena(1, 3)]],
+    ['solo reseñas negativas', [resena(1, 1), resena(3, 2)]],
+    ['solo reseñas de otros usuarios', [resena(1, 5, 7)]],
+  ])('devuelve null (arranque en frío) %s', (_, resenas) => {
+    expect(puntuacionesContenido({ usuarioId: USUARIO, recetas: CATALOGO, resenas })).toBeNull();
+  });
+
+  it('todas las puntuaciones están entre 0 y 1, aunque haya reseñas negativas', () => {
+    const puntuaciones = puntuacionesContenido({
+      usuarioId: USUARIO, recetas: CATALOGO, resenas: [resena(1, 5), resena(3, 1)],
+    });
+    for (const { puntuacion } of puntuaciones.values()) {
+      expect(puntuacion).toBeGreaterThanOrEqual(0);
+      expect(puntuacion).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('una reseña negativa baja la puntuación de las recetas parecidas', () => {
+    const solo_positiva = puntuacionesContenido({
+      usuarioId: USUARIO, recetas: CATALOGO, resenas: [resena(1, 5)],
+    });
+    const con_negativa = puntuacionesContenido({
+      usuarioId: USUARIO, recetas: CATALOGO, resenas: [resena(1, 5), resena(3, 1)],
+    });
+    // Pasta con setas comparte las setas con el risotto que no gustó.
+    expect(con_negativa.get(2).puntuacion).toBeLessThan(solo_positiva.get(2).puntuacion);
+  });
+
+  it('compara categorías e ingredientes por separado aunque tengan el mismo id', () => {
+    const catalogo = [
+      receta(1, { titulo: 'A', categorias: [5], ingredientes: [1] }),
+      receta(2, { titulo: 'B', categorias: [], ingredientes: [5] }),
+      receta(3, { titulo: 'C', categorias: [9], ingredientes: [16] }),
+    ];
+    const puntuaciones = puntuacionesContenido({
+      usuarioId: USUARIO, recetas: catalogo, resenas: [resena(1, 5)],
+    });
+    expect(puntuaciones.get(2).puntuacion).toBe(0);
+  });
+
+  it('ignora sin fallar una reseña de una receta que no está en el catálogo', () => {
+    const puntuaciones = puntuacionesContenido({
+      usuarioId: USUARIO, recetas: CATALOGO, resenas: [resena(1, 5), resena(99, 1)],
+    });
+    expect(puntuaciones.get(2).puntuacion).toBeCloseTo(0.471, 3);
+  });
+
+  it('el motivo nombra la receta valorada positivamente que más se parece', () => {
+    const puntuaciones = puntuacionesContenido({
+      usuarioId: USUARIO, recetas: CATALOGO, resenas: [resena(1, 5), resena(4, 4)],
+    });
+    expect(puntuaciones.get(2).motivo).toBe('Se parece a «Pasta al pesto», que valoraste con 5');
+  });
+
+  it.each([
+    ['catálogo de una sola receta', [R1], [resena(1, 5)]],
+    ['lo que le gustó solo tiene términos de idf 0', [
+      receta(1, { titulo: 'A', categorias: [4], ingredientes: [5] }),
+      receta(2, { titulo: 'B', categorias: [4], ingredientes: [5, 8] }),
+    ], [resena(1, 5)]],
+    ['una reseña negativa anula a una positiva idéntica', [
+      R1, receta(5, { titulo: 'Pesto bis', categorias: [4], ingredientes: [7, 8, 5] }), R4,
+    ], [resena(1, 5), resena(5, 1)]],
+  ])('devuelve null si el perfil tiene norma 0: %s', (_, recetas, resenas) => {
+    expect(puntuacionesContenido({ usuarioId: USUARIO, recetas, resenas })).toBeNull();
+  });
+
+  it('el motivo es null cuando la puntuación es 0', () => {
+    const puntuaciones = puntuacionesContenido({
+      usuarioId: USUARIO, recetas: CATALOGO, resenas: [resena(1, 5)],
+    });
+    expect(puntuaciones.get(3)).toEqual({ puntuacion: 0, motivo: null });
+    expect(puntuaciones.get(4)).toEqual({ puntuacion: 0, motivo: null });
+    expect(puntuaciones.get(2).motivo).toBe('Se parece a «Pasta al pesto», que valoraste con 5');
   });
 });
