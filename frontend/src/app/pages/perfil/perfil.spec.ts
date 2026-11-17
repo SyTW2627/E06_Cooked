@@ -5,11 +5,11 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Perfil } from '../../app/pages/perfil/perfil';
-import { UsuarioService } from '../../app/services/usuario.service';
-import { AuthService } from '../../app/services/auth.service';
-import { ResenasService } from '../../app/services/resenas.service';
-import { UsuarioPerfil } from '../../app/models/usuario';
+import { Perfil } from './perfil';
+import { UsuarioService } from '../../services/usuario.service';
+import { AuthService } from '../../services/auth.service';
+import { ResenasService } from '../../services/resenas.service';
+import { UsuarioPerfil } from '../../models/usuario';
 
 describe('Perfil: carga y edición', () => {
   let componente: Perfil;

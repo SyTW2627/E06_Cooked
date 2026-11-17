@@ -21,7 +21,7 @@ beforeEach(async () => {
   vi.stubEnv('JWT_SECRET', secretoPrueba);
   vi.resetModules();
 
-  const servicio = await import('../../services/tokens.service.js');
+  const servicio = await import('../../src/services/tokens.service.js');
 
   crearTokenAcceso = servicio.crearTokenAcceso;
   verificarTokenAcceso = servicio.verificarTokenAcceso;

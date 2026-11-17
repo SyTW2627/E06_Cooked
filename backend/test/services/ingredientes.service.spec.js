@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../db.js', () => ({
+vi.mock('../../src/db.js', () => ({
   pool: { query: vi.fn() },
 }));
 
-import { pool } from '../../db.js';
+import { pool } from '../../src/db.js';
 import {
   calcularIngredientesNuevos,
   calcularNutricion,
-} from '../../services/ingredientes.service.js';
+} from '../../src/services/ingredientes.service.js';
 
 const leche = { nombre: 'Leche', cantidad: 200, unidad: 'ml', kcal_100g: 64, azucares_100g: null };
 const manzana = { nombre: 'Manzana', cantidad: 150, unidad: 'g', kcal_100g: 59, azucares_100g: 10.5 };

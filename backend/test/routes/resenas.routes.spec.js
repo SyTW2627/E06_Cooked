@@ -19,17 +19,17 @@ vi.mock('express', () => ({
   },
 }));
 
-vi.mock('../../middleware/auth.middleware.js', () => ({
+vi.mock('../../src/middleware/auth.middleware.js', () => ({
   requerirAutenticacion: vi.fn(),
 }));
 
-vi.mock('../../services/resenas.service.js', () => ({
+vi.mock('../../src/services/resenas.service.js', () => ({
   listarResenas: simulados.listarResenas,
   guardarResena: simulados.guardarResena,
   eliminarResena: simulados.eliminarResena,
 }));
 
-await import('../../routes/resenas.routes.js');
+await import('../../src/routes/resenas.routes.js');
 
 let res;
 

@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../db.js', () => ({
+vi.mock('../../src/db.js', () => ({
   pool: {
     query: vi.fn(),
   },
 }));
 
-import { pool } from '../../db.js';
+import { pool } from '../../src/db.js';
 import {
   eliminarResena,
   guardarResena,
   listarMisResenas,
   listarResenas,
-} from '../../services/resenas.service.js';
+} from '../../src/services/resenas.service.js';
 
 describe('Listar reseñas propias', () => {
   beforeEach(() => {
