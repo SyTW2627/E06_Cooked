@@ -1,0 +1,263 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BONUS_CATEGORIA_FAVORITA,
+  MINIMO_VOTOS,
+  puntuacionPopularidad,
+  recomendar,
+} from '../../src/services/recomendador.service.js';
+
+const USUARIO = 1;
+
+// Receta de prueba: solo se indican los campos que cambian en cada test.
+function receta(id, datos = {}) {
+  return {
+    id,
+    autor_id: 99,
+    tiempo_preparacion_min: 30,
+    kcal_racion: 400,
+    valoracion_media: 0,
+    num_resenas: 0,
+    categorias: [],
+    ingredientes: [],
+    ...datos,
+  };
+}
+
+function ids(resultado) {
+  return resultado.map(r => r.recetaId);
+}
+
+describe('puntuacionPopularidad', () => {
+  it('usa un mínimo de 3 votos', () => {
+    expect(MINIMO_VOTOS).toBe(3);
+  });
+
+  it.each([
+    [0, 0, 3, 4, 4],
+    [3, 5, 3, 4, 4.5],
+    [1, 5, 3, 4, 4.25],
+    [97, 5, 3, 4, 4.97],
+  ])('v=%i, R=%f, m=%i, C=%f → %f', (v, R, m, C, esperado) => {
+    expect(puntuacionPopularidad(v, R, m, C)).toBeCloseTo(esperado);
+  });
+});
+
+describe('recomendar sin historial: filtros', () => {
+  it('excluye las recetas que el usuario ya ha reseñado', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(1), receta(2), receta(3)],
+      resenas: [
+        { usuario_id: USUARIO, receta_id: 2, puntuacion: 5 },
+        { usuario_id: 7, receta_id: 3, puntuacion: 4 },
+      ],
+    });
+    expect(ids(resultado)).toEqual([1, 3]);
+  });
+
+  it('excluye las recetas propias', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(1, { autor_id: USUARIO }), receta(2)],
+      resenas: [],
+    });
+    expect(ids(resultado)).toEqual([2]);
+  });
+
+  it('excluye las recetas con algún ingrediente excluido (por id)', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(1, { ingredientes: [5, 12] }), receta(2, { ingredientes: [5] })],
+      resenas: [],
+      preferencias: { categorias_favoritas: [], ingredientes_excluidos: [12] },
+    });
+    expect(ids(resultado)).toEqual([2]);
+  });
+
+  it('respeta el tiempo máximo y descarta las recetas sin tiempo conocido', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [
+        receta(1, { tiempo_preparacion_min: 30 }),
+        receta(2, { tiempo_preparacion_min: 31 }),
+        receta(3, { tiempo_preparacion_min: null }),
+      ],
+      resenas: [],
+      filtros: { tiempoMax: 30 },
+    });
+    expect(ids(resultado)).toEqual([1]);
+  });
+
+  it('respeta las kcal máximas y descarta las recetas sin kcal conocidas', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [
+        receta(1, { kcal_racion: 500 }),
+        receta(2, { kcal_racion: 501 }),
+        receta(3, { kcal_racion: null }),
+      ],
+      resenas: [],
+      filtros: { kcalMax: 500 },
+    });
+    expect(ids(resultado)).toEqual([1]);
+  });
+
+  it('sin filtro de kcal mantiene las recetas sin kcal conocidas', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(1, { kcal_racion: null })],
+      resenas: [],
+    });
+    expect(ids(resultado)).toEqual([1]);
+  });
+
+  it('respeta el filtro de categoría', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(1, { categorias: [2, 4] }), receta(2, { categorias: [3] })],
+      resenas: [],
+      filtros: { categoria: 4 },
+    });
+    expect(ids(resultado)).toEqual([1]);
+  });
+
+  it('devuelve una lista vacía si ninguna receta es compatible', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(1, { tiempo_preparacion_min: 90 })],
+      resenas: [],
+      filtros: { tiempoMax: 20 },
+    });
+    expect(resultado).toEqual([]);
+  });
+
+  it('devuelve una lista vacía si no hay recetas', () => {
+    expect(recomendar({ usuarioId: USUARIO, recetas: [], resenas: [] })).toEqual([]);
+  });
+});
+
+describe('recomendar sin historial: orden y resultado', () => {
+  it('ordena por popularidad ponderada, no solo por la media', () => {
+    // C = (5·1 + 4.6·20 + 3·10) / 31 ≈ 4.10
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [
+        receta(1, { valoracion_media: 5, num_resenas: 1 }),
+        receta(2, { valoracion_media: 4.6, num_resenas: 20 }),
+        receta(3, { valoracion_media: 3, num_resenas: 10 }),
+      ],
+      resenas: [],
+    });
+    expect(ids(resultado)).toEqual([2, 1, 3]);
+  });
+
+  it('a igual puntuación, desempata por nº de reseñas y después por id', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [
+        receta(3, { valoracion_media: 4, num_resenas: 2 }),
+        receta(1, { valoracion_media: 4, num_resenas: 2 }),
+        receta(2, { valoracion_media: 4, num_resenas: 5 }),
+      ],
+      resenas: [],
+    });
+    expect(ids(resultado)).toEqual([2, 1, 3]);
+  });
+
+  it('funciona aunque ninguna receta tenga reseñas', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(2), receta(1)],
+      resenas: [],
+    });
+    expect(resultado).toEqual([
+      { recetaId: 1, puntuacion: 0, motivo: 'Receta nueva, todavía sin reseñas' },
+      { recetaId: 2, puntuacion: 0, motivo: 'Receta nueva, todavía sin reseñas' },
+    ]);
+  });
+
+  it('devuelve como máximo 6 recetas por defecto', () => {
+    const recetas = [1, 2, 3, 4, 5, 6, 7, 8].map(id => receta(id));
+    expect(recomendar({ usuarioId: USUARIO, recetas, resenas: [] })).toHaveLength(6);
+  });
+
+  it('respeta un límite distinto', () => {
+    const recetas = [1, 2, 3].map(id => receta(id));
+    const resultado = recomendar({ usuarioId: USUARIO, recetas, resenas: [], limite: 2 });
+    expect(ids(resultado)).toEqual([1, 2]);
+  });
+
+  it('redondea la puntuación a 2 decimales', () => {
+    // receta 1: 0.25·5 + 0.75·4.333… = 4.5
+    // receta 2: 0.4·4 + 0.6·4.333… = 4.2
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [
+        receta(1, { valoracion_media: 5, num_resenas: 1 }),
+        receta(2, { valoracion_media: 4, num_resenas: 2 }),
+      ],
+      resenas: [],
+    });
+    expect(resultado.map(r => r.puntuacion)).toEqual([4.5, 4.2]);
+  });
+
+  it.each([
+    [4.5, 12, 'Popular en Cooked: 4,5 de media en 12 reseñas'],
+    [4.333, 3, 'Popular en Cooked: 4,3 de media en 3 reseñas'],
+    [5, 1, 'Popular en Cooked: 5 de media en 1 reseña'],
+    [0, 0, 'Receta nueva, todavía sin reseñas'],
+  ])('motivo para media %f con %i reseñas', (media, num, motivo) => {
+    const [resultado] = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(1, { valoracion_media: media, num_resenas: num })],
+      resenas: [],
+    });
+    expect(resultado.motivo).toBe(motivo);
+  });
+});
+
+describe('recomendar sin historial: categorías favoritas', () => {
+  // Las dos recetas tienen la misma popularidad: solo cambia la categoría.
+  const recetas = [
+    receta(1, { valoracion_media: 4, num_resenas: 5, categorias: [3] }),
+    receta(2, { valoracion_media: 4, num_resenas: 5, categorias: [2, 7] }),
+  ];
+
+  it('usa un bonus de 0.5', () => {
+    expect(BONUS_CATEGORIA_FAVORITA).toBe(0.5);
+  });
+
+  it('suma el bonus si la receta tiene alguna categoría favorita', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas,
+      resenas: [],
+      preferencias: { categorias_favoritas: [7], ingredientes_excluidos: [] },
+    });
+    expect(resultado).toEqual([
+      { recetaId: 2, puntuacion: 4.5, motivo: 'Coincide con tu categoría favorita' },
+      { recetaId: 1, puntuacion: 4, motivo: 'Popular en Cooked: 4 de media en 5 reseñas' },
+    ]);
+  });
+
+  it('no suma bonus si no hay categorías favoritas', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas,
+      resenas: [],
+      preferencias: { categorias_favoritas: [], ingredientes_excluidos: [] },
+    });
+    expect(resultado.map(r => r.puntuacion)).toEqual([4, 4]);
+    expect(resultado[1].motivo).toBe('Popular en Cooked: 4 de media en 5 reseñas');
+  });
+
+  it('las favoritas no excluyen las recetas de otras categorías', () => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(1, { categorias: [3] }), receta(2, { categorias: [] })],
+      resenas: [],
+      preferencias: { categorias_favoritas: [7], ingredientes_excluidos: [] },
+    });
+    expect(ids(resultado)).toEqual([1, 2]);
+  });
+});
