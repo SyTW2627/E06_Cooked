@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../db.js', () => ({
+vi.mock('../../src/db.js', () => ({
   pool: {
     query: vi.fn(),
     connect: vi.fn(),
   },
 }));
 
-import { pool } from '../../db.js';
+import { pool } from '../../src/db.js';
 import {
   validarPreferencias,
   obtenerPreferencias,
   guardarPreferencias,
-} from '../../services/preferencias.service.js';
+} from '../../src/services/preferencias.service.js';
 
 describe('Validación de preferencias', () => {
   it('ordena las listas sin modificar los datos originales', () => {

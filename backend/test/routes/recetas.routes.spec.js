@@ -21,11 +21,11 @@ vi.mock('express', () => ({
   },
 }));
 
-vi.mock('../../middleware/auth.middleware.js', () => ({
+vi.mock('../../src/middleware/auth.middleware.js', () => ({
   requerirAutenticacion: vi.fn(),
 }));
 
-vi.mock('../../services/recetas.service.js', () => ({
+vi.mock('../../src/services/recetas.service.js', () => ({
   obtenerReceta: simulados.obtenerReceta,
   listarRecetas: simulados.listarRecetas,
   crearReceta: simulados.crearReceta,
@@ -33,7 +33,7 @@ vi.mock('../../services/recetas.service.js', () => ({
   editarReceta: simulados.editarReceta,
 }));
 
-await import('../../routes/recetas.routes.js');
+await import('../../src/routes/recetas.routes.js');
 
 const receta = {
   titulo: '  Tortilla  ',

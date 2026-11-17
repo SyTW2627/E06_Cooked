@@ -24,7 +24,7 @@ vi.mock('express', () => ({
   },
 }));
 
-vi.mock('../../db.js', () => ({
+vi.mock('../../src/db.js', () => ({
   pool: {
     query: simulados.query,
   },
@@ -38,24 +38,24 @@ vi.mock('argon2', () => ({
   },
 }));
 
-vi.mock('../../middleware/auth.middleware.js', () => ({
+vi.mock('../../src/middleware/auth.middleware.js', () => ({
   requerirAutenticacion: vi.fn(),
 }));
 
-vi.mock('../../middleware/avatar.middleware.js', () => ({
+vi.mock('../../src/middleware/avatar.middleware.js', () => ({
   recibirAvatar: vi.fn(),
   guardarAvatar: vi.fn(),
 }));
 
-vi.mock('../../services/estadisticas.service.js', () => ({
+vi.mock('../../src/services/estadisticas.service.js', () => ({
   obtenerEstadisticasPerfil: vi.fn(),
 }));
 
-vi.mock('../../services/resenas.service.js', () => ({
+vi.mock('../../src/services/resenas.service.js', () => ({
   listarMisResenas: vi.fn(),
 }));
 
-await import('../../routes/usuario.routes.js');
+await import('../../src/routes/usuario.routes.js');
 
 describe('Actualización del perfil', () => {
   let req;

@@ -39,7 +39,7 @@ import multer from 'multer';
 import {
   recibirAvatar,
   guardarAvatar,
-} from '../../middleware/avatar.middleware.js';
+} from '../../src/middleware/avatar.middleware.js';
 
 describe('Avatar del usuario', () => {
   let req;

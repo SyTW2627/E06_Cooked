@@ -2,11 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RecetaDetalle } from '../../app/pages/receta-detalle/receta-detalle';
-import { RecetasService } from '../../app/services/recetas.service';
-import { RecetasGuardadasService } from '../../app/services/recetas-guardadas.service';
-import { AuthService } from '../../app/services/auth.service';
-import { IngredienteReceta, Receta } from '../../app/models/receta';
+import { RecetaDetalle } from '../../pages/receta-detalle/receta-detalle';
+import { RecetasService } from '../../services/recetas.service';
+import { RecetasGuardadasService } from '../../services/recetas-guardadas.service';
+import { AuthService } from '../../services/auth.service';
+import { IngredienteReceta, Receta } from '../../models/receta';
 
 describe('RecetaDetalle', () => {
   const recetas = { obtener: vi.fn() };

@@ -6,12 +6,12 @@ const simulados = vi.hoisted(() => ({
   calcularIngredientesNuevos: vi.fn(),
 }));
 
-vi.mock('../../db.js', () => ({
+vi.mock('../../src/db.js', () => ({
   pool: { query: simulados.query, connect: simulados.connect },
 }));
 
 // Se conserva calcularNutricion real y solo se simula la parte que llama a las APIs
-vi.mock('../../services/ingredientes.service.js', async (importOriginal) => ({
+vi.mock('../../src/services/ingredientes.service.js', async (importOriginal) => ({
   ...(await importOriginal()),
   calcularIngredientesNuevos: simulados.calcularIngredientesNuevos,
 }));
@@ -23,7 +23,7 @@ import {
   listarRecetas,
   obtenerReceta,
   recalcularNutricionReceta,
-} from '../../services/recetas.service.js';
+} from '../../src/services/recetas.service.js';
 
 beforeEach(() => vi.resetAllMocks());
 

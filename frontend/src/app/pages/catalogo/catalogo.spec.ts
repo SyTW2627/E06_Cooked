@@ -14,9 +14,9 @@ import {
   it,
   vi,
 } from 'vitest';
-import { Catalogo } from '../../app/pages/catalogo/catalogo';
-import { RecetasService } from '../../app/services/recetas.service';
-import { CategoriasService } from '../../app/services/categorias.service';
+import { Catalogo } from './catalogo';
+import { RecetasService } from '../../services/recetas.service';
+import { CategoriasService } from '../../services/categorias.service';
 
 describe('Catalogo: recetas por autor', () => {
   let componente: Catalogo;
