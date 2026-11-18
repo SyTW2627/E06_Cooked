@@ -4,7 +4,11 @@ import {
   K_VECINOS,
   MINIMO_EN_COMUN,
   MINIMO_VOTOS,
+  PESOS,
+  UMBRAL_MOTIVO_PERSONAL,
   calcularIdf,
+  desglosarRecomendaciones,
+  elegirMotivo,
   perfilUsuario,
   puntuacionPopularidad,
   puntuacionesColaborativo,
@@ -181,8 +185,8 @@ describe('recomendar sin historial: orden y resultado', () => {
       resenas: [],
     });
     expect(resultado).toEqual([
-      { recetaId: 1, puntuacion: 0, motivo: 'Receta nueva, todavía sin reseñas' },
-      { recetaId: 2, puntuacion: 0, motivo: 'Receta nueva, todavía sin reseñas' },
+      { recetaId: 1, puntuacion: 0, afinidad: 0, motivo: 'Receta nueva, todavía sin reseñas' },
+      { recetaId: 2, puntuacion: 0, afinidad: 0, motivo: 'Receta nueva, todavía sin reseñas' },
     ]);
   });
 
@@ -198,8 +202,8 @@ describe('recomendar sin historial: orden y resultado', () => {
   });
 
   it('redondea la puntuación a 2 decimales', () => {
-    // receta 1: 0.25·5 + 0.75·4.333… = 4.5
-    // receta 2: 0.4·4 + 0.6·4.333… = 4.2
+    // receta 1: 0.25·5 + 0.75·4.333… = 4.5 → / 5 = 0.9
+    // receta 2: 0.4·4 + 0.6·4.333… = 4.2 → / 5 = 0.84
     const resultado = recomendar({
       usuarioId: USUARIO,
       recetas: [
@@ -208,7 +212,7 @@ describe('recomendar sin historial: orden y resultado', () => {
       ],
       resenas: [],
     });
-    expect(resultado.map(r => r.puntuacion)).toEqual([4.5, 4.2]);
+    expect(resultado.map(r => r.puntuacion)).toEqual([0.9, 0.84]);
   });
 
   it.each([
@@ -245,8 +249,9 @@ describe('recomendar sin historial: categorías favoritas', () => {
       preferencias: { categorias_favoritas: [7], ingredientes_excluidos: [] },
     });
     expect(resultado).toEqual([
-      { recetaId: 2, puntuacion: 4.5, motivo: 'Coincide con tu categoría favorita' },
-      { recetaId: 1, puntuacion: 4, motivo: 'Popular en Cooked: 4 de media en 5 reseñas' },
+      // (4 + 0.5) / 5 = 0.9 y 4 / 5 = 0.8
+      { recetaId: 2, puntuacion: 0.9, afinidad: 90, motivo: 'Coincide con tu categoría favorita' },
+      { recetaId: 1, puntuacion: 0.8, afinidad: 80, motivo: 'Popular en Cooked: 4 de media en 5 reseñas' },
     ]);
   });
 
@@ -257,7 +262,7 @@ describe('recomendar sin historial: categorías favoritas', () => {
       resenas: [],
       preferencias: { categorias_favoritas: [], ingredientes_excluidos: [] },
     });
-    expect(resultado.map(r => r.puntuacion)).toEqual([4, 4]);
+    expect(resultado.map(r => r.puntuacion)).toEqual([0.8, 0.8]);
     expect(resultado[1].motivo).toBe('Popular en Cooked: 4 de media en 5 reseñas');
   });
 
@@ -548,5 +553,150 @@ describe('colaborativo: puntuacionesColaborativo', () => {
     ]);
     expect(puntuaciones.has(99)).toBe(false);
     expect(puntuaciones.get(4).puntuacion).toBeCloseTo(1);
+  });
+});
+
+// = SCRUM 100, combinación de métodos =
+const CATALOGO_COMBINADO = [
+  R1,
+  { ...R2, valoracion_media: 3, num_resenas: 3 },
+  { ...R3, valoracion_media: 5, num_resenas: 3 },
+  { ...R4, valoracion_media: 4, num_resenas: 3 },
+];
+const MOTIVO_CONTENIDO = 'Se parece a «Pasta al pesto», que valoraste con 5';
+
+function combinado(datos) {
+  return recomendar({ usuarioId: USUARIO, recetas: CATALOGO_COMBINADO, resenas: [resena(1, 5)], ...datos });
+}
+
+// Escenario colaborativo: catálogo sin reseñas (popularidad 0) y sin términos (contenido null).
+function colaborativoCombinado() {
+  return recomendar({
+    usuarioId: USUARIO,
+    recetas: CATALOGO_COLAB,
+    resenas: [...DE_U, ...DE_V, ...DE_W, ...DE_X, ...DE_Y],
+  });
+}
+
+describe('recomendar combinado', () => {
+  it('usa los pesos contenido 0,5, popularidad 0,3 y colaborativo 0,2', () => {
+    expect(PESOS).toEqual({ contenido: 0.5, popularidad: 0.3, colaborativo: 0.2 });
+  });
+
+  it('combina contenido y popularidad', () => {
+    const resultado = combinado();
+    expect(ids(resultado)).toEqual([2, 3, 4]);
+    expect(resultado[0].puntuacion).toBeCloseTo(0.56, 2);
+    expect(resultado[0].afinidad).toBe(56);
+    expect(resultado[1].puntuacion).toBeCloseTo(0.34, 2);
+    expect(resultado[2].puntuacion).toBeCloseTo(0.3, 2);
+  });
+
+  it('una receta parecida a lo que le gustó supera a otra más popular', () => {
+    const [primera, segunda] = combinado();
+    expect(primera).toMatchObject({ recetaId: 2, motivo: MOTIVO_CONTENIDO });
+    expect(segunda).toMatchObject({ recetaId: 3, motivo: 'Popular en Cooked: 5 de media en 3 reseñas' });
+  });
+
+  it('el colaborativo solo suma: la receta que ningún vecino vio no queda por debajo de otra igual', () => {
+    const resultado = colaborativoCombinado();
+    expect(ids(resultado)).toEqual([4, 5, 6]);
+    expect(resultado[0].puntuacion).toBeCloseTo(0.19, 2);
+    expect(resultado[1].puntuacion).toBe(0);
+    expect(resultado[2].puntuacion).toBe(0);
+  });
+
+  it.each([
+    ['contenido', () => combinado()[0], MOTIVO_CONTENIDO],
+    ['popularidad (contenido 0)', () => combinado()[1], 'Popular en Cooked: 5 de media en 3 reseñas'],
+    ['colaborativo', () => colaborativoCombinado()[0], MOTIVO_COLAB],
+    ['popularidad (ningún método personal aporta)', () => colaborativoCombinado()[1], 'Receta nueva, todavía sin reseñas'],
+  ])('en recomendar, el motivo de la receta es el de %s', (_, elemento, motivo) => {
+    expect(elemento().motivo).toBe(motivo);
+  });
+
+  it('el motivo personal gana aunque la popularidad aporte más', () => {
+    const recetas = [R1, { ...R2, valoracion_media: 5, num_resenas: 3 }, CATALOGO_COMBINADO[3]];
+    const [primera] = combinado({ recetas });
+    expect(primera).toMatchObject({ recetaId: 2, motivo: MOTIVO_CONTENIDO });
+  });
+});
+
+describe('elegirMotivo', () => {
+  const POP = { puntuacion: 1, motivo: 'popularidad' };
+  const cont = puntuacion => ({ puntuacion, motivo: 'Se parece a «Pasta al pesto», que valoraste con 5' });
+  const colab = puntuacion => ({ puntuacion, motivo: MOTIVO_COLAB });
+
+  it('usa un umbral de 0,1 para los motivos personales', () => {
+    expect(UMBRAL_MOTIVO_PERSONAL).toBe(0.1);
+  });
+
+  it.each([
+    ['contenido llega al umbral aunque popularidad aporte más', cont(0.3), null, 'Se parece'],
+    ['contenido justo en el umbral (0,1) cuenta', cont(0.1), null, 'Se parece'],
+    ['colaborativo aporta más que contenido (0,2·0,5 > 0,5·0,12)', cont(0.12), colab(0.5), 'A usuarios'],
+    ['contenido aporta más que colaborativo', cont(0.5), colab(0.5), 'Se parece'],
+    ['empate entre personales (0,5·0,2 = 0,2·0,5): contenido', cont(0.2), colab(0.5), 'Se parece'],
+    ['solo colaborativo llega al umbral', cont(0.05), colab(0.3), 'A usuarios'],
+    ['ninguno personal (null): popularidad', null, null, 'popularidad'],
+  ])('%s', (_, contenido, colaborativo, empieza) => {
+    expect(elegirMotivo({ contenido, popularidad: POP, colaborativo })).toMatch(new RegExp(`^${empieza}`));
+  });
+
+  it('contenido 0,05 no llega al umbral: no da motivo "Se parece a…", sino el de popularidad', () => {
+    const motivo = elegirMotivo({ contenido: cont(0.05), popularidad: POP, colaborativo: colab(0.05) });
+    expect(motivo).not.toMatch(/^Se parece a/);
+    expect(motivo).toBe('popularidad');
+  });
+});
+
+describe('recomendar combinado: filtros y rangos', () => {
+
+  it.each([
+    ['tiene un ingrediente excluido', { preferencias: { categorias_favoritas: [], ingredientes_excluidos: [2] } }, [4]],
+    ['es propia', { recetas: [R1, { ...CATALOGO_COMBINADO[1], autor_id: USUARIO }, CATALOGO_COMBINADO[3]] }, [4]],
+  ])('los filtros se aplican antes: no sale aunque se parezca a lo que le gustó si %s', (_, datos, esperado) => {
+    expect(ids(combinado(datos))).toEqual(esperado);
+  });
+
+  it('nunca recomienda una receta ya reseñada', () => {
+    expect(ids(combinado())).not.toContain(1);
+  });
+
+  it('la puntuación no pasa de 1 aunque una favorita tenga 5 (5,5 / 5)', () => {
+    const [resultado] = recomendar({
+      usuarioId: USUARIO,
+      recetas: [receta(1, { valoracion_media: 5, num_resenas: 3, categorias: [7] })],
+      resenas: [],
+      preferencias: { categorias_favoritas: [7], ingredientes_excluidos: [] },
+    });
+    expect(resultado).toMatchObject({ puntuacion: 1, afinidad: 100 });
+  });
+
+  it('la afinidad es un entero entre 0 y 100', () => {
+    for (const { puntuacion, afinidad } of [...combinado(), ...colaborativoCombinado()]) {
+      expect(Number.isInteger(afinidad)).toBe(true);
+      expect(afinidad).toBe(Math.round(puntuacion * 100));
+      expect(afinidad).toBeGreaterThanOrEqual(0);
+      expect(afinidad).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('las reseñas de otros usuarios no crean un perfil de contenido', () => {
+    const resultado = combinado({ resenas: [resena(1, 5, 7)] });
+    // Sin contenido ni colaborativo: solo popularidad
+    expect(resultado.map(r => r.motivo)).not.toContain(MOTIVO_CONTENIDO);
+    expect(resultado.find(r => r.recetaId === 2).puntuacion).toBeCloseTo(0.7, 2);
+  });
+
+  it('desglosarRecomendaciones da la puntuación de cada método y su aporte (peso * puntuación)', () => {
+    const [fila] = desglosarRecomendaciones({
+      usuarioId: USUARIO, recetas: CATALOGO_COMBINADO, resenas: [resena(1, 5)],
+    });
+    expect(fila.receta.id).toBe(2);
+    expect(fila.metodos.colaborativo).toBeNull();
+    expect(fila.aportes.contenido).toBeCloseTo(0.5 * fila.metodos.contenido.puntuacion);
+    expect(fila.aportes.popularidad).toBeCloseTo(0.3 * 0.7);
+    expect(fila.puntuacion).toBeCloseTo((fila.aportes.contenido + fila.aportes.popularidad) / 0.8);
   });
 });
