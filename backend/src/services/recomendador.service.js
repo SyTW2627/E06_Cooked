@@ -196,3 +196,82 @@ export function puntuacionesContenido({ usuarioId, recetas, resenas }) {
   }
   return puntuaciones;
 } // = SCRUM 51, recomendación por contenido =
+
+// = SCRUM 99, filtrado colaborativo =
+// Basado en usuarios: se buscan los usuarios con gustos parecidos (vecinos), se predice la nota a las recetas que el usuario aún no ha reseñado.
+
+// Reseñas por ambos necesarias para comparar dos usuarios.
+export const MINIMO_EN_COMUN = 2;
+
+// Nº máximo de vecinos que se usan para predecir.
+export const K_VECINOS = 5;
+
+const MOTIVO_COLABORATIVO = 'A usuarios con gustos parecidos a los tuyos les gustó esta receta';
+
+// Map(usuarioId -> Map(recetaId -> puntuación − 3)).
+export function valoracionesPorUsuario(resenas, idsCatalogo) {
+  const porUsuario = new Map();
+  for (const resena of resenas) {
+    if (!idsCatalogo.has(resena.receta_id)) continue;
+    if (!porUsuario.has(resena.usuario_id)) porUsuario.set(resena.usuario_id, new Map());
+    porUsuario.get(resena.usuario_id).set(resena.receta_id, resena.puntuacion - 3);
+  }
+  return porUsuario;
+}
+
+// Coseno entre dos usuarios usando recetas que han reseñado ambos.
+export function similitudUsuarios(a, b) {
+  const comunesA = new Map();
+  const comunesB = new Map();
+  for (const [recetaId, valor] of a) {
+    if (b.has(recetaId)) {
+      comunesA.set(recetaId, valor);
+      comunesB.set(recetaId, b.get(recetaId));
+    }
+  }
+  if (comunesA.size < MINIMO_EN_COMUN) return 0;
+  return similitudCoseno(comunesA, comunesB);
+}
+
+// Devuelve Map(recetaId -> { puntuacion entre 0 y 1, motivo }) para todas las recetas,
+export function puntuacionesColaborativo({ usuarioId, recetas, resenas }) {
+  const valoraciones = valoracionesPorUsuario(resenas, new Set(recetas.map(receta => receta.id)));
+  const mias = valoraciones.get(usuarioId);
+  if (!mias) return null;
+
+  const vecinos = [];
+  for (const [otroId, suyas] of valoraciones) {
+    if (otroId === usuarioId) continue;
+    const similitud = similitudUsuarios(mias, suyas);
+    if (similitud > 0) vecinos.push({ otroId, suyas, similitud });
+  }
+  vecinos.sort((a, b) => b.similitud - a.similitud || a.otroId - b.otroId);
+  const cercanos = vecinos.slice(0, K_VECINOS);
+
+  const puntuaciones = new Map();
+  let hayPrediccion = false;
+
+  for (const receta of recetas) {
+    // Las recetas que el usuario ya reseñó no se predicen.
+    let suma = 0;
+    let sumaSimilitudes = 0;
+    if (!mias.has(receta.id)) {
+      for (const vecino of cercanos) {
+        if (!vecino.suyas.has(receta.id)) continue;
+        suma += vecino.similitud * vecino.suyas.get(receta.id);
+        sumaSimilitudes += vecino.similitud;
+      }
+    }
+
+    const p = sumaSimilitudes === 0 ? 0 : suma / sumaSimilitudes;
+
+    const puntuacion = Math.max(0, p) / 2;
+    if (puntuacion > 0) hayPrediccion = true;
+
+    puntuaciones.set(receta.id, {
+      puntuacion,
+      motivo: puntuacion > 0 ? MOTIVO_COLABORATIVO : null,
+    });
+  }
+  return hayPrediccion ? puntuaciones : null;
+} // = SCRUM 99, filtrado colaborativo =

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   BONUS_CATEGORIA_FAVORITA,
+  K_VECINOS,
+  MINIMO_EN_COMUN,
   MINIMO_VOTOS,
   calcularIdf,
   perfilUsuario,
   puntuacionPopularidad,
+  puntuacionesColaborativo,
   puntuacionesContenido,
   recomendar,
   similitudCoseno,
+  similitudUsuarios,
   terminosReceta,
   vectorTfIdf,
 } from '../../src/services/recomendador.service.js';
@@ -435,5 +439,114 @@ describe('contenido: puntuacionesContenido', () => {
     expect(puntuaciones.get(3)).toEqual({ puntuacion: 0, motivo: null });
     expect(puntuaciones.get(4)).toEqual({ puntuacion: 0, motivo: null });
     expect(puntuaciones.get(2).motivo).toBe('Se parece a «Pasta al pesto», que valoraste con 5');
+  });
+});
+
+// = SCRUM 99, filtrado colaborativo =
+const CATALOGO_COLAB = [1, 2, 3, 4, 5, 6].map(id => receta(id));
+const MOTIVO_COLAB = 'A usuarios con gustos parecidos a los tuyos les gustó esta receta';
+
+// Reseñas de un usuario a partir de { recetaId: puntuacion }.
+function resenasDe(usuario_id, notas) {
+  return Object.entries(notas).map(([receta_id, puntuacion]) =>
+    resena(Number(receta_id), puntuacion, usuario_id)
+  );
+}
+
+const DE_U = resenasDe(USUARIO, { 1: 5, 2: 4, 3: 1 });
+const DE_V = resenasDe(2, { 1: 5, 2: 5, 3: 2, 4: 5 });
+const DE_W = resenasDe(3, { 1: 1, 2: 2, 3: 5, 4: 1, 5: 5 });
+const DE_X = resenasDe(4, { 1: 4, 5: 5 });
+const DE_Y = resenasDe(5, { 1: 4, 2: 4, 3: 2, 4: 3 });
+
+function colaborativo(resenas) {
+  return puntuacionesColaborativo({ usuarioId: USUARIO, recetas: CATALOGO_COLAB, resenas });
+}
+
+describe('colaborativo: similitud entre usuarios', () => {
+  const u = new Map([[1, 2], [2, 1], [3, -2]]);
+
+  it('usa un mínimo de 2 recetas en común y 5 vecinos', () => {
+    expect(MINIMO_EN_COMUN).toBe(2);
+    expect(K_VECINOS).toBe(5);
+  });
+
+  it('ejemplo del plan: U y V ≈ 0,889', () => {
+    expect(similitudUsuarios(u, new Map([[1, 2], [2, 2], [3, -1], [4, 2]]))).toBeCloseTo(8 / 9);
+  });
+
+  it('un usuario con gustos opuestos tiene similitud −1', () => {
+    expect(similitudUsuarios(u, new Map([[1, -2], [2, -1], [3, 2]]))).toBeCloseTo(-1);
+  });
+
+  it('con menos de 2 recetas en común devuelve 0', () => {
+    expect(similitudUsuarios(u, new Map([[1, 1], [5, 2]]))).toBe(0);
+  });
+
+  it('si todo lo que tienen en común es de 3 estrellas devuelve 0, no NaN', () => {
+    expect(similitudUsuarios(new Map([[1, 0], [2, 0]]), new Map([[1, 0], [2, 0]]))).toBe(0);
+  });
+});
+
+describe('colaborativo: puntuacionesColaborativo', () => {
+  it.each([
+    ['sin datos', []],
+    ['un solo usuario', DE_U],
+    ['el usuario no tiene reseñas', [...DE_V, ...DE_Y]],
+    ['solo hay un vecino opuesto', [...DE_U, ...DE_W]],
+    ['solo hay un usuario con pocas recetas en común', [...DE_U, ...DE_X]],
+    ['ninguna predicción es mayor que 0', [...DE_U, ...resenasDe(2, { 1: 5, 2: 5, 3: 2, 4: 1 })]],
+  ])('devuelve null: %s', (_, resenas) => {
+    expect(colaborativo(resenas)).toBeNull();
+  });
+
+  it('con un vecino perfecto que dio 5 estrellass a R4, R4 puntúa 1 con su motivo', () => {
+    const puntuaciones = colaborativo([...DE_U, ...resenasDe(2, { 1: 5, 2: 4, 3: 1, 4: 5 })]);
+    expect(puntuaciones.get(4).puntuacion).toBeCloseTo(1);
+    expect(puntuaciones.get(4).motivo).toBe(MOTIVO_COLAB);
+  });
+
+  it('las recetas sin vecinos que opinen quedan a 0', () => {
+    const puntuaciones = colaborativo([...DE_U, ...DE_V, ...DE_W, ...DE_X, ...DE_Y]);
+    expect(puntuaciones.get(4).puntuacion).toBeCloseTo(0.48, 2);
+    expect(puntuaciones.get(5)).toEqual({ puntuacion: 0, motivo: null }); 
+    expect(puntuaciones.get(6)).toEqual({ puntuacion: 0, motivo: null }); 
+    for (const { puntuacion } of puntuaciones.values()) {
+      expect(puntuacion).toBeGreaterThanOrEqual(0);
+      expect(puntuacion).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('las recetas que el usuario ya reseñó quedan a 0 aunque a los vecinos les gustaran', () => {
+    const puntuaciones = colaborativo([...DE_U, ...DE_V]);
+    for (const id of [1, 2, 3]) {
+      expect(puntuaciones.get(id)).toEqual({ puntuacion: 0, motivo: null });
+    }
+  });
+
+  it('solo usa los 5 vecinos más parecidos', () => {
+    const perfectos = [10, 11, 12, 13, 14].flatMap(id =>
+      resenasDe(id, { 1: 5, 2: 4, 3: 1, 4: 5 })
+    );
+    const sexto = resenasDe(15, { 1: 4, 2: 4, 3: 2, 4: 1 });
+    expect(colaborativo([...DE_U, ...perfectos, ...sexto]).get(4).puntuacion).toBeCloseTo(1);
+  });
+
+  it('si dos vecinos empatan y solo cabe uno, gana el de usuario_id menor', () => {
+    const perfectos = [10, 11, 12, 13].flatMap(id =>
+      resenasDe(id, { 1: 5, 2: 4, 3: 1, 4: 5 })
+    );
+    const vecino_30 = resenasDe(30, { 1: 4, 2: 4, 3: 2, 4: 5 });
+    const vecino_20 = resenasDe(20, { 1: 4, 2: 4, 3: 2, 4: 1 });
+    const puntuaciones = colaborativo([...DE_U, ...perfectos, ...vecino_30, ...vecino_20]);
+    expect(puntuaciones.get(4).puntuacion).toBeCloseTo(0.612, 3);
+  });
+
+  it('ignora sin fallar las reseñas de recetas que no están en el catálogo', () => {
+    const puntuaciones = colaborativo([
+      ...DE_U, ...DE_V, resena(99, 5), resena(99, 5, 2),
+    ]);
+    expect(puntuaciones.has(99)).toBe(false);
+    expect(puntuaciones.get(4).puntuacion).toBeCloseTo(1);
   });
 });
