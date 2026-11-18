@@ -13,6 +13,7 @@ import { CrearReceta } from './pages/crear-receta/crear-receta';
 import { authGuard } from './guards/auth.guard';
 import { RecuperarPassword } from './pages/recuperar-password/recuperar-password';
 import { RestablecerPassword } from './pages/restablecer-password/restablecer-password';
+import { Preferencias } from './pages/preferencias/preferencias';
 
 export const routes: Routes = [
   { path: '', component: Home, title: 'Inicio | Cooked' },
@@ -29,4 +30,6 @@ export const routes: Routes = [
   { path: 'cocina-guiada', component: CocinaGuiada, canActivate: [authGuard], title: 'Cocina guiada | Cooked' },
   { path: 'recuperar-password', component: RecuperarPassword, title: 'Recuperar contraseña | Cooked' },
   { path: 'restablecer-password', component: RestablecerPassword, title: 'Restablecer contraseña | Cooked' },
+  { path: 'registro/preferencias', component: Preferencias, data: { modo: 'registro'}, canActivate: [authGuard], title: 'Preferencias | Cooked' },
+  { path: 'preferencias', component: Preferencias, data: { modo: 'perfil'}, canActivate: [authGuard], title: 'Preferencias | Cooked' },
 ];

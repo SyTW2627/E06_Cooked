@@ -1,0 +1,146 @@
+
+<main class="preferencias-container">
+
+  <header class="preferencias-header">
+    <h1>Personaliza tu experiencia</h1>
+
+    <p>
+      Cuéntanos qué te gusta y qué ingredientes prefieres evitar.
+    </p>
+  </header>
+
+  @if (cargando()) {
+    <p>Cargando tus preferencias...</p>
+  } @else if (errorCarga()) {
+    <p class="error">{{ errorCarga() }}</p>
+  } @else {
+
+    <!-- Categorías favoritas -->
+    <section class="preferencias-section">
+
+      <h2>¿Qué tipo de recetas te gustan?</h2>
+
+      <p>Selecciona tus categorías favoritas.</p>
+
+      <div class="categorias-container">
+
+        @for (categoria of categorias(); track categoria.id) {
+
+          <button
+            type="button"
+            [class.seleccionada]="estaElegida(categoria.id)"
+            (click)="alternarCategoria(categoria.id)"
+          >
+            {{ categoria.nombre }}
+          </button>
+
+        }
+
+      </div>
+
+    </section>
+
+    <!-- Ingredientes excluidos -->
+    <section class="preferencias-section">
+
+      <h2>Ingredientes que prefieres evitar</h2>
+
+      <p>
+        Busca los ingredientes que no quieres encontrar en tus recetas.
+      </p>
+
+      <input
+        type="text"
+        [formControl]="busqueda"
+        placeholder="Buscar ingredientes..."
+      >
+
+      <!-- Resultados de búsqueda -->
+      @if (sugerenciasFiltradas().length > 0) {
+
+        <div class="sugerencias-container">
+
+          @for (ingrediente of sugerenciasFiltradas(); track ingrediente.id) {
+
+            <button
+              type="button"
+              (click)="anadirIngrediente(ingrediente)"
+            >
+              {{ ingrediente.nombre }} +
+            </button>
+
+          }
+
+        </div>
+
+      }
+
+      <!-- Ingredientes seleccionados -->
+      <div class="ingredientes-seleccionados">
+
+        @for (ingrediente of ingredientesExcluidos(); track ingrediente.id) {
+            <button
+            type="button"
+            class="ingrediente-chip"
+            (click)="quitarIngrediente(ingrediente.id)"
+            [attr.aria-label]="'Eliminar ' + ingrediente.nombre"
+            >
+            <span>{{ ingrediente.nombre }}</span>
+            <span class="ingrediente-eliminar">×</span>
+            </button>
+        }
+
+      </div>
+      <!-- Guardar categorías e ingredientes -->
+        <button
+            type="button"
+            [disabled]="!puedeGuardar()"
+            (click)="guardar()"
+        >
+            {{ guardando() ? 'Guardando...' : 'Guardar preferencias' }}
+        </button>
+
+    </section>
+
+    <!-- Botones -->
+    <footer class="preferencias-footer">
+
+      @if (modo === 'registro') {
+        <button
+          type="button"
+          (click)="omitir()"
+          [disabled]="guardando()"
+        >
+          Omitir
+        </button>
+
+        <button
+            type="button"
+            (click)="omitir()"
+            [disabled]="guardando()"
+        >
+            Continuar
+        </button>
+      } @else {
+        <button
+          type="button"
+          [disabled]="!puedeGuardar()"
+          (click)="guardarYSalir()"
+        >
+          {{ guardando() ? 'Guardando...' : 'Guardar cambios' }}
+        </button>
+      }
+
+    </footer>
+
+    @if (guardadoOk()) {
+      <p>¡Tus preferencias se han guardado correctamente!</p>
+    }
+
+    @if (errorGuardado()) {
+      <p class="error">{{ errorGuardado() }}</p>
+    }
+
+  }
+
+</main>
