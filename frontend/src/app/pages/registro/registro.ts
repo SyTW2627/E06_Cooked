@@ -66,7 +66,7 @@ export class Registro {
           this.auth.login(correo, contrasena).subscribe({
             next: () => {
               this.cargando.set(false);
-              this.router.navigate(['/']);
+              this.router.navigate(['/registro/preferencias']);
             },
             error: () => {
               this.cargando.set(false);
