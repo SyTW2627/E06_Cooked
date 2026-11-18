@@ -144,7 +144,7 @@ describe('Registro', () => {
       expect(componente.errorRegistro()).toBe('');
     });
 
-    it('inicia sesión automáticamente tras registrarse y navega a la raíz', async () => {
+    it('inicia sesión automáticamente tras registrarse y navega al formulario de preferencias', async () => {
       authMock.register.mockReturnValue(of({}));
       authMock.login.mockReturnValue(of({}));
       const componente = await crear();
@@ -157,7 +157,7 @@ describe('Registro', () => {
         'prueba@example.com',
         'ClavePrueba1'
       );
-      expect(navegar).toHaveBeenCalledExactlyOnceWith(['/']);
+      expect(navegar).toHaveBeenCalledExactlyOnceWith(['/registro/preferencias']);
       expect(componente.cargando()).toBe(false);
       expect(componente.errorRegistro()).toBe('');
     });
