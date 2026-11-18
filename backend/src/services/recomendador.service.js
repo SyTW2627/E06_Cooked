@@ -45,44 +45,7 @@ function motivoPopularidad(receta) {
   return `Popular en Cooked: ${media} de media en ${receta.num_resenas} ${resenas}`;
 }
 
-// devuelve array de objetos ordenado de major a peor. (recetaId, puntuacion, motivo)
-export function recomendar({
-  usuarioId,
-  recetas,
-  resenas,
-  preferencias = {},
-  filtros = {},
-  limite = 6,
-}) {
-  const resenadas = new Set(
-    resenas.filter(r => r.usuario_id === usuarioId).map(r => r.receta_id)
-  );
-  const C = mediaGlobal(recetas);
-  const favoritas = preferencias.categorias_favoritas ?? [];
-
-  return recetas
-    .filter(receta => esCandidata(receta, usuarioId, resenadas, preferencias, filtros))
-    .map(receta => {
-      const esFavorita = receta.categorias.some(id => favoritas.includes(id));
-      const popularidad = puntuacionPopularidad(receta.num_resenas, receta.valoracion_media, MINIMO_VOTOS, C);
-      return {
-        receta,
-        puntuacion: popularidad + (esFavorita ? BONUS_CATEGORIA_FAVORITA : 0),
-        motivo: esFavorita ? 'Coincide con tu categoría favorita' : motivoPopularidad(receta),
-      };
-    })
-    .sort((a, b) =>
-      b.puntuacion - a.puntuacion ||
-      b.receta.num_resenas - a.receta.num_resenas ||
-      a.receta.id - b.receta.id
-    )
-    .slice(0, limite)
-    .map(({ receta, puntuacion, motivo }) => ({
-      recetaId: receta.id,
-      puntuacion: Math.round(puntuacion * 100) / 100,
-      motivo,
-    }));
-} // = SCRUM 98, recomendaciones sin historial =
+// = SCRUM 98, recomendaciones sin historial =
 
 
 // = SCRUM 51, recomendación por contenido =
@@ -275,3 +238,103 @@ export function puntuacionesColaborativo({ usuarioId, recetas, resenas }) {
   }
   return hayPrediccion ? puntuaciones : null;
 } // = SCRUM 99, filtrado colaborativo =
+
+
+// = SCRUM 100, combinación de métodos =
+
+// Pesos de cada método.
+// Contenido: compara el parecido de las recetas (ingredientes y categorias) que no ha interactuado con las que el usuario valoró bien.(TF-IDF)
+// Popularidad: valoración media de todos los usuarios, el número de reseñas influye. (media ajustada por el num de reseñas )
+// Colaborativo: lo que valoraron usuarios con gustos parecidos a los del usuario. (similitud del coseno entre usuarios)
+export const PESOS = { contenido: 0.5, popularidad: 0.3, colaborativo: 0.2 };
+
+export const UMBRAL_MOTIVO_PERSONAL = 0.1;
+
+// prioriza el motivo de los metodos de contenido o colaborativo para que la recomendación sea más personalizada
+// si ninguno llega al UMBRAL_MOTIVO_PERSONAL se usa el de popularidad.
+export function elegirMotivo(metodos) {
+  let motivo = metodos.popularidad.motivo;
+  let mayorAporte = -1;
+  for (const nombre of ['contenido', 'colaborativo']) {
+    const metodo = metodos[nombre];
+    if (!metodo || metodo.puntuacion < UMBRAL_MOTIVO_PERSONAL) continue;
+    const aporte = PESOS[nombre] * metodo.puntuacion;
+    if (aporte > mayorAporte) {
+      mayorAporte = aporte;
+      motivo = metodo.motivo;
+    }
+  }
+  return motivo;
+}
+
+// Cada elemento: { receta, metodos, aportes, puntuacion, motivo }.
+export function desglosarRecomendaciones({
+  usuarioId,
+  recetas,
+  resenas,
+  preferencias = {},
+  filtros = {},
+}) {
+  const resenadas = new Set(
+    resenas.filter(r => r.usuario_id === usuarioId).map(r => r.receta_id)
+  );
+  const C = mediaGlobal(recetas);
+  const favoritas = preferencias.categorias_favoritas ?? [];
+
+  // Contenido  usa las reseñas del usuario;
+  // colaborativo usa las reseñas de todos.
+  const contenido = puntuacionesContenido({ usuarioId, recetas, resenas });
+  const colaborativo = puntuacionesColaborativo({ usuarioId, recetas, resenas });
+
+  // Denominador fijo para este usuario: solo los métodos con señal.
+  let sumaPesos = PESOS.popularidad;
+  if (contenido) sumaPesos += PESOS.contenido;
+  if (colaborativo) sumaPesos += PESOS.colaborativo;
+
+  return recetas
+    // Los filtros y exclusiones primero
+    .filter(receta => esCandidata(receta, usuarioId, resenadas, preferencias, filtros))
+    .map(receta => {
+      const esFavorita = receta.categorias.some(id => favoritas.includes(id));
+      const popularidad =
+        puntuacionPopularidad(receta.num_resenas, receta.valoracion_media, MINIMO_VOTOS, C) +
+        (esFavorita ? BONUS_CATEGORIA_FAVORITA : 0);
+
+      const metodos = {
+        contenido: contenido ? contenido.get(receta.id) : null,
+        popularidad: {
+          puntuacion: Math.min(1, popularidad / 5),
+          motivo: esFavorita ? 'Coincide con tu categoría favorita' : motivoPopularidad(receta),
+        },
+        colaborativo: colaborativo ? colaborativo.get(receta.id) : null,
+      };
+
+      // Aporte de cada método = peso * puntuación.
+      const aportes = {};
+      let suma = 0;
+      for (const [nombre, metodo] of Object.entries(metodos)) {
+        if (!metodo) continue;
+        aportes[nombre] = PESOS[nombre] * metodo.puntuacion;
+        suma += aportes[nombre];
+      }
+
+      return { receta, metodos, aportes, puntuacion: suma / sumaPesos, motivo: elegirMotivo(metodos) };
+    })
+    .sort((a, b) =>
+      b.puntuacion - a.puntuacion ||
+      b.receta.num_resenas - a.receta.num_resenas ||
+      a.receta.id - b.receta.id
+    );
+}
+
+// Devuelve [{ recetaId, puntuacion 0–1, afinidad 0–100, motivo }], de mejor a peor.
+export function recomendar({ limite = 6, ...datos }) {
+  return desglosarRecomendaciones(datos)
+    .slice(0, limite)
+    .map(({ receta, puntuacion, motivo }) => ({
+      recetaId: receta.id,
+      puntuacion: Math.round(puntuacion * 100) / 100,
+      afinidad: Math.round(puntuacion * 100),
+      motivo,
+    }));
+} // = SCRUM 100, combinación de métodos =

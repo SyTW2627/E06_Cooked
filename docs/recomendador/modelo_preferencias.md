@@ -186,3 +186,63 @@ de datos tras rechazar un ingrediente inexistente y el vaciado.
 
 Se añadieron 30 pruebas unitarias del servicio: validaciones,
 consulta, confirmación, rollback y liberación de conexiones.
+
+---
+## Algoritmo del recomendador — SCRUM-98, 51, 99 y 100
+
+Implementado en `backend/src/services/recomendador.service.js` con funciones
+puras (sin base de datos ni red). Punto de entrada:
+
+recomendar({ usuarioId, recetas, resenas, preferencias, filtros, limite = 6 })
+→ [{ recetaId, puntuacion, afinidad, motivo }]
+
+`resenas` contiene las reseñas de todos los usuarios: el método colaborativo
+las necesita; el de contenido solo usa las del usuario.
+
+### Filtros previos
+
+Antes de puntuar se descartan las recetas propias, las ya reseñadas, las que
+contienen algún ingrediente excluido y las que no cumplen los filtros de la
+petición (tiempo máximo, kcal máximas, categoría). Un dato desconocido nunca
+cumple un filtro. Ningún método puede recuperar una receta descartada.
+
+### Métodos (todos en escala 0–1)
+
+| Método | Cálculo | Sin señal |
+|---|---|---|
+| Popularidad (SCRUM-98) | min(1, (popularidad ponderada + bonus) / 5) | Siempre disponible |
+| Contenido (SCRUM-51) | max(0, coseno(perfil, receta)) con TF-IDF | null |
+| Colaborativo (SCRUM-99) | max(0, p) / 2 | null |
+
+- Popularidad ponderada: (v/(v+m))·R + (m/(v+m))·C, con m = 3.
+  Bonus de categoría favorita: 0,5 en la escala 1–5 (0,1 en la escala 0–1).
+- Contenido: términos `c:<id>` (categorías) e `i:<id>` (ingredientes), tf = 1,
+  idf = ln(N/df). Perfil = Σ (puntuación − 3) · vector de cada receta reseñada.
+  Es null sin reseñas de 4–5★ o si el perfil queda a ceros.
+- Colaborativo: similitud = coseno de (puntuación − 3) sobre las recetas en
+  común (mínimo 2). Vecinos: similitud > 0, los 5 mejores (empate → menor id).
+  p = Σ sim·(nota − 3) / Σ sim entre los vecinos que reseñaron la receta.
+  Es null sin reseñas, sin vecinos o sin ninguna predicción mayor que 0.
+
+### Combinación (SCRUM-100)
+
+Pesos: contenido 0,5 · popularidad 0,3 · colaborativo 0,2.
+
+puntuación = Σ wᵢ·sᵢ / Σ wᵢ
+
+Σ wᵢ incluye solo los métodos que no son null para ese usuario y es la misma
+para todas sus recetas. Por eso un 0 significa "este método no aporta" y no
+penaliza: una receta que ningún vecino ha visto no queda por debajo de otra
+igual. Sin historial solo queda la popularidad y el orden es el de SCRUM-98.
+
+- afinidad = round(puntuación · 100), entero de 0 a 100.
+- motivo: el del método personal (contenido o colaborativo) con mayor
+  aporte wᵢ·sᵢ cuya puntuación sea ≥ UMBRAL_MOTIVO_PERSONAL (0,1). Empate
+  entre los dos: contenido antes que colaborativo. Si ninguno llega al
+  umbral, el de popularidad. Así una explicación personal se prefiere a
+  "Popular en Cooked" aunque la popularidad aporte más a la puntuación,
+  pero no se muestra un "Se parece a…" con una similitud casi nula.
+- Orden: puntuación, después nº de reseñas y después id. Se aplica el límite.
+
+`desglosarRecomendaciones` devuelve el mismo cálculo con el detalle de cada
+método. `backend/demo-recomendar.mjs` lo muestra por consola.
