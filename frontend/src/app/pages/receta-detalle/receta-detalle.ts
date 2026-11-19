@@ -176,6 +176,16 @@ export class RecetaDetalle implements OnInit {
         },
       });
   }
+  
+  esAutor(): boolean {
+    const usuario = this.auth.usuarioActual();
+    const receta = this.receta();
+
+    return this.auth.sesionActiva()
+      && usuario !== null
+      && receta?.autor.id != null
+      && Number(usuario.id) === Number(receta.autor.id);
+  }
 
   comprobarBiblioteca(recetaId: number): void {
     if (!localStorage.getItem('token')) {

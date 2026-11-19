@@ -6,10 +6,12 @@
     <span aria-hidden="true">/</span>
     <a routerLink="/recetas">Recetas</a>
     <span aria-hidden="true">/</span>
-    <span aria-current="page">Crear receta</span>
+    <span aria-current="page">
+      {{ idEdicion !== null ? 'Editar receta' : 'Crear receta' }}
+    </span>
   </nav>
 
-  <h1>Crear receta</h1>
+  <h1>{{ idEdicion !== null ? 'Editar receta' : 'Crear receta' }}</h1>
 
   @if (!haySesion()) {
     <p class="nueva__aviso">Para crear una receta, <a routerLink="/login">inicia sesión</a>.</p>
@@ -112,7 +114,17 @@
                   [value]="f.cantidad"
                   (input)="cambiarIngrediente(i, 'cantidad', campoCantidad.value)"
                 />
-                <select #campoUnidad aria-label="Unidad" (change)="cambiarIngrediente(i, 'unidad', campoUnidad.value)">
+                <select
+                  #campoUnidad
+                  aria-label="Unidad"
+                  (change)="cambiarIngrediente(i, 'unidad', campoUnidad.value)"
+                >
+                  <option value="" [selected]="f.unidad === ''">Sin unidad</option>
+
+                  @if (f.unidad && !unidades.includes(f.unidad)) {
+                    <option [value]="f.unidad" [selected]="true">{{ f.unidad }}</option>
+                  }
+
                   @for (u of unidades; track u) {
                     <option [value]="u" [selected]="u === f.unidad">{{ u }}</option>
                   }
@@ -172,14 +184,32 @@
         }
 
         <div class="nueva__acciones">
-          <button type="button" class="nueva__boton" [disabled]="enviando()" (click)="enviar()">
-            {{ enviando() ? 'Guardando…' : recetaCreadaId() !== null ? 'Reintentar subir la imagen' : 'Publicar receta' }}
+          <button
+            type="button"
+            class="nueva__boton"
+            [disabled]="enviando() || (idEdicion !== null && !edicionCargada())"
+            (click)="enviar()"
+          >
+            {{
+              enviando()
+                ? 'Guardando...'
+                : idEdicion !== null
+                  ? 'Guardar cambios'
+                  : recetaCreadaId() !== null
+                    ? 'Reintentar subir la imagen'
+                    : 'Publicar receta'
+            }}
           </button>
 
           @if (recetaCreadaId() !== null) {
-            <a [routerLink]="['/recetas', recetaCreadaId()]" class="nueva__cancelar">Ver la receta sin imagen</a>
+            <a [routerLink]="['/recetas', recetaCreadaId()]" class="nueva__cancelar">Ver receta</a>
           } @else {
-            <a routerLink="/recetas" class="nueva__cancelar">Cancelar</a>
+            <a
+              [routerLink]="idEdicion !== null ? ['/recetas', idEdicion] : ['/recetas']"
+              class="nueva__cancelar"
+            >
+              Cancelar
+            </a>
           }
 
           @if (enviando()) {
