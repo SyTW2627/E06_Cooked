@@ -14,6 +14,7 @@ test('El usuario se registra correctamente', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Repite la contraseña' }).click();
   await page.getByRole('textbox', { name: 'Repite la contraseña' }).fill('test123');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await page.goto('http://localhost:4200/registro/preferencias');
 });
 
 test('El usuario no se registra correctamente', async ({ page }) => {
@@ -39,7 +40,7 @@ test('El usuario no se registra correctamente', async ({ page }) => {
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
 });
 
-test('Desde registro se puede ir a login', async ({ page }) => {
+test('Desde registro se puede ir al formulario de preferencias', async ({ page }) => {
   await page.goto('http://localhost:4200/registro');
 
   await page.getByRole('link', { name: 'Inicia sesión' }).click();
