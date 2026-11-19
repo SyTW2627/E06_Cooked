@@ -28,6 +28,11 @@ test.describe('Navegación de un usuario con sesión iniciada', () => {
     await expect(page).toHaveURL(/planificador/);
   });
 
+  test('el navbar lleva a la recomiéndame', async ({ page }) => {
+    await page.getByRole('link', { name: 'Recomiéndame' }).click();
+    await expect(page).toHaveURL(/recomiendame/);
+  });
+
   test('el navbar lleva a la cocina guiada', async ({ page }) => {
     await page.getByRole('link', { name: 'Cocina guiada' }).click();
     await expect(page).toHaveURL(/cocina-guiada/);
