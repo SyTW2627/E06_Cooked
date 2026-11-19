@@ -183,7 +183,7 @@ el parámetro `returnUrl`.
   sin almacenarlos en una tabla adicional, y permiten mostrar un
   resumen de la actividad del usuario.
 
-![Visualización actual del perfil de un usuario - Pantalla de lista de recetas.](imagenes/pantalla_lista_recetas.png){#fig-lista-recetas-user width=100%}
+![Visualización actual del perfil de un usuario - Pantalla de lista de recetas.](imagenes/pantalla_lista_recetas.png){#fig-lista-recetas-user width=80%}
 
 
 
@@ -198,7 +198,7 @@ el parámetro `returnUrl`.
   para consultar la reseña en su contexto.
 
 
-![Visualización actual del perfil de un usuario - Pantalla del panel social.](imagenes/Pantalla_panel_social.png){#fig-pantalla-social width=100%}
+![Visualización actual del perfil de un usuario - Pantalla del panel social.](imagenes/Pantalla_panel_social.png){#fig-pantalla-social width=80%}
 
 
 ## Funcionalidades implementadas: recetas y reseñas
@@ -207,19 +207,20 @@ el parámetro `returnUrl`.
 - **Catálogo y visualización de recetas:** El catálogo se pagina y admite búsqueda por
   texto y filtros. La ficha detallada de cada receta muestra los
   ingredientes con sus cantidades, los pasos de preparación y los valores nutricionales.
-  
-  <!-- FOTO FICHA RECETA-->
+
+  ![Visualización de la ficha de una receta.](imagenes/ficha-receta_ejemplo.PNG){#fig-ficha-receta width=100%}
+
 
 - **Formulario de recetas:** Permite crear una receta con título, descripción, imagen,
   raciones, tiempo, categorías, ingredientes con su cantidad y unidad, y los pasos. El
   backend se encarga de guardar todos los datos en una sola transacción.
 
-  <!-- FOTO FORMULARIO RECETA-->
+  ![Formulario "Crear receta".](imagenes/formulario-receta.PNG){#fig-formulario-receta width=75%}
 
 - **Reseñas:** Cada usuario puede puntuar una receta y añadir un comentario. Las reseñas se listan en la ficha y la valoración media de la
   receta se actualiza automáticamente (recarga la página automáticamente para que sea visible la nueva valoración media que calcula un trigger en la base de datos).
-  <!-- FOTO PARTE DE RESENAS-->
-
+  
+  ![Reseñas.](imagenes/resenas-pantalla.PNG){#fig-reseñas-pantalla width=75%}
 
 - **API de ingredientes:** Al añadir un ingrediente que no esté en la base de datos, el backend sigue un flujo de dos servicios externos
   encadenados: 
@@ -229,14 +230,13 @@ el parámetro `returnUrl`.
   De los resultados que devuelve USDA se filtra el que corresponde al ingrediente solicitado y se guardan sus valores nutricionales junto al ingrediente. Esta búsqueda sirve además para validar que el ingrediente tiene sentido: si USDA no encuentra ningún resultado, se rechaza con un
   error y no se añade en la base de datos.
 
-  <!-- FOTO PETICIONES A API USDA-->
+  ![Reseñas.](imagenes/peticiones-filtradas.jpeg){#fig-resultado-peticion width=30%}
 
 
-- **Cálculo nutricional:** Al crear o editar una receta se calculan sus valores a partir
-  de los ingredientes y las cantidades, y se guardan junto a la receta. Si un
+- **Cálculo nutricional:** Al crear una receta se calculan sus valores a partir
+  de los ingredientes y las cantidades. Se guarda la información por ración en la tabla de la receta. Si un
   ingrediente no existe se rechaza la petición (400), y si el servicio externo no
-  responde se devuelve un error de servicio no disponible (503). Cuando un valor no se
-  ha podido calcular, la ficha muestra «–».
+  responde se devuelve un error de servicio no disponible (503).
 
 ## Funcionalidades implementadas: interfaz y navegación
 
