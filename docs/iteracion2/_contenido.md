@@ -109,6 +109,8 @@ almacenamiento de imágenes entre los diversos objetivos propuestos para cubrir 
 | `recetas_compartidas` | Registrar las recetas enviadas entre usuarios, identificando al emisor, al receptor y la receta compartida. |
 | `recetas_guardadas` | Relacionar cada usuario con sus recetas guardadas y registrar su estado: pendiente, en preparación o finalizada. |
 | `Imágenes en usuarios y recetas` | Incorporar campos binarios para almacenar las imágenes en PostgreSQL. |
+| `ingredientes` (campos nutricionales) | Guardar los valores nutricionales de cada ingrediente, obtenidos con una API externa. |
+| `recetas_nutricion` | Guardar el valor nutricional calculado de la receta. |
 
 [AÑADIR AQUI LAS PARTES QUE HICIERON USTEDES]
 
@@ -121,6 +123,8 @@ Las estadísticas básicas del perfil se obtienen mediante consultas
 sobre las recetas publicadas, las amistades aceptadas y las reseñas
 del usuario, sin crear una tabla adicional para almacenar esos
 recuentos.
+
+La información nutricional de cada receta no la introduce el usuario, se calcula a partir de los ingredientes que contiene una receta. La información nutricional de cada ingrediente se obtiene usando una API externa.
 
 ## Integración con las funcionalidades de la aplicación
 
@@ -179,7 +183,7 @@ el parámetro `returnUrl`.
   sin almacenarlos en una tabla adicional, y permiten mostrar un
   resumen de la actividad del usuario.
 
-![Visualización actual del perfil de un usuario - Pantalla de lista de recetas.](imagenes/pantalla_lista_recetas.png){#fig-lista-recetas-user width=100%}
+![Visualización actual del perfil de un usuario - Pantalla de lista de recetas.](imagenes/pantalla_lista_recetas.png){#fig-lista-recetas-user width=80%}
 
 
 
@@ -194,12 +198,45 @@ el parámetro `returnUrl`.
   para consultar la reseña en su contexto.
 
 
-![Visualización actual del perfil de un usuario - Pantalla del panel social.](imagenes/Pantalla_panel_social.png){#fig-pantalla-social width=100%}
+![Visualización actual del perfil de un usuario - Pantalla del panel social.](imagenes/Pantalla_panel_social.png){#fig-pantalla-social width=80%}
 
 
-## Funcionalidades implementadas: recetas
+## Funcionalidades implementadas: recetas y reseñas
 
 <!-- Ismael: completar. -->
+- **Catálogo y visualización de recetas:** El catálogo se pagina y admite búsqueda por
+  texto y filtros. La ficha detallada de cada receta muestra los
+  ingredientes con sus cantidades, los pasos de preparación y los valores nutricionales.
+
+  ![Visualización de la ficha de una receta.](imagenes/ficha-receta_ejemplo.PNG){#fig-ficha-receta width=100%}
+
+
+- **Formulario de recetas:** Permite crear una receta con título, descripción, imagen,
+  raciones, tiempo, categorías, ingredientes con su cantidad y unidad, y los pasos. El
+  backend se encarga de guardar todos los datos en una sola transacción.
+
+  ![Formulario "Crear receta".](imagenes/formulario-receta.PNG){#fig-formulario-receta width=75%}
+
+- **Reseñas:** Cada usuario puede puntuar una receta y añadir un comentario. Las reseñas se listan en la ficha y la valoración media de la
+  receta se actualiza automáticamente (recarga la página automáticamente para que sea visible la nueva valoración media que calcula un trigger en la base de datos).
+  
+  ![Reseñas.](imagenes/resenas-pantalla.PNG){#fig-reseñas-pantalla width=75%}
+
+- **API de ingredientes:** Al añadir un ingrediente que no esté en la base de datos, el backend sigue un flujo de dos servicios externos
+  encadenados: 
+  1. Traduce el nombre del español al inglés con una API de DeepL.
+  2. Manda una petición a la API de USDA.
+  
+  De los resultados que devuelve USDA se filtra el que corresponde al ingrediente solicitado y se guardan sus valores nutricionales junto al ingrediente. Esta búsqueda sirve además para validar que el ingrediente tiene sentido: si USDA no encuentra ningún resultado, se rechaza con un
+  error y no se añade en la base de datos.
+
+  ![Reseñas.](imagenes/peticiones-filtradas.jpeg){#fig-resultado-peticion width=30%}
+
+
+- **Cálculo nutricional:** Al crear una receta se calculan sus valores a partir
+  de los ingredientes y las cantidades. Se guarda la información por ración en la tabla de la receta. Si un
+  ingrediente no existe se rechaza la petición (400), y si el servicio externo no
+  responde se devuelve un error de servicio no disponible (503).
 
 ## Funcionalidades implementadas: interfaz y navegación
 
@@ -259,8 +296,34 @@ información mostrada en el perfil.
 | Receta por defecto del día y botón para verla | Se ve correctamente la receta del día con sus datos | Se comprueba cambiando el id de la receta para asegurarse que para cualquiera se ven correcto los datos, de esa forma nos aseguramos que uando el algoritmo recomendador esté implementado el resultado será el adecuado. |
 | Crear las rutas del resto de páginas | Se puede navegar a todas las páginas que se pretenden tener. | Desde el inicio podemos navegar a cualquier página aunque algunas no estén implementadas en este momento. |
 
-<!-- Ismael: añadir las comprobaciones de sus funcionalidades. -->
 
+
+Las funcionalidades de recetas se comprobaron mediante peticiones a la API usando POSTMAN y pruebas
+manuales desde la interfaz. Se revisaron la creación y la consulta de recetas, las
+reseñas, el registro de ingredientes y el cálculo nutricional.
+
+| Comprobación | Resultado esperado | Resultado obtenido |
+|---|---|---|
+| Formulario de receta: crear una receta | Guardarla y mostrarla en el catálogo con sus datos. | La receta se guardó y apareció en el catálogo con sus ingredientes y pasos. |
+| Paginar y filtrar el catálogo | Mostrar solo las recetas del filtro y cambiar de página. | Los filtros y la paginación devolvieron las recetas esperadas. |
+| Cambiar las raciones en la ficha de receta | Recalcular las cantidades de los ingredientes. (sin cambiar la nutrición) | Las cantidades se ajustaron al número de raciones. |
+| Valorar una receta | Guardar la reseña y actualizar la media. | La reseña se guardó y la valoración media de la receta se actualizó tras recargar la página. |
+| Formulario receta: ingrediente nuevo | Guardarlo con sus valores nutricionales. | El ingrediente se registró con sus valores nutricionales. |
+| Formulario receta: ingrediente existente | No crear un duplicado. | No se creó un duplicado ni recalculó su nutrición. |
+| Formulario receta: calcular la nutrición de una receta | Guardar los valores en la receta. | Los valores se calcularon y se mostraron en la ficha. |
+
+Las funcionalidades para la interfaz se probaron usando la app para las cosas de interfaz, y mediante Postman como también como si fuésemos usuarios se probó la nueva forma de autenticación o el recuperar contraseña.
+
+| Comprobación | Resultado esperado | Resultado obtenido |
+|---|---|---|
+| Autenticación con Google | El usuario puede entrar con la cuenta de Google. |Se comprobó a través del botón en la página login que nos podemos autenticar correctamente, luego en la sección de perfil se comprueba que se pone la foto de la cuenta de Google, así como el nombre, y un nombre usuario. |
+| Recuperación de contraseña por correo | El usuario obtiene un enlace para cambiar la contraseña. | El usuario accede a un enlace proporcionado para poder cambiar su contraseña. |
+| Crear estilos y componentes compartidos | Podemos tener componentes compartidos para usar en distintas páginas. | Los componentes aparecen correctamente en las páginas donde se los usa. |
+| Adaptar la estructura al móvil | Se ve bien la página en distintos formatos. | Se comprueba que cambiando el tamaño de las páginas la estructura responsive funciona adecuadamente. |
+| Unificar mensajes de carga, error y ausencia de resultados | Cualquier función tiene los mensajes adecuados. | Se comprobó el código hecho hasta la fecha verificando que los mensajes estén correctamente y no faltase alguno. |
+| Barra de búsqueda de la pantalla inicial | El componente de barra de búsqueda le da al usuario la o las recetas que quiere buscar, si solo hay una coincidencia te lleva a la ficha de la receta, si hay varias lleva a /recetas y salen todas las coincidencias. | Se comprobó usando palabras que pueden estar o no en distintas recetas para ver los resultados correctos. |
+| Receta por defecto del día y botón para verla | Se ve correctamente la receta del día con sus datos | Se comprueba cambiando el id de la receta para asegurarse que para cualquiera se ven correcto los datos, de esa forma nos aseguramos que uando el algoritmo recomendador esté implementado el resultado será el adecuado. |
+| Crear las rutas del resto de páginas | Se puede navegar a todas las páginas que se pretenden tener. | Desde el inicio podemos navegar a cualquier página aunque algunas no estén implementadas en este momento. |
 
 
 # Análisis del rendimiento y comparación con el sprint anterior
@@ -306,6 +369,12 @@ productividad: las tareas tienen distinto alcance.
 ## Dificultades encontradas y aspectos a mejorar
 
 Durante esta iteración encontramos las siguientes dificultades:
+
+- **Servicios externos y nombres de ingredientes:** el cálculo
+  nutricional depende de dos APIs externas encadenadas. Primero se traduce el nombre
+  del ingrediente del español al inglés con DeepL y después se busca el resultado en la
+  base de datos nutricional de USDA para obtener sus valores. Esto hace que el cálculo dependa de que el nombre del ingrediente coincida con
+  el que la API externa conozca, por lo que tuvimos especial cuidado con evitar duplicados por nombre y sobre todo en filtrar los resultados de la consulta para quedarnos con el que realmente corresponde al ingrediente solicitado. 
 
 - **Disponibilidad de las imágenes:** las referencias a archivos
   locales dificultaban su visualización desde otros equipos.
