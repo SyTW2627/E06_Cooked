@@ -1,0 +1,328 @@
+:host {
+  --morado: #4e2a47;
+  --morado-claro: #6a3d62;
+  --dorado: #c6a15b;
+  --malva: #b99baf;
+  --crema: #fbf5ec;
+  --beige: #f4ecdf;
+  --borde: #d9ccba;
+  --verde: #b9c99a;
+  --verde-borde: #8fa066;
+  --verde-oscuro: #33411f;
+  --texto-suave: #5c4a57;
+  --blanco:#fff;
+
+  display: block;
+  min-height: 100vh;
+  background: var(--crema);
+}
+
+.recomiendame {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+.titulo {
+  margin: 0 0 1.25rem;
+  font-family: var(--fuente-titulos, Georgia, 'Times New Roman', serif);
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--morado);
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-bottom: 1rem;
+
+  .titulo {
+    margin: 0 0 0.75rem;
+  }
+
+  .apetece__titulo {
+    margin: 0;
+  }
+
+  app-search {
+    display: block;
+    flex: 0 1 500px;
+    min-width: 240px;
+  }
+}
+
+.cabecera__texto {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.apetece {
+  margin-bottom: 1.5rem;
+}
+
+.apetece__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--morado);
+
+  span {
+    font-weight: 400;
+    letter-spacing: normal;
+    color: var(--texto-suave);
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.chip {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--beige);
+  color: var(--morado);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+
+  &:hover {
+    border-color: var(--malva);
+    background: #efe4d3;
+  }
+
+  &--activo,
+  &--activo:hover {
+    border-color: var(--morado-borde);
+    background: var(--morado);
+    color: var(--blanco);
+    font-weight: 600;
+  }
+}
+
+.chip:focus-visible,
+.tarjeta__boton:focus-visible,
+.boton-secundario:focus-visible {
+  outline: 3px solid var(--morado);
+  outline-offset: 2px;
+}
+
+/* ---------- Estados ---------- */
+
+.estado {
+  margin: 2rem 0;
+  padding: 1.5rem;
+  border-radius: 0.5rem;
+  background: var(--beige);
+  color: var(--texto-suave);
+  text-align: center;
+
+  p {
+    margin: 0 0 0.75rem;
+  }
+
+  &--error {
+    border: 1px solid #c98b8b;
+    background: #f8e9e9;
+    color: #6b2b2b;
+  }
+}
+
+.boton-secundario {
+  padding: 0.5rem 1.1rem;
+  border: 1px solid var(--morado);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--morado);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--morado);
+    color: #fff;
+  }
+}
+
+/* ---------- Filas de tarjetas ---------- */
+
+.seccion {
+  margin-top: 2rem;
+}
+
+.seccion__titulo {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--morado);
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+}
+
+/* ---------- Tarjeta ---------- */
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--beige);
+}
+
+.tarjeta__imagen {
+  position: relative; /* para colocar el motivo encima de la imagen */
+  overflow: hidden;
+  border-radius: 0.4rem;
+  aspect-ratio: 4 / 3;
+  background: var(--malva);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.tarjeta__motivo {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  right: 0.4rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.35rem;
+  background: rgba(185, 201, 154, 0.95);
+  color: var(--verde-oscuro);
+  font-size: 0.72rem;
+  line-height: 1.25;
+
+  /* Como mucho 3 líneas, para que no tape toda la foto */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tarjeta__titulo {
+  margin: 0.7rem 0 0.35rem;
+  font-family: var(--fuente-titulos, Georgia, 'Times New Roman', serif);
+  font-size: 1.15rem;
+  line-height: 1.2;
+  color: var(--morado);
+}
+
+.tarjeta__datos {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.tarjeta__boton {
+  margin-top: auto; /* empuja el botón al fondo si los títulos tienen distinta altura */
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: var(--morado);
+  color: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background-color 0.15s;
+
+  &:hover {
+    background: var(--morado-claro);
+  }
+}
+
+/* ---------- Responsive ---------- */
+
+/* Cuando el buscador baja debajo del título, que ocupe todo el ancho */
+@media (max-width: 900px) {
+  .cabecera app-search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+
+/* Móvil */
+@media (max-width: 640px) {
+  .recomiendame {
+    padding: 1rem 1rem 2.5rem;
+  }
+
+  .cabecera {
+    gap: 0.75rem;
+  }
+
+  /* Chips en una sola fila con scroll horizontal, que llegue hasta los bordes */
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -1rem;
+    padding: 4px 1rem 0.5rem; /* el 4px evita que se recorte el contorno del foco */
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chip {
+    flex: 0 0 auto;
+    min-height: 2.75rem; /* zona táctil cómoda */
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+
+  /* Dos tarjetas por fila */
+  .fila {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .tarjeta {
+    padding: 0.5rem;
+  }
+
+  .tarjeta__titulo {
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* En una tarjeta estrecha, 3 líneas taparían media foto */
+  .tarjeta__motivo {
+    font-size: 0.68rem;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .tarjeta__boton {
+    min-height: 2.75rem;
+  }
+}
+
+/* Pantallas muy pequeñas: una tarjeta por fila */
+@media (max-width: 340px) {
+  .fila {
+    grid-template-columns: 1fr;
+  }
+}
