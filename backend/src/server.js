@@ -55,8 +55,17 @@ app.use('/api/auth', recuperacionRoutes);
 
 
 app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({
+      error: 'El cuerpo de la petición debe ser un JSON válido.',
+    });
+  }
+
   console.error(err);
-  res.status(500).json({ error: 'Error interno' });
+
+  return res.status(500).json({
+    error: 'Error interno',
+  });
 });
 
 app.listen(port, () => {

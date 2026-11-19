@@ -24,10 +24,12 @@ import {
     obtenerEstadisticasPerfil
 } from '../services/estadisticas.service.js';
 
+import {
+  obtenerRecomendaciones,
+} from '../services/recomendaciones.service.js';
+
+
 const router = Router();
-
-
-
 
 
 router.get('/me', requerirAutenticacion, (req, res) => {
@@ -388,6 +390,84 @@ router.put(
         });
       }
 
+      return next(error);
+    }
+  }
+);
+
+// Recomendaciones para el usuario autenticado.
+router.get(
+  '/me/recomendaciones',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    const permitidos = ['limite', 'tiempo_max', 'kcal_max', 'categoria'];
+
+    if (Object.keys(req.query).some(campo => !permitidos.includes(campo))) {
+      return res.status(400).json({
+        error: 'Los parámetros permitidos son limite, tiempo_max, kcal_max y categoria.',
+      });
+    }
+
+    const parametros = {};
+
+    for (const campo of permitidos) {
+      const valor = req.query[campo];
+
+      if (valor === undefined) continue;
+
+      if (
+        typeof valor !== 'string' ||
+        !/^[1-9]\d*$/.test(valor) ||
+        !Number.isSafeInteger(Number(valor))
+      ) {
+        return res.status(400).json({
+          error: `${campo} debe ser un entero positivo válido.`,
+        });
+      }
+
+      parametros[campo] = Number(valor);
+    }
+
+    // Acotamos la cantidad de resultados que puede solicitar una petición.
+    const limite = parametros.limite ?? 6;
+
+    if (limite > 50) {
+      return res.status(400).json({
+        error: 'El límite no puede superar 50 recomendaciones.',
+      });
+    }
+
+    if (
+      parametros.categoria !== undefined &&
+      parametros.categoria > 2147483647
+    ) {
+      return res.status(400).json({
+        error: 'El identificador de categoría no es válido.',
+      });
+    }
+
+    const filtros = {};
+
+    if (parametros.tiempo_max !== undefined) {
+      filtros.tiempoMax = parametros.tiempo_max;
+    }
+
+    if (parametros.kcal_max !== undefined) {
+      filtros.kcalMax = parametros.kcal_max;
+    }
+
+    if (parametros.categoria !== undefined) {
+      filtros.categoria = parametros.categoria;
+    }
+
+    try {
+      const recomendaciones = await obtenerRecomendaciones(
+        req.usuario.id,
+        { filtros, limite }
+      );
+
+      return res.status(200).json({ recomendaciones });
+    } catch (error) {
       return next(error);
     }
   }

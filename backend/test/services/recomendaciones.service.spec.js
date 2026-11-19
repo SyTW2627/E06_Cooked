@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const simulados = vi.hoisted(() => ({
+  query: vi.fn(),
+  preferencias: vi.fn(),
+}));
+
+vi.mock('../../src/db.js', () => ({
+  pool: { query: simulados.query },
+}));
+
+vi.mock('../../src/services/preferencias.service.js', () => ({
+  obtenerPreferencias: simulados.preferencias,
+}));
+
+import {
+  obtenerRecomendaciones,
+} from '../../src/services/recomendaciones.service.js';
+
+function receta(id, cambios = {}) {
+  return {
+    id: String(id),
+    autor_id: '20',
+    titulo: `Receta ${id}`,
+    imagen_url: null,
+    dificultad: 'facil',
+    tiempo_preparacion_min: '20',
+    valoracion_media: '4',
+    num_resenas: '1',
+    kcal_racion: '350',
+    categorias: ['2'],
+    ingredientes: ['10'],
+    ...cambios,
+  };
+}
+
+function prepararDatos(recetas, resenas = []) {
+  simulados.query
+    .mockResolvedValueOnce({ rows: recetas })
+    .mockResolvedValueOnce({ rows: resenas });
+}
+
+describe('obtenerRecomendaciones', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+
+    simulados.preferencias.mockResolvedValue({
+      categorias_favoritas: [],
+      ingredientes_excluidos: [],
+    });
+  });
+
+  it('normaliza identificadores de texto y excluye recetas propias, reseñadas y con ingredientes excluidos', async () => {
+    prepararDatos(
+      [
+        receta(1, { autor_id: '7' }),
+        receta(2),
+        receta(3, { ingredientes: ['99'] }),
+        receta(4),
+      ],
+      [
+        { usuario_id: '7', receta_id: '2', puntuacion: '4' },
+        { usuario_id: '8', receta_id: '4', puntuacion: '5' },
+      ]
+    );
+
+    simulados.preferencias.mockResolvedValue({
+      categorias_favoritas: ['2'],
+      ingredientes_excluidos: ['99'],
+    });
+
+    const resultado = await obtenerRecomendaciones('7');
+
+    expect(resultado).toHaveLength(1);
+    expect(resultado[0]).toMatchObject({
+      recetaId: 4,
+      titulo: 'Receta 4',
+      tiempo_preparacion_min: 20,
+      valoracion_media: 4,
+      num_resenas: 1,
+      kcal_racion: 350,
+    });
+
+    expect(simulados.preferencias).toHaveBeenCalledWith(7);
+  });
+
+  it('conserva el orden del algoritmo al añadir los datos de las recetas', async () => {
+    prepararDatos([
+      receta(1, { valoracion_media: '2', num_resenas: '10' }),
+      receta(2, { valoracion_media: '5', num_resenas: '10' }),
+    ]);
+
+    const resultado = await obtenerRecomendaciones(7);
+
+    expect(resultado.map(r => r.recetaId)).toEqual([2, 1]);
+    expect(resultado.map(r => r.titulo)).toEqual([
+      'Receta 2',
+      'Receta 1',
+    ]);
+
+    expect(resultado[0].puntuacion)
+      .toBeGreaterThan(resultado[1].puntuacion);
+  });
+
+  it('aplica los filtros y el límite solicitados', async () => {
+    prepararDatos([
+      receta(1, { tiempo_preparacion_min: '60' }),
+      receta(2, { kcal_racion: '800' }),
+      receta(3, { categorias: ['3'] }),
+      receta(4, { kcal_racion: null }),
+      receta(5),
+      receta(6),
+    ]);
+
+    const resultado = await obtenerRecomendaciones(7, {
+      filtros: {
+        tiempoMax: 30,
+        kcalMax: 400,
+        categoria: 2,
+      },
+      limite: 1,
+    });
+
+    expect(resultado).toHaveLength(1);
+    expect(resultado[0].recetaId).toBe(5);
+  });
+
+  it('mantiene las calorías desconocidas cuando no hay filtro nutricional', async () => {
+    prepararDatos([
+      receta(1, {
+        kcal_racion: null,
+        categorias: [],
+        ingredientes: [],
+      }),
+    ]);
+
+    const resultado = await obtenerRecomendaciones(7);
+
+    expect(resultado).toHaveLength(1);
+    expect(resultado[0].kcal_racion).toBeNull();
+  });
+
+  it('devuelve una lista vacía cuando el catálogo está vacío', async () => {
+    prepararDatos([]);
+
+    await expect(obtenerRecomendaciones(7)).resolves.toEqual([]);
+  });
+
+  it('propaga los errores de la base de datos', async () => {
+    const error = new Error('Fallo de conexión');
+    simulados.query.mockRejectedValueOnce(error);
+
+    await expect(obtenerRecomendaciones(7)).rejects.toBe(error);
+  });
+});
