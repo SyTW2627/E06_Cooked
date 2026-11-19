@@ -17,3 +17,16 @@ export interface FiltrosRecomendaciones {
   kcalMax?: number;
   categoria?: number;
 }
+
+export interface Chip {
+  id: string;
+  texto: string;
+  filtros?: FiltrosRecomendaciones;
+  filtroLocal?: (r: Recomendacion) => boolean;
+}
+
+export interface FilaCategoria {
+  categoriaId: number;
+  nombre: string;
+  recomendaciones: Recomendacion[];
+}

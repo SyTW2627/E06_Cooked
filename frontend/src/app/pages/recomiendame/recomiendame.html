@@ -1,1 +1,105 @@
-<p>recomiendame works!</p>
+<app-navbar />
+
+<main class="recomiendame">
+
+  <header class="cabecera">
+    <div class="cabecera__texto">
+      <h1 class="titulo">Tenemos estas recetas para ti</h1>
+      <p id="apetece-titulo" class="apetece__titulo">
+        HOY ME APETECE…
+        <span>Dime cómo te sientes hoy y adaptaré tus recomendaciones:</span>
+      </p>
+    </div>
+
+    <app-search (searchEvent)="buscar($event)" />
+  </header>
+
+  <section class="apetece" aria-labelledby="apetece-titulo">
+    <div class="chips" role="group" aria-label="Filtros rápidos">
+      @for (chip of chips; track chip.id) {
+        <button
+          type="button"
+          class="chip"
+          [class.chip--activo]="chipActivo() === chip.id"
+          [attr.aria-pressed]="chipActivo() === chip.id"
+          (click)="alternarChip(chip.id)"
+        >
+          {{ chip.texto }}
+        </button>
+      }
+    </div>
+  </section>
+
+  @if (cargando()) {
+    <p class="estado" role="status">Buscando recetas para ti…</p>
+  } @else if (error()) {
+    <div class="estado estado--error" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="boton-secundario" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else {
+    <!-- Fila principal -->
+    @if (recomendaciones().length === 0) {
+      <p class="estado">
+        No hemos encontrado recetas con este filtro. Prueba con otro.
+      </p>
+    } @else {
+      <div class="fila">
+        @for (r of recomendaciones(); track r.recetaId) {
+          <ng-container *ngTemplateOutlet="tarjeta; context: { $implicit: r }" />
+        }
+      </div>
+    }
+
+    <!-- Una fila por cada categoría favorita del usuario -->
+    @for (fila of filas(); track fila.categoriaId) {
+      <section class="seccion" [attr.aria-labelledby]="'fila-' + fila.categoriaId">
+        <h2 class="seccion__titulo" [id]="'fila-' + fila.categoriaId">
+          Tus preferencias: {{ fila.nombre }}
+        </h2>
+        <div class="fila">
+          @for (r of fila.recomendaciones; track r.recetaId) {
+            <ng-container *ngTemplateOutlet="tarjeta; context: { $implicit: r }" />
+          }
+        </div>
+      </section>
+    }
+  }
+</main>
+
+<!-- Plantilla de tarjeta: se escribe una vez y se usa en todas las filas -->
+<ng-template #tarjeta let-r>
+  <article class="tarjeta">
+    <div class="tarjeta__imagen">
+      <img
+        [src]="r.imagen_url ?? imagenPorDefecto"
+        [alt]="r.titulo"
+        loading="lazy"
+        (error)="onImagenError($event)"
+      />
+      @if (r.motivo) {
+        <span class="tarjeta__motivo">{{ r.motivo }}</span>
+      }
+    </div>
+
+    <h3 class="tarjeta__titulo">{{ r.titulo }}</h3>
+
+    <p class="tarjeta__datos">
+      @if (r.tiempo_preparacion_min !== null) {
+        {{ r.tiempo_preparacion_min }} min ·
+      }
+      @if (r.dificultad !== null) {
+        {{ r.dificultad }} ·
+      }
+      @if (r.num_resenas > 0) {
+        ★ {{ r.valoracion_media.toFixed(1).replace('.', ',') }}
+      } @else {
+        Nueva
+      }
+    </p>
+
+    <button type="button" class="tarjeta__boton" (click)="onVerReceta(r.recetaId)">
+      Ver receta →
+    </button>
+  </article>
+</ng-template>
