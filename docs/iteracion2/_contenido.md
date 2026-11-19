@@ -223,8 +223,16 @@ información mostrada en el perfil.
 | Consultar estadísticas | Mostrar los recuentos correspondientes a la actividad del usuario. | Se mostraron los recuentos de recetas publicadas, amistades aceptadas y reseñas. |
 | Consultar recetas publicadas | Abrir el catálogo filtrado por el autor. | El enlace abrió el catálogo con el filtro del usuario correspondiente. |
 | Consultar reseñas propias | Mostrar las reseñas del usuario y permitir acceder a la receta. | Se mostraron las reseñas propias y los enlaces permitieron abrir las recetas correspondientes. |
+| Autenticación con Google | El usuario puede entrar con la cuenta de Google. |Se comprobó a través del botón en la página login que nos podemos autenticar correctamente, luego en la sección de perfil se comprueba que se pone la foto de la cuenta de Google, así como el nombre, y un nombre usuario. |
+| Recuperación de contraseña por correo | El usuario obtiene un enlace para cambiar la contraseña. | El usuario accede a un enlace proporcionado para poder cambiar su contraseña. |
+| Crear estilos y componentes compartidos | Podemos tener componentes compartidos para usar en distintas páginas. | Los componentes aparecen correctamente en las páginas donde se los usa. |
+| Adaptar la estructura al móvil | Se ve bien la página en distintos formatos. | Se comprueba que cambiando el tamaño de las páginas la estructura responsive funciona adecuadamente. |
+| Unificar mensajes de carga, error y ausencia de resultados | Cualquier función tiene los mensajes adecuados. | Se comprobó el código hecho hasta la fecha verificando que los mensajes estén correctamente y no faltase alguno. |
+| Barra de búsqueda de la pantalla inicial | El componente de barra de búsqueda le da al usuario la o las recetas que quiere buscar, si solo hay una coincidencia te lleva a la ficha de la receta, si hay varias lleva a /recetas y salen todas las coincidencias. | Se comprobó usando palabras que pueden estar o no en distintas recetas para ver los resultados correctos. |
+| Receta por defecto del día y botón para verla | Se ve correctamente la receta del día con sus datos | Se comprueba cambiando el id de la receta para asegurarse que para cualquiera se ven correcto los datos, de esa forma nos aseguramos que uando el algoritmo recomendador esté implementado el resultado será el adecuado. |
+| Crear las rutas del resto de páginas | Se puede navegar a todas las páginas que se pretenden tener. | Desde el inicio podemos navegar a cualquier página aunque algunas no estén implementadas en este momento. |
 
-<!-- Ismael y Gonzalo: añadir las comprobaciones de sus funcionalidades. -->
+<!-- Ismael: añadir las comprobaciones de sus funcionalidades. -->
 
 
 
