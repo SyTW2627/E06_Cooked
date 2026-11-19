@@ -24,6 +24,21 @@ export class RecetasService {
     return this.http.post<{ id: number }>('/api/recetas', receta, { headers });
   }
   
+  editar(id: number, receta: NuevaReceta): Observable<{ id: number }> {
+    const token = localStorage.getItem('token');
+    let headers = new HttpHeaders();
+
+    if (token) {
+      headers = headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    return this.http.put<{ id: number }>(
+      `/api/recetas/${id}`,
+      receta,
+      { headers }
+    );
+  }
+
   subirImagen(id: number, archivo: File) {
     const formulario = new FormData();
     formulario.append('imagen', archivo);

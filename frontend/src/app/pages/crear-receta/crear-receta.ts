@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Navbar } from '../../components/navbar/navbar';
 import { Categoria } from '../../models/catalogo';
 import { CategoriasService } from '../../services/categorias.service';
@@ -23,6 +23,10 @@ export class CrearReceta implements OnInit, OnDestroy {
   private router = inject(Router);
   private recetasService = inject(RecetasService);
   private categoriasService = inject(CategoriasService);
+  private route = inject(ActivatedRoute);
+
+  idEdicion: number | null = null;
+  edicionCargada = signal(false);
 
   haySesion = signal(false);
   categorias = signal<Categoria[]>([]);
@@ -62,6 +66,44 @@ export class CrearReceta implements OnInit, OnDestroy {
       next: (lista) => this.categorias.set(lista),
       error: () => this.categorias.set([]),
     });
+
+
+    const id = this.route.snapshot.paramMap.get('id');
+
+    if (id !== null) {
+      this.idEdicion = Number(id);
+
+      this.recetasService.obtener(this.idEdicion).subscribe({
+        next: receta => {
+          this.titulo.set(receta.titulo);
+          this.descripcion.set(receta.descripcion ?? '');
+          this.raciones.set(String(receta.raciones));
+          this.tiempo.set(String(receta.tiempo_preparacion_min));
+          this.dificultad.set(receta.dificultad);
+
+          this.categoriasElegidas.set(
+            receta.categorias.map(c => Number(c.id))
+          );
+
+          this.pasos.set(
+            receta.pasos.map(p => p.instruccion)
+          );
+
+          this.ingredientes.set(
+            receta.ingredientes.map(i => ({
+              nombre: i.nombre,
+              cantidad: i.cantidad === null ? '' : String(i.cantidad),
+              unidad: i.unidad ?? '',
+            }))
+          );
+
+          this.edicionCargada.set(true);
+        },
+        error: () => {
+          this.error.set('No se pudo cargar la receta para editarla.');
+        },
+      });
+    }
   }
 
   ngOnDestroy(): void {
@@ -184,7 +226,11 @@ export class CrearReceta implements OnInit, OnDestroy {
       if (!(cantidad > 0) || cantidad > 99999999) {
         return this.fallo(`La cantidad de «${nombre}» debe ser un número mayor que 0.`);
       }
-      ingredientes.push({ nombre, cantidad, unidad: f.unidad });
+      ingredientes.push({
+        nombre,
+        cantidad,
+        unidad: f.unidad || null,
+      });
     }
 
     return {
@@ -201,9 +247,14 @@ export class CrearReceta implements OnInit, OnDestroy {
 
   enviar(): void {
     this.error.set('');
-
+    if (
+      this.enviando() ||
+      (this.idEdicion !== null && !this.edicionCargada())
+    ) {
+      return;
+    }
     const idCreada = this.recetaCreadaId();
-    if (idCreada !== null) {
+    if (idCreada !== null && this.idEdicion === null) {
       this.subirImagenYAbrir(idCreada);
       return;
     }
@@ -212,7 +263,11 @@ export class CrearReceta implements OnInit, OnDestroy {
     if (receta === null) return;
 
     this.enviando.set(true);
-    this.recetasService.crear(receta).subscribe({
+    const peticion = this.idEdicion === null
+      ? this.recetasService.crear(receta)
+      : this.recetasService.editar(this.idEdicion, receta);
+
+    peticion.subscribe({
       next: (respuesta) => {
         this.recetaCreadaId.set(respuesta.id);
         this.subirImagenYAbrir(respuesta.id);

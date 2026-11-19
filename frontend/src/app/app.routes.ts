@@ -21,6 +21,7 @@ export const routes: Routes = [
   { path: 'home', component: Home, title: 'Inicio | Cooked' },
   { path: 'recetas', component: Catalogo, title: 'Recetas | Cooked' },
   { path: 'recetas/nueva', component: CrearReceta, canActivate: [authGuard], title: 'Nueva Receta | Cooked'},
+  {path: 'recetas/:id/editar',component: CrearReceta, canActivate: [authGuard],title: 'Editar receta | Cooked',},
   { path: 'recetas/:id', component: RecetaDetalle, title: 'Receta | Cooked' },
   { path: 'perfil', component: Perfil, canActivate: [authGuard], title: 'Mi perfil | Cooked' },
   { path: 'registro', component: Registro, title: 'Registro | Cooked' },

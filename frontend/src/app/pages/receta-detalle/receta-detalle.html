@@ -44,7 +44,18 @@
       <!-- Columna derecha: datos, ingredientes y preparación -->
       <div class="receta__columna">
         <header class="receta__resumen">
-          <h1>{{ r.titulo }}</h1>
+          <div class="receta__cabecera">
+            <h1>{{ r.titulo }}</h1>
+
+            @if (esAutor()) {
+              <a
+                class="receta__editar"
+                [routerLink]="['/recetas', r.id, 'editar']"
+              >
+                Editar receta
+              </a>
+            }
+          </div>
           <p class="receta__autor">
             @if (r.autor.avatar_url) {
               <img
