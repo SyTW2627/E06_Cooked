@@ -203,7 +203,34 @@ el parámetro `returnUrl`.
 
 ## Funcionalidades implementadas: interfaz y navegación
 
-<!-- Gonzalo: completar, incluyendo Google y recuperación de contraseña. -->
+- **Autenticación con Google:** Se incorporó otra forma de iniciar sesión, con la cuanta de Google del usuario, así no hace lafta que introduzca contraseña.
+
+![Visualización actual del login - Pantalla de login.](imagenes/InicioGoogle.png){#fig-pantalla-Google width=100%}
+
+- **Recuperación de contraseña por correo:** Cuando en la pantalla anterior un usuario le da a "¿Olvidaste tu contraseña?" le lleva a una página para proporcionar su correo y se le manda el enlace que le lleva a restablecer la contraseña. De momento el enlace para restablerla sale en la terminal del backend.
+
+![Visualización actual de recuperar contraseña.](imagenes/recuperar_password.png){#fig-pantalla-recuperar width=100%}
+
+![Visualización actual de restablecer contraseña.](imagenes/restablecer.png){#fig-pantalla-restablecer width=100%}
+
+- **Crear estilos y componentes compartidos:** Algunos elementos que vamos a tener en diferentes pantallas se han agrupado en una carpeta de componentes, para que no se tengasn que hacer desde cero cada vez, des esta forma hacemos que la ejecución del proyecto sea más eficiente.
+
+![Componentes creados.](imagenes/componentes.png){#fig-distintos--componentes width=100%}
+
+- **Adaptar la estructura al móvil:** Se ha adaptado las diferentes páginas para ser usadas correctamente con diferentes resoluciones de pantalla mediante la estructura responsive.
+
+![Visualización de diseño responsive en home.](imagenes/responsive.png){#fig-ejemplo-responsive width=100%}
+
+- **Unificar los mensajes de carga, error y ausencia de resultados:** Esta tarea ha conssistido básicamente en revisar el código hecho hasta ahora e ir viendo que todo esá adecuado, que se indican errores cuando hace falta, sue los resultados que se devuelven son los correctos y que los mensajes son los adecuados.
+
+- **Barra de búsqueda de la pantalla inicial:** Se hizo funcional la barra de búsqueda, donde el usuario puede buscar una receta por nombre. Si hay uan coincidencia lleva al usuario a la ficha de la receta para que la consulte, y si hay varias lleva a la página de recetas y saldrán las diferentes recetas que haya con nombres parecidos, para que ahí el usuario elija cuál quiere.
+
+![Visualización de home.](imagenes/home.png){#fig-pantalla-home width=100%}
+
+
+- **Receta por defecto del día y botón para verla:** En la página de inicio que se ve en la imagen de arriba se puede ver como hay una sección en la que se presenta una "Receta del día", donde a partir del sprint siguiente una vez esté implementado el algoritmo recomendador, se la mostrará al usuario una receta destacada en base a sus preferencias. De momento lo que se ha hecho es poner una receta estática, de modo que implementar el algoritmo ahí pueda ser de una forma sencilla puesto que ya tenemos la estructura.
+
+- **Crear las rutas del resto de páginas:** Consiste en crear y asegurarse de que todos los botones que deben de llevar a alguna página lo hagan. Se crearon todas las ṕaginas en las que consistirá el proyecto y se conectaron todas en el frontend, aunque algunas de ellas no estén funcionales de momento, pero de esta forma tenemos una mayor perspectiva del proyecto. 
 
 
 # Verificación y resultados
