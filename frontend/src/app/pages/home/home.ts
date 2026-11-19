@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { switchMap, of, catchError } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { Search } from '../../components/search/search';
 import { RecipeCard } from '../../components/recipecard/recipecard';
@@ -7,9 +8,7 @@ import { ProgressBar } from '../../components/progressbar/progressbar';
 import { RecetasService } from '../../services/recetas.service';
 import { Receta } from '../../models/receta';
 import { AuthService } from '../../services/auth.service';
-
-// Cuando tengamos el algoritmo se pondria quí el id de la receta que se recomiende
-const RECETA_DEL_DIA_ID = 4;
+import { RecomendacionesService } from '../../services/recomendaciones.services';
 
 @Component({
   imports: [RouterLink, Navbar, Search, RecipeCard, ProgressBar],
@@ -21,6 +20,7 @@ export class Home implements OnInit {
   private router = inject(Router);
   private recetasService = inject(RecetasService);
   private authService = inject(AuthService);
+  private recomendacionesService = inject(RecomendacionesService);
 
   nombreUsuario = this.authService.usuarioActual()?.nombre_visible ?? 'Invitado';
 
@@ -33,8 +33,31 @@ export class Home implements OnInit {
   buscando = signal(false);
   errorBusqueda = signal('');
 
+  private mejorValorada() {
+    return this.recetasService
+      .listar({ q: '', categorias: [], tiempoMax: '', pagina: 1 })
+      .pipe(
+        switchMap((pagina) =>
+          pagina.items.length > 0
+            ? this.recetasService.obtener(pagina.items[0].id)
+            : of(null)
+        ),
+      );
+  }
+
   ngOnInit(): void {
-    this.recetasService.obtener(RECETA_DEL_DIA_ID).subscribe({
+    const receta = this.authService.sesionActiva()
+      ? this.recomendacionesService.obtener({ limite: 1 }).pipe(
+          catchError(() => of([])),
+          switchMap((lista) =>
+            lista.length > 0
+              ? this.recetasService.obtener(lista[0].recetaId)
+              : this.mejorValorada()
+          ),
+        )
+      : this.mejorValorada();
+
+    receta.subscribe({
       next: (receta) => {
         this.recetaDelDia.set(receta);
         this.cargandoRecetaDelDia.set(false);
