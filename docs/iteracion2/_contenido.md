@@ -240,7 +240,34 @@ el parámetro `returnUrl`.
 
 ## Funcionalidades implementadas: interfaz y navegación
 
-<!-- Gonzalo: completar, incluyendo Google y recuperación de contraseña. -->
+- **Autenticación con Google:** Se incorporó otra forma de iniciar sesión, con la cuanta de Google del usuario, así no hace lafta que introduzca contraseña.
+
+![Visualización actual del login - Pantalla de login.](imagenes/InicioGoogle.png){#fig-pantalla-Google width=100%}
+
+- **Recuperación de contraseña por correo:** Cuando en la pantalla anterior un usuario le da a "¿Olvidaste tu contraseña?" le lleva a una página para proporcionar su correo y se le manda el enlace que le lleva a restablecer la contraseña. De momento el enlace para restablerla sale en la terminal del backend.
+
+![Visualización actual de recuperar contraseña.](imagenes/recuperar_password.png){#fig-pantalla-recuperar width=100%}
+
+![Visualización actual de restablecer contraseña.](imagenes/restablecer.png){#fig-pantalla-restablecer width=100%}
+
+- **Crear estilos y componentes compartidos:** Algunos elementos que vamos a tener en diferentes pantallas se han agrupado en una carpeta de componentes, para que no se tengasn que hacer desde cero cada vez, des esta forma hacemos que la ejecución del proyecto sea más eficiente.
+
+![Componentes creados.](imagenes/componentes.png){#fig-distintos--componentes width=100%}
+
+- **Adaptar la estructura al móvil:** Se ha adaptado las diferentes páginas para ser usadas correctamente con diferentes resoluciones de pantalla mediante la estructura responsive.
+
+![Visualización de diseño responsive en home.](imagenes/responsive.png){#fig-ejemplo-responsive width=100%}
+
+- **Unificar los mensajes de carga, error y ausencia de resultados:** Esta tarea ha conssistido básicamente en revisar el código hecho hasta ahora e ir viendo que todo esá adecuado, que se indican errores cuando hace falta, sue los resultados que se devuelven son los correctos y que los mensajes son los adecuados.
+
+- **Barra de búsqueda de la pantalla inicial:** Se hizo funcional la barra de búsqueda, donde el usuario puede buscar una receta por nombre. Si hay uan coincidencia lleva al usuario a la ficha de la receta para que la consulte, y si hay varias lleva a la página de recetas y saldrán las diferentes recetas que haya con nombres parecidos, para que ahí el usuario elija cuál quiere.
+
+![Visualización de home.](imagenes/home.png){#fig-pantalla-home width=100%}
+
+
+- **Receta por defecto del día y botón para verla:** En la página de inicio que se ve en la imagen de arriba se puede ver como hay una sección en la que se presenta una "Receta del día", donde a partir del sprint siguiente una vez esté implementado el algoritmo recomendador, se la mostrará al usuario una receta destacada en base a sus preferencias. De momento lo que se ha hecho es poner una receta estática, de modo que implementar el algoritmo ahí pueda ser de una forma sencilla puesto que ya tenemos la estructura.
+
+- **Crear las rutas del resto de páginas:** Consiste en crear y asegurarse de que todos los botones que deben de llevar a alguna página lo hagan. Se crearon todas las ṕaginas en las que consistirá el proyecto y se conectaron todas en el frontend, aunque algunas de ellas no estén funcionales de momento, pero de esta forma tenemos una mayor perspectiva del proyecto. 
 
 
 # Verificación y resultados
@@ -260,6 +287,16 @@ información mostrada en el perfil.
 | Consultar estadísticas | Mostrar los recuentos correspondientes a la actividad del usuario. | Se mostraron los recuentos de recetas publicadas, amistades aceptadas y reseñas. |
 | Consultar recetas publicadas | Abrir el catálogo filtrado por el autor. | El enlace abrió el catálogo con el filtro del usuario correspondiente. |
 | Consultar reseñas propias | Mostrar las reseñas del usuario y permitir acceder a la receta. | Se mostraron las reseñas propias y los enlaces permitieron abrir las recetas correspondientes. |
+| Autenticación con Google | El usuario puede entrar con la cuenta de Google. |Se comprobó a través del botón en la página login que nos podemos autenticar correctamente, luego en la sección de perfil se comprueba que se pone la foto de la cuenta de Google, así como el nombre, y un nombre usuario. |
+| Recuperación de contraseña por correo | El usuario obtiene un enlace para cambiar la contraseña. | El usuario accede a un enlace proporcionado para poder cambiar su contraseña. |
+| Crear estilos y componentes compartidos | Podemos tener componentes compartidos para usar en distintas páginas. | Los componentes aparecen correctamente en las páginas donde se los usa. |
+| Adaptar la estructura al móvil | Se ve bien la página en distintos formatos. | Se comprueba que cambiando el tamaño de las páginas la estructura responsive funciona adecuadamente. |
+| Unificar mensajes de carga, error y ausencia de resultados | Cualquier función tiene los mensajes adecuados. | Se comprobó el código hecho hasta la fecha verificando que los mensajes estén correctamente y no faltase alguno. |
+| Barra de búsqueda de la pantalla inicial | El componente de barra de búsqueda le da al usuario la o las recetas que quiere buscar, si solo hay una coincidencia te lleva a la ficha de la receta, si hay varias lleva a /recetas y salen todas las coincidencias. | Se comprobó usando palabras que pueden estar o no en distintas recetas para ver los resultados correctos. |
+| Receta por defecto del día y botón para verla | Se ve correctamente la receta del día con sus datos | Se comprueba cambiando el id de la receta para asegurarse que para cualquiera se ven correcto los datos, de esa forma nos aseguramos que uando el algoritmo recomendador esté implementado el resultado será el adecuado. |
+| Crear las rutas del resto de páginas | Se puede navegar a todas las páginas que se pretenden tener. | Desde el inicio podemos navegar a cualquier página aunque algunas no estén implementadas en este momento. |
+
+
 
 Las funcionalidades de recetas se comprobaron mediante peticiones a la API usando POSTMAN y pruebas
 manuales desde la interfaz. Se revisaron la creación y la consulta de recetas, las
@@ -275,7 +312,18 @@ reseñas, el registro de ingredientes y el cálculo nutricional.
 | Formulario receta: ingrediente existente | No crear un duplicado. | No se creó un duplicado ni recalculó su nutrición. |
 | Formulario receta: calcular la nutrición de una receta | Guardar los valores en la receta. | Los valores se calcularon y se mostraron en la ficha. |
 
-<!--Gonzalo: añadir las comprobaciones de sus funcionalidades. -->
+Las funcionalidades para la interfaz se probaron usando la app para las cosas de interfaz, y mediante Postman como también como si fuésemos usuarios se probó la nueva forma de autenticación o el recuperar contraseña.
+
+| Comprobación | Resultado esperado | Resultado obtenido |
+|---|---|---|
+| Autenticación con Google | El usuario puede entrar con la cuenta de Google. |Se comprobó a través del botón en la página login que nos podemos autenticar correctamente, luego en la sección de perfil se comprueba que se pone la foto de la cuenta de Google, así como el nombre, y un nombre usuario. |
+| Recuperación de contraseña por correo | El usuario obtiene un enlace para cambiar la contraseña. | El usuario accede a un enlace proporcionado para poder cambiar su contraseña. |
+| Crear estilos y componentes compartidos | Podemos tener componentes compartidos para usar en distintas páginas. | Los componentes aparecen correctamente en las páginas donde se los usa. |
+| Adaptar la estructura al móvil | Se ve bien la página en distintos formatos. | Se comprueba que cambiando el tamaño de las páginas la estructura responsive funciona adecuadamente. |
+| Unificar mensajes de carga, error y ausencia de resultados | Cualquier función tiene los mensajes adecuados. | Se comprobó el código hecho hasta la fecha verificando que los mensajes estén correctamente y no faltase alguno. |
+| Barra de búsqueda de la pantalla inicial | El componente de barra de búsqueda le da al usuario la o las recetas que quiere buscar, si solo hay una coincidencia te lleva a la ficha de la receta, si hay varias lleva a /recetas y salen todas las coincidencias. | Se comprobó usando palabras que pueden estar o no en distintas recetas para ver los resultados correctos. |
+| Receta por defecto del día y botón para verla | Se ve correctamente la receta del día con sus datos | Se comprueba cambiando el id de la receta para asegurarse que para cualquiera se ven correcto los datos, de esa forma nos aseguramos que uando el algoritmo recomendador esté implementado el resultado será el adecuado. |
+| Crear las rutas del resto de páginas | Se puede navegar a todas las páginas que se pretenden tener. | Desde el inicio podemos navegar a cualquier página aunque algunas no estén implementadas en este momento. |
 
 
 # Análisis del rendimiento y comparación con el sprint anterior
