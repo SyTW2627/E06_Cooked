@@ -252,11 +252,11 @@ el parámetro `returnUrl`.
 
 - **Crear estilos y componentes compartidos:** Algunos elementos que vamos a tener en diferentes pantallas se han agrupado en una carpeta de componentes, para que no se tengasn que hacer desde cero cada vez, des esta forma hacemos que la ejecución del proyecto sea más eficiente.
 
-![Componentes creados.](imagenes/componentes.png){#fig-distintos--componentes width=100%}
+![Componentes creados.](imagenes/componentes.png){#fig-distintos--componentes width=30%}
 
 - **Adaptar la estructura al móvil:** Se ha adaptado las diferentes páginas para ser usadas correctamente con diferentes resoluciones de pantalla mediante la estructura responsive.
 
-![Visualización de diseño responsive en home.](imagenes/responsive.png){#fig-ejemplo-responsive width=100%}
+![Visualización de diseño responsive en home.](imagenes/responsive.png){#fig-ejemplo-responsive width=30%}
 
 - **Unificar los mensajes de carga, error y ausencia de resultados:** Esta tarea ha conssistido básicamente en revisar el código hecho hasta ahora e ir viendo que todo esá adecuado, que se indican errores cuando hace falta, sue los resultados que se devuelven son los correctos y que los mensajes son los adecuados.
 
