@@ -2,13 +2,21 @@ import { test, expect } from '@playwright/test';
 
 test('Inicia sesión', async ({ page }) => {
   await page.goto('http://localhost:4200/login');
-  await page.getByRole('textbox', { name: 'Correo electrónico' }).click();
-  await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('prueba@gmail.com');
-  await page.getByRole('textbox', { name: 'Contraseña' }).click();
-  await page.getByRole('textbox', { name: 'Contraseña' }).fill('pruebaregistro');
-  await page.getByRole('button', { name: 'Mostrar' }).click();
-  await page.getByRole('button', { name: 'Mostrar' }).click();
-  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+
+  await page.getByLabel('Correo electrónico', { exact: true })
+    .fill('prueba@gmail.com');
+
+  await page.getByLabel('Contraseña', { exact: true })
+    .fill('pruebaregistro');
+
+  await page.getByRole('button', { name: 'Mostrar', exact: true }).click();
+  await page.getByRole('button', { name: 'Ocultar', exact: true }).click();
+
+  await page.getByRole('button', {
+    name: 'Iniciar sesión',
+    exact: true,
+  }).click();
+
   await expect(page).toHaveURL('http://localhost:4200/');
 });
 
