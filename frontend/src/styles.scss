@@ -17,6 +17,17 @@ h3 {
   font-family: var(--fuente-titulos);
 }
 
-.green_background {
-  background-color: #b5ddc2;
+:host {
+  --morado: #4e2a47;
+  --morado-claro: #6a3d62;
+  --dorado: #c6a15b;
+  --malva: #b99baf;
+  --crema: #fbf5ec;
+  --beige: #f4ecdf;
+  --borde: #d9ccba;
+  --verde: #b9c99a;
+  --verde-borde: #8fa066;
+  --verde-oscuro: #33411f;
+  --texto-suave: #5c4a57;
+  --blanco:#fff;
 }
