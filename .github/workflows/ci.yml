@@ -1,0 +1,132 @@
+name: CI
+
+on: push
+
+jobs:
+  tests-unitarios:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Tests unitarios del backend
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+
+      - name: Tests unitarios del frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test -- --no-watch
+
+  tests-e2e:
+    needs: tests-unitarios
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: cooked
+          POSTGRES_PASSWORD: cooked_test
+          POSTGRES_DB: cooked_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cooked -d cooked_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Instalar cliente de PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Crear estructura de la base de datos
+        run: |
+          PGPASSWORD=cooked_test psql -v ON_ERROR_STOP=1 \
+            -h localhost -U cooked -d cooked_test \
+            -f database/schema.sql
+
+      - name: Insertar datos iniciales
+        run: |
+          PGPASSWORD=cooked_test psql -v ON_ERROR_STOP=1 \
+            -h localhost -U cooked -d cooked_test \
+            -f database/seed.sql
+
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: npm ci
+
+      - name: Instalar dependencias del frontend
+        working-directory: frontend
+        run: npm ci
+
+      - name: Crear .env del backend
+        working-directory: backend
+        run: |
+          cat > .env <<EOF
+          PORT=3000
+          PGHOST=localhost
+          PGPORT=5432
+          PGDATABASE=cooked_test
+          PGUSER=cooked
+          PGPASSWORD=cooked_test
+          NODE_ENV=test
+          JWT_SECRET=bd540fe4cd2030a3332bd5849f403a5c576fedb3dcdb8468c3ae109e4609270f
+          DEEPL_API_KEY=dummy
+          DEEPL_API_URL=https://api-free.deepl.com
+          USDA_API_KEY=dummy
+          GOOGLE_CLIENT_ID=dummy
+          FRONTEND_URL=http://localhost:4200
+          MAIL_FROM=cooked@example.com
+          SMTP_HOST=
+          SMTP_PORT=587
+          SMTP_USER=
+          SMTP_PASS=
+          EOF
+
+      - name: Arrancar backend
+        working-directory: backend
+        run: |
+          nohup npm start > /tmp/backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            nc -z localhost 3000 && exit 0
+            sleep 1
+          done
+          echo "El backend no arrancó"
+          cat /tmp/backend.log
+          exit 1
+
+      - name: Instalar navegadores de Playwright
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests end to end
+        working-directory: frontend
+        run: npx playwright test --project=chromium
+
+      - name: Mostrar log del backend
+        if: always()
+        run: cat /tmp/backend.log
