@@ -1,0 +1,11 @@
+INSERT INTO public.usuarios (
+    correo,
+    contrasena_hash,
+    nombre_usuario,
+    nombre_visible
+) VALUES (
+    'prueba@gmail.com',
+    '$argon2id$v=19$m=65536,p=4,t=3$2N4VHtQ9Le8rw0hjMrBKXg$/a9dLwo5Lmlem2Sv4BVjUe4or3E8mlbfYmxq6yKN6Fc',
+    'prueba',
+    'Prueba'
+);
