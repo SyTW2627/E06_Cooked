@@ -1,1 +1,192 @@
-<p>cocina-guiada works!</p>
+<app-navbar />
+
+<main class="cocina">
+  <nav class="cocina__ruta" aria-label="Ruta de navegación">
+    <a routerLink="/">Inicio</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Cocina guiada</span>
+  </nav>
+
+  <h1>Cocina guiada</h1>
+
+  @if (error()) {
+    <p class="cocina__error" role="alert">{{ error() }}</p>
+  }
+
+  @if (aviso()) {
+    <p class="cocina__aviso" role="status">{{ aviso() }}</p>
+  }
+
+  @if (cargando()) {
+    <p role="status">Cargando la preparación…</p>
+  } @else if (preparacion(); as p) {
+    <header class="cocina__cabecera">
+      <div>
+        <p class="cocina__etiqueta">Tu preparación</p>
+        <h2>{{ p.titulo }}</h2>
+        <p>
+          {{ p.raciones }} raciones ·
+          {{
+            p.estado === 'en_curso' ? 'En curso'
+            : p.estado === 'pausada' ? 'Pausada'
+            : p.estado === 'finalizada' ? 'Finalizada'
+            : 'Abandonada'
+          }}
+        </p>
+      </div>
+
+      @if (p.receta_id !== null) {
+        <a [routerLink]="['/recetas', p.receta_id]">
+          Ver receta original
+        </a>
+      }
+    </header>
+
+    @if (p.estado === 'en_curso' || p.estado === 'pausada') {
+      <form
+        class="cocina__raciones"
+        (submit)="guardarRaciones($event)"
+        novalidate
+      >
+        <label for="raciones">Número de raciones</label>
+
+        <div class="cocina__controles">
+          <input
+            #campoRaciones
+            id="raciones"
+            type="number"
+            min="1"
+            max="100"
+            step="1"
+            [value]="raciones()"
+            [disabled]="guardando()"
+            (input)="raciones.set(campoRaciones.value)"
+          />
+
+          <button type="submit" [disabled]="guardando()">
+            {{ guardando() ? 'Guardando…' : 'Actualizar raciones' }}
+          </button>
+        </div>
+
+        <p class="cocina__ayuda">
+          Las cantidades se actualizarán al guardar.
+          Los tiempos no cambian automáticamente.
+        </p>
+      </form>
+    }
+
+    <div class="cocina__columnas">
+      <section class="cocina__tarjeta">
+        <h2>Ingredientes</h2>
+        <p class="cocina__ayuda">
+          Cantidades orientativas para {{ p.raciones }} raciones.
+        </p>
+
+        <ul class="cocina__ingredientes">
+          @for (ingrediente of p.ingredientes; track ingrediente.id) {
+            <li>
+              <span>{{ ingrediente.nombre }}</span>
+              <strong>
+                {{ mostrarCantidad(ingrediente.cantidad) }}
+                @if (ingrediente.cantidad !== null) {
+                  {{ ingrediente.unidad }}
+                }
+              </strong>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="cocina__tarjeta">
+        <h2>Pasos de la receta</h2>
+
+        <ol class="cocina__pasos">
+          @for (paso of p.pasos; track paso.id) {
+            <li [class.cocina__paso--actual]="paso.numero === p.paso_actual">
+              <span class="cocina__numero">{{ paso.numero }}</span>
+
+              <div>
+                @if (paso.numero === p.paso_actual) {
+                  <strong class="cocina__etiqueta">Paso actual</strong>
+                }
+
+                <p>{{ paso.instruccion }}</p>
+
+                @if (paso.temporizador_segundos !== null) {
+                  <small>
+                    Tiempo propuesto:
+                    {{ paso.temporizador_segundos / 60 }} min
+                  </small>
+                }
+              </div>
+            </li>
+          }
+        </ol>
+      </section>
+    </div>
+  } @else if (receta(); as r) {
+    <section class="cocina__tarjeta">
+      <p class="cocina__etiqueta">Antes de comenzar</p>
+      <h2>{{ r.titulo }}</h2>
+
+      <label for="raciones-iniciales">¿Para cuántas personas cocinarás?</label>
+
+      <div class="cocina__controles">
+        <input
+          #campoInicial
+          id="raciones-iniciales"
+          type="number"
+          min="1"
+          max="100"
+          step="1"
+          [value]="raciones()"
+          [disabled]="guardando()"
+          (input)="raciones.set(campoInicial.value)"
+        />
+      </div>
+
+      <p class="cocina__ayuda">
+        Las cantidades se ajustan a las raciones.
+        Revisa los tiempos y la capacidad del recipiente.
+      </p>
+
+      <h3>Ingredientes ajustados</h3>
+
+      <ul class="cocina__ingredientes">
+        @for (ingrediente of r.ingredientes; track ingrediente.id) {
+          <li>
+            <span>{{ ingrediente.nombre }}</span>
+            <strong>
+              {{
+                mostrarCantidad(
+                  cantidadAjustada(ingrediente.cantidad, r.raciones)
+                )
+              }}
+              @if (ingrediente.cantidad !== null) {
+                {{ ingrediente.unidad }}
+              }
+            </strong>
+          </li>
+        }
+      </ul>
+
+      <div class="cocina__acciones">
+        <button
+          type="button"
+          [disabled]="guardando()"
+          (click)="iniciar()"
+        >
+          {{ guardando() ? 'Iniciando…' : 'Comenzar preparación' }}
+        </button>
+
+        <a [routerLink]="['/recetas', r.id]">Volver a la receta</a>
+      </div>
+    </section>
+  } @else if (!error()) {
+    <section class="cocina__tarjeta">
+      <h2>¿Qué vas a cocinar?</h2>
+      <p>Elige una receta para comenzar una preparación.</p>
+      <a routerLink="/recetas">Explorar recetas</a>
+    </section>
+  }
+</main>

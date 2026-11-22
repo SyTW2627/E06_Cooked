@@ -91,6 +91,13 @@
         }
 
         <div class="receta__guardar">
+          <a
+            class="receta__cocinar"
+            routerLink="/cocina-guiada"
+            [queryParams]="{ receta: r.id }"
+          >
+            Cocinar esta receta
+          </a>  
           <button
             type="button"
             class="receta__boton-guardar"

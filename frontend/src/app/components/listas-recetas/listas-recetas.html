@@ -91,6 +91,13 @@
             </p>
 
             <div class="biblioteca__acciones">
+              <a
+                class="biblioteca__boton biblioteca__cocinar"
+                routerLink="/cocina-guiada"
+                [queryParams]="{ receta: receta.id }"
+              >
+                Cocinar / continuar
+              </a>
               <div class="biblioteca__campo">
                 <label [for]="'estado-receta-' + receta.id">
                   Estado

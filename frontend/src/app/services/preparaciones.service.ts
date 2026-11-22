@@ -1,0 +1,63 @@
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { RespuestaPreparacion } from '../models/preparacion';
+
+@Injectable({ providedIn: 'root' })
+export class PreparacionesService {
+  private http = inject(HttpClient);
+
+  private opciones() {
+    const token = localStorage.getItem('token');
+    let headers = new HttpHeaders();
+
+    if (token) {
+      headers = headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    return { headers };
+  }
+
+  iniciar(
+    recetaId: number,
+    raciones: number
+  ): Observable<RespuestaPreparacion> {
+    return this.http.post<RespuestaPreparacion>(
+      '/api/preparaciones',
+      {
+        receta_id: recetaId,
+        raciones,
+      },
+      this.opciones()
+    );
+  }
+
+  obtener(id: number): Observable<RespuestaPreparacion> {
+    return this.http.get<RespuestaPreparacion>(
+      `/api/preparaciones/${id}`,
+      this.opciones()
+    );
+  }
+
+  cambiarRaciones(
+    id: number,
+    raciones: number
+  ): Observable<RespuestaPreparacion> {
+    return this.http.patch<RespuestaPreparacion>(
+      `/api/preparaciones/${id}/raciones`,
+      { raciones },
+      this.opciones()
+    );
+  }
+
+  buscarPendiente(
+    recetaId: number
+  ): Observable<{ preparacion: { id: number } | null }> {
+    return this.http.get<{
+      preparacion: { id: number } | null;
+    }>(
+      `/api/preparaciones/pendiente/${recetaId}`,
+      this.opciones()
+    );
+  }
+}
