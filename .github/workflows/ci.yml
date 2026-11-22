@@ -94,7 +94,7 @@ jobs:
           PGUSER=cooked
           PGPASSWORD=cooked_test
           NODE_ENV=test
-          JWT_SECRET=secreto-solo-para-ci
+          JWT_SECRET=bd540fe4cd2030a3332bd5849f403a5c576fedb3dcdb8468c3ae109e4609270f
           DEEPL_API_KEY=dummy
           DEEPL_API_URL=https://api-free.deepl.com
           USDA_API_KEY=dummy
