@@ -1,3 +1,4 @@
+
 import { test, expect } from '@playwright/test';
 
 test('Inicia sesión', async ({ page }) => {
@@ -44,6 +45,8 @@ test('Desde login se puede ir a recuperar contraseña', async ({ page }) => {
 });
 
 test('El botón de Google abre el popup de Google', async ({ page }) => {
+  test.skip(!!process.env['CI'], 'Depende de Google; se prueba solo en local');
+  
   await page.goto('http://localhost:4200/login');
 
   const popupPromise = page.waitForEvent('popup');

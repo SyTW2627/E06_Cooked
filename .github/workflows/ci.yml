@@ -69,6 +69,16 @@ jobs:
             -h localhost -U cooked -d cooked_test \
             -f database/schema.sql
 
+            - name: Cargar datos de referencia
+        run: |
+          PGPASSWORD=cooked_test psql -v ON_ERROR_STOP=1 \
+            -h localhost -U cooked -d cooked_test <<'SQL'
+          \copy categorias (id, nombre) FROM 'database/ref_categorias.csv' WITH (FORMAT csv, HEADER true)
+          \copy ingredientes (id, nombre, kcal_100g, gramos_por_unidad) FROM 'database/ref_ingredientes.csv' WITH (FORMAT csv, HEADER true)
+          SELECT setval(pg_get_serial_sequence('categorias', 'id'), (SELECT max(id) FROM categorias));
+          SELECT setval(pg_get_serial_sequence('ingredientes', 'id'), (SELECT max(id) FROM ingredientes));
+          SQL
+
       - name: Insertar datos iniciales
         run: |
           PGPASSWORD=cooked_test psql -v ON_ERROR_STOP=1 \

@@ -7,7 +7,7 @@ INSERT INTO public.usuarios (
     'prueba@gmail.com',
     '$argon2id$v=19$m=65536,p=4,t=3$2N4VHtQ9Le8rw0hjMrBKXg$/a9dLwo5Lmlem2Sv4BVjUe4or3E8mlbfYmxq6yKN6Fc',
     'prueba',
-    'Prueba'
+    'TestR'
 );
 
 INSERT INTO public.usuarios (
