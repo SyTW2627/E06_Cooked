@@ -22,11 +22,24 @@ INSERT INTO public.usuarios (
     'Test'
 );
 
-INSERT INTO public.recetas VALUES
-  (1, 'Salmón al horno', 'Lomos de salmón al horno con limón.', NULL, 2, 25, 'media', 0.00, 0, now(), now()),
-  (1, 'Arroz cremoso con setas', 'Un plato cremoso y reconfortante para cualquier día de la semana.', NULL, 2, 30, 'facil', 0.00, 0, now(), now()),
-  (2, 'Tortilla de espinacas', 'Tortilla española jugosa con espinacas y cebolla', NULL, 2, 15, 'facil', 0.00, 0, now(), now()),
-  (1, 'Pasta al pesto', 'Pasta con salsa de albahaca, piñones y parmesano.', NULL, 2, 25, 'facil', 0.00, 0, now(), now()),
-  (1, 'Crema de calabaza', 'Crema suave de calabaza con un toque de nata.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
-
+INSERT INTO public.recetas (
+    id,
+    autor_id,
+    titulo,
+    descripcion,
+    imagen_url,
+    raciones,
+    tiempo_preparacion_min,
+    dificultad,
+    valoracion_media,
+    num_resenas,
+    creado_en,
+    actualizado_en
+) VALUES
+    (1, 1, 'Salmón al horno', 'Lomos de salmón al horno con limón.', NULL, 2, 25, 'media', 0.00, 0, now(), now()),
+    (2, 1, 'Arroz cremoso con setas', 'Un plato cremoso y reconfortante para cualquier día de la semana.', NULL, 2, 30, 'facil', 0.00, 0, now(), now()),
+    (3, 2, 'Tortilla de espinacas', 'Tortilla española jugosa con espinacas y cebolla.', NULL, 2, 15, 'facil', 0.00, 0, now(), now()),
+    (4, 1, 'Pasta al pesto', 'Pasta con salsa de albahaca, piñones y parmesano.', NULL, 2, 25, 'facil', 0.00, 0, now(), now()),
+    (5, 1, 'Crema de calabaza', 'Crema suave de calabaza con un toque de nata.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
+    
 SELECT setval(pg_get_serial_sequence('public.recetas', 'id'), (SELECT max(id) FROM public.recetas));
