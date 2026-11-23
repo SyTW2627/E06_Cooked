@@ -34,9 +34,77 @@ function recetaValida({ titulo, raciones, tiempo_preparacion_min, dificultad, pa
   if (!Array.isArray(pasos) || pasos.length === 0 || pasos.length > 50) {
     return 'Añade entre 1 y 50 pasos';
   }
-  if (!pasos.every((p) => typeof p === 'string' && p.trim() !== '' && p.trim().length <= 1000)) {
-    return 'Cada paso debe ser una cadena de entre 1 y 10000 caracteres';
+
+  // Validación de pasos
+  const idsPasos = new Set();
+  for (const paso of pasos) {
+    const esTexto = typeof paso === 'string';
+
+    if (
+      !esTexto &&
+      (
+        paso === null ||
+        typeof paso !== 'object' ||
+        Array.isArray(paso)
+      )
+    ) {
+      return 'Cada paso debe contener unas instrucciones válidas.';
+    }
+
+    const instruccion = esTexto ? paso : paso.instruccion;
+
+    if (
+      typeof instruccion !== 'string' ||
+      instruccion.trim() === '' ||
+      instruccion.trim().length > 1000
+    ) {
+      return 'Cada paso debe tener entre 1 y 1000 caracteres.';
+    }
+
+    if (!esTexto) {
+      if (
+        Object.keys(paso).some(
+          (campo) => ![
+            'id',
+            'instruccion',
+            'temporizador_segundos',
+          ].includes(campo)
+        )
+      ) {
+        return 'El paso contiene campos no admitidos.';
+      }
+
+      if (paso.id !== undefined && paso.id !== null) {
+        if (
+          !Number.isSafeInteger(paso.id) ||
+          paso.id <= 0 ||
+          idsPasos.has(paso.id)
+        ) {
+          return 'Los identificadores de los pasos no son válidos.';
+        }
+
+        idsPasos.add(paso.id);
+      }
+
+      const tiempo = paso.temporizador_segundos;
+
+      if (
+        tiempo !== undefined &&
+        tiempo !== null &&
+        (
+          !Number.isInteger(tiempo) ||
+          tiempo <= 0 ||
+          tiempo > 2147483647
+        )
+      ) {
+        return 'El tiempo del paso debe ser un entero positivo de segundos.';
+      }
+    }
   }
+
+
+
+
   if (!Array.isArray(categorias) || categorias.length > 10 || !categorias.every((c) => Number.isInteger(c) && c > 0)) {
     return 'Las categorías deben ser un array de máximo 10 ids' ;
   }
@@ -140,16 +208,24 @@ router.post('/', requerirAutenticacion, async (req, res) => {
 
     res.status(201).json({ id });
   } catch (error) {
+    if (error.codigo === 'PASO_INVALIDO') {
+      return res.status(400).json({
+        error: error.message,
+      });
+    }
+
     if (error.codigo === 'INGREDIENTE_NO_EXISTE') {
       return res.status(400).json({
         error: `"${error.ingrediente}" no parece un ingrediente válido`,
       });
     }
+
     if (error.codigo === 'SERVICIO_NO_DISPONIBLE') {
       return res.status(503).json({
         error: 'No se pudo comprobar un ingrediente ahora mismo. Inténtalo de nuevo en unos minutos.',
       });
     }
+
     throw error;
   }
 });
@@ -196,7 +272,7 @@ router.put('/:id', requerirAutenticacion, async (req, res) => {
       categorias,
       ingredientes,
     });
-    
+
     if (resultado === 'no_existe') {
       return res.status(404).json({error: 'Receta no encontrada'});
     }
@@ -205,12 +281,24 @@ router.put('/:id', requerirAutenticacion, async (req, res) => {
     }
     res.json({id});
     } catch (error) {
+      if (error.codigo === 'PASO_INVALIDO') {
+        return res.status(400).json({
+          error: error.message,
+        });
+      }
+
       if (error.codigo === 'INGREDIENTE_NO_EXISTE') {
-        return res.status(400).json({error: `"${error.ingrediente}" no parece un ingrediente válido`,});
+        return res.status(400).json({
+          error: `"${error.ingrediente}" no parece un ingrediente válido`,
+        });
       }
+
       if (error.codigo === 'SERVICIO_NO_DISPONIBLE') {
-        return res.status(503).json({error: 'No se pudo comprobar un ingrediente ahora mismo. Inténtalo de nuevo en unos minutos.',});
+        return res.status(503).json({
+          error: 'No se pudo comprobar un ingrediente ahora mismo. Inténtalo de nuevo en unos minutos.',
+        });
       }
+
       throw error;
     }
 });

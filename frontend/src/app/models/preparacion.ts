@@ -12,6 +12,7 @@ export interface PasoPreparacion {
   instruccion: string;
   temporizador_segundos: number | null;
   completado_en: string | null;
+  tiene_imagen: boolean;
 }
 
 export interface Preparacion {

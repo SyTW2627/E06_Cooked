@@ -76,9 +76,15 @@ export async function iniciarPreparacion(usuarioId, recetaId, raciones) {
          preparacion_id,
          numero,
          instruccion,
-         temporizador_segundos
+         temporizador_segundos,
+         imagen_datos
        )
-       SELECT $1, numero, instruccion, temporizador_segundos
+       SELECT
+         $1,
+         numero,
+         instruccion,
+         temporizador_segundos,
+         imagen_datos
        FROM public.pasos_receta
        WHERE receta_id = $2
        ORDER BY numero`,
@@ -154,7 +160,8 @@ export async function iniciarPreparacion(usuarioId, recetaId, raciones) {
          numero,
          instruccion,
          temporizador_segundos,
-         completado_en
+         completado_en,
+         (imagen_datos IS NOT NULL) AS tiene_imagen
        FROM public.preparacion_pasos
        WHERE preparacion_id = $1
        ORDER BY numero`,
@@ -245,7 +252,8 @@ async function leerPreparacion(client, usuarioId, preparacionId) {
        numero,
        instruccion,
        temporizador_segundos,
-       completado_en
+       completado_en,
+       (imagen_datos IS NOT NULL) AS tiene_imagen
      FROM public.preparacion_pasos
      WHERE preparacion_id = $1
      ORDER BY numero`,
@@ -363,4 +371,189 @@ export async function buscarPreparacionPendiente(usuarioId, recetaId) {
   );
 
   return resultado.rows[0] ?? null;
+}
+
+//  Completa un paso de una preparación pendiente, avanzando al siguiente paso si lo hay.
+export async function completarPaso(
+  usuarioId,
+  preparacionId,
+  numeroPaso
+) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Serializa las operaciones de esta preparación.
+    const resultadoPreparacion = await client.query(
+      `SELECT estado, paso_actual
+       FROM public.preparaciones
+       WHERE id = $1 AND usuario_id = $2
+       FOR UPDATE`,
+      [preparacionId, usuarioId]
+    );
+
+    const preparacion = resultadoPreparacion.rows[0];
+
+    if (!preparacion) {
+      throw errorOperacion(404, 'Preparación no encontrada.');
+    }
+
+    if (preparacion.estado !== 'en_curso') {
+      throw errorOperacion(
+        409,
+        'La preparación debe estar en curso para completar un paso.'
+      );
+    }
+
+    const resultadoPaso = await client.query(
+      `SELECT id, numero, completado_en, temporizador_segundos
+       FROM public.preparacion_pasos
+       WHERE preparacion_id = $1 AND numero = $2
+       FOR UPDATE`,
+      [preparacionId, numeroPaso]
+    );
+
+    const paso = resultadoPaso.rows[0];
+
+    if (!paso) {
+      throw errorOperacion(404, 'Paso no encontrado.');
+    }
+
+    // Reintentar una petición ya completada no avanza otro paso.
+    if (paso.completado_en !== null) {
+      const actualizada = await leerPreparacion(
+        client,
+        usuarioId,
+        preparacionId
+      );
+
+      await client.query('COMMIT');
+      return actualizada;
+    }
+
+    if (paso.numero !== preparacion.paso_actual) {
+      throw errorOperacion(
+        409,
+        'Solo puedes completar el paso actual de la preparación.'
+      );
+    }
+
+    const resultadoTemporizador = await client.query(
+      `SELECT
+         estado,
+         (
+           estado = 'en_marcha'
+           AND termina_en <= clock_timestamp()
+         ) AS vencido
+       FROM public.preparacion_temporizadores
+       WHERE paso_id = $1
+       FOR UPDATE`,
+      [paso.id]
+    );
+
+    const temporizador = resultadoTemporizador.rows[0];
+
+    if (
+      paso.temporizador_segundos !== null &&
+      !temporizador
+    ) {
+      throw errorOperacion(
+        409,
+        'Este paso necesita un temporizador antes de poder completarse.'
+      );
+    }
+
+    if (temporizador && temporizador.estado !== 'finalizado') {
+      if (!temporizador.vencido) {
+        throw errorOperacion(
+          409,
+          'El temporizador debe terminar antes de completar este paso.'
+        );
+      }
+
+      // Reconoce el vencimiento aunque no hubiera una pantalla abierta.
+      await client.query(
+        `UPDATE public.preparacion_temporizadores
+         SET estado = 'finalizado',
+             restantes_segundos = 0,
+             termina_en = NULL
+         WHERE paso_id = $1`,
+        [paso.id]
+      );
+    }
+
+    await client.query(
+      `UPDATE public.preparacion_pasos
+       SET completado_en = clock_timestamp()
+       WHERE id = $1`,
+      [paso.id]
+    );
+
+    const siguiente = await client.query(
+      `SELECT numero
+       FROM public.preparacion_pasos
+       WHERE preparacion_id = $1
+         AND numero > $2
+         AND completado_en IS NULL
+       ORDER BY numero
+       LIMIT 1`,
+      [preparacionId, numeroPaso]
+    );
+
+    // En el último paso conservamos su número.
+    // Finalizar la sesión será una operación independiente.
+    const siguienteNumero = siguiente.rows[0]?.numero ?? numeroPaso;
+
+    await client.query(
+      `UPDATE public.preparaciones
+       SET paso_actual = $1
+       WHERE id = $2`,
+      [siguienteNumero, preparacionId]
+    );
+
+    const actualizada = await leerPreparacion(
+      client,
+      usuarioId,
+      preparacionId
+    );
+
+    await client.query('COMMIT');
+
+    return actualizada;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+
+
+}
+
+// Obtiene la imagen de un paso de preparación, si existe.
+export async function obtenerImagenPasoPreparacion(
+  usuarioId,
+  preparacionId,
+  pasoId
+) {
+  const resultado = await pool.query(
+    `SELECT paso.imagen_datos
+     FROM public.preparacion_pasos paso
+     JOIN public.preparaciones preparacion
+       ON preparacion.id = paso.preparacion_id
+     WHERE preparacion.id = $1
+       AND preparacion.usuario_id = $2
+       AND paso.id = $3`,
+    [preparacionId, usuarioId, pasoId]
+  );
+
+  const paso = resultado.rows[0];
+
+  if (!paso || paso.imagen_datos === null) {
+    throw errorOperacion(404, 'Imagen del paso no encontrada.');
+  }
+
+  return paso.imagen_datos;
 }
