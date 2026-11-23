@@ -5,6 +5,14 @@ export interface IngredienteReceta {
   unidad: string | null;
 }
 
+export interface PasoReceta {
+  id: number;
+  numero: number;
+  instruccion: string;
+  temporizador_segundos: number | null;
+  imagen_url: string | null;
+}
+
 export interface Valores {
   kcal: number | null;
   proteinas_g: number | null;
@@ -30,9 +38,15 @@ export interface Receta {
   valoracion_media: number;
   num_resenas: number;
   creado_en: string;
-  autor: { id: number | null; nombre_visible: string | null; avatar_url: string | null };
+
+  autor: {
+    id: number | null;
+    nombre_visible: string | null;
+    avatar_url: string | null;
+  };
+
   ingredientes: IngredienteReceta[];
-  pasos: { numero: number; instruccion: string }[];
+  pasos: PasoReceta[];
   categorias: { id: number; nombre: string }[];
   nutricion: Nutricion;
 }

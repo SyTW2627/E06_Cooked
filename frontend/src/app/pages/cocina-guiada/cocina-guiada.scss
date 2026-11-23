@@ -210,3 +210,69 @@
     padding: 20px;
   }
 }
+
+
+.cocina__paso--completado {
+  border: 1px solid #d8e5da;
+  background: #f3f7f2;
+}
+
+.cocina__paso--completado .cocina__etiqueta {
+  color: #356345;
+}
+
+.cocina__pasos button {
+  text-align: left;
+}
+
+.cocina__pasos li {
+  padding: 0;
+}
+
+.cocina .cocina__selector-paso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #e8dfd8;
+  background: transparent;
+  color: #4e2a47;
+  text-align: left;
+}
+
+.cocina .cocina__selector-paso:hover {
+  background: #f1f5ef;
+}
+
+.cocina .cocina__selector-paso--seleccionado {
+  border-color: #7ba88a;
+  background: #e5f0e7;
+}
+
+.cocina__detalle-paso {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e8dfd8;
+}
+
+.cocina__detalle-paso h3 {
+  margin: 0 0 12px;
+}
+
+.cocina__instruccion {
+  font-size: 20px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.cocina__lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.cocina__columnas > .cocina__tarjeta {
+  min-width: 0;
+}

@@ -1,3 +1,9 @@
+export interface PasoNuevaReceta {
+  id?: number;
+  instruccion: string;
+  temporizador_segundos?: number | null;
+}
+
 export interface NuevaReceta {
   titulo: string;
   descripcion: string;
@@ -5,6 +11,13 @@ export interface NuevaReceta {
   tiempo_preparacion_min: number;
   dificultad: string;
   categorias: number[];
-  pasos: string[];
-  ingredientes: { nombre: string; cantidad: number | null; unidad: string | null }[];
+
+  // Mantiene la compatibilidad con el formulario actual.
+  pasos: (string | PasoNuevaReceta)[];
+
+  ingredientes: {
+    nombre: string;
+    cantidad: number | null;
+    unidad: string | null;
+  }[];
 }

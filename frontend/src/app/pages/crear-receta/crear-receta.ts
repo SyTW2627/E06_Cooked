@@ -1,16 +1,36 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+
 import { Navbar } from '../../components/navbar/navbar';
 import { Categoria } from '../../models/catalogo';
+import { NuevaReceta } from '../../models/nueva-receta';
 import { CategoriasService } from '../../services/categorias.service';
 import { RecetasService } from '../../services/recetas.service';
-import { NuevaReceta } from '../../models/nueva-receta';
 
 interface FilaIngrediente {
   nombre: string;
   cantidad: string;
   unidad: string;
+}
+
+interface FilaPaso {
+  clave: number;
+  id?: number;
+  instruccion: string;
+  temporizador_segundos: number | null;
+  imagenOriginal: string | null;
+  archivo: File | null;
+  vistaPrevia: string;
+  eliminarImagen: boolean;
+  errorImagen: string;
 }
 
 @Component({
@@ -21,13 +41,16 @@ interface FilaIngrediente {
 })
 export class CrearReceta implements OnInit, OnDestroy {
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private recetasService = inject(RecetasService);
   private categoriasService = inject(CategoriasService);
-  private route = inject(ActivatedRoute);
+
+  private siguienteClave = 1;
+  private pasosSincronizados = false;
 
   idEdicion: number | null = null;
-  edicionCargada = signal(false);
 
+  edicionCargada = signal(false);
   haySesion = signal(false);
   categorias = signal<Categoria[]>([]);
 
@@ -37,18 +60,22 @@ export class CrearReceta implements OnInit, OnDestroy {
   tiempo = signal('30');
   dificultad = signal('facil');
   categoriasElegidas = signal<number[]>([]);
-  pasos = signal<string[]>(['']);
-  ingredientes = signal<FilaIngrediente[]>([{ nombre: '', cantidad: '', unidad: 'g' }]);
+
+  pasos = signal<FilaPaso[]>([this.nuevoPaso()]);
+
+  ingredientes = signal<FilaIngrediente[]>([
+    { nombre: '', cantidad: '', unidad: 'g' },
+  ]);
 
   enviando = signal(false);
   error = signal('');
 
-  // Imagen de la receta
   imagen = signal<File | null>(null);
   vistaPrevia = signal('');
   errorImagen = signal('');
 
   recetaCreadaId = signal<number | null>(null);
+  pendienteImagenes = signal(false);
 
   opcionesDificultad = [
     { valor: 'facil', texto: 'Fácil' },
@@ -56,251 +83,611 @@ export class CrearReceta implements OnInit, OnDestroy {
     { valor: 'dificil', texto: 'Difícil' },
   ];
 
-  // Las unidades que procesa el back
   unidades = ['g', 'kg', 'ml', 'l', 'cda', 'cdta', 'ud'];
 
   ngOnInit(): void {
-    this.haySesion.set(this.sesionActiva());
+    const token = localStorage.getItem('token');
+    const expira = Number(localStorage.getItem('token_expira'));
+
+    this.haySesion.set(Boolean(token) && Date.now() < expira);
+
+    if (!this.haySesion()) {
+      return;
+    }
 
     this.categoriasService.listar().subscribe({
-      next: (lista) => this.categorias.set(lista),
-      error: () => this.categorias.set([]),
+      next: categorias => this.categorias.set(categorias),
+      error: () => {
+        this.error.set('No se pudieron cargar las categorías.');
+      },
     });
 
+    const parametroId = this.route.snapshot.paramMap.get('id');
 
-    const id = this.route.snapshot.paramMap.get('id');
-
-    if (id !== null) {
-      this.idEdicion = Number(id);
-
-      this.recetasService.obtener(this.idEdicion).subscribe({
-        next: receta => {
-          this.titulo.set(receta.titulo);
-          this.descripcion.set(receta.descripcion ?? '');
-          this.raciones.set(String(receta.raciones));
-          this.tiempo.set(String(receta.tiempo_preparacion_min));
-          this.dificultad.set(receta.dificultad);
-
-          this.categoriasElegidas.set(
-            receta.categorias.map(c => Number(c.id))
-          );
-
-          this.pasos.set(
-            receta.pasos.map(p => p.instruccion)
-          );
-
-          this.ingredientes.set(
-            receta.ingredientes.map(i => ({
-              nombre: i.nombre,
-              cantidad: i.cantidad === null ? '' : String(i.cantidad),
-              unidad: i.unidad ?? '',
-            }))
-          );
-
-          this.edicionCargada.set(true);
-        },
-        error: () => {
-          this.error.set('No se pudo cargar la receta para editarla.');
-        },
-      });
+    if (parametroId === null) {
+      return;
     }
+
+    const id = Number(parametroId);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      this.error.set('El identificador de la receta no es válido.');
+      return;
+    }
+
+    this.idEdicion = id;
+
+    this.recetasService.obtener(id).subscribe({
+      next: receta => {
+        this.titulo.set(receta.titulo);
+        this.descripcion.set(receta.descripcion ?? '');
+        this.raciones.set(String(receta.raciones));
+        this.tiempo.set(String(receta.tiempo_preparacion_min));
+        this.dificultad.set(receta.dificultad);
+
+        this.categoriasElegidas.set(
+          receta.categorias.map(categoria => categoria.id)
+        );
+
+        this.pasos.set(
+          receta.pasos.length > 0
+            ? receta.pasos.map(paso => ({
+                ...this.nuevoPaso(),
+                id: paso.id,
+                instruccion: paso.instruccion,
+                temporizador_segundos:
+                  paso.temporizador_segundos ?? null,
+                imagenOriginal: paso.imagen_url
+                  ? `${paso.imagen_url}?v=${Date.now()}`
+                  : null,
+              }))
+            : [this.nuevoPaso()]
+        );
+
+        this.ingredientes.set(
+          receta.ingredientes.length > 0
+            ? receta.ingredientes.map(ingrediente => ({
+                nombre: ingrediente.nombre,
+                cantidad:
+                  ingrediente.cantidad === null
+                    ? ''
+                    : String(ingrediente.cantidad),
+                unidad: ingrediente.unidad ?? '',
+              }))
+            : [{ nombre: '', cantidad: '', unidad: 'g' }]
+        );
+
+        this.edicionCargada.set(true);
+      },
+      error: () => {
+        this.error.set('No se pudo cargar la receta para editarla.');
+      },
+    });
   }
 
   ngOnDestroy(): void {
-    this.quitarImagen();
+    this.liberarVistaPrevia(this.vistaPrevia());
+
+    for (const paso of this.pasos()) {
+      this.liberarVistaPrevia(paso.vistaPrevia);
+    }
   }
 
-  // comprueba sesion
-  private sesionActiva(): boolean {
-    const expira = Number(localStorage.getItem('token_expira'));
-    return !!localStorage.getItem('token') && Date.now() < expira;
-  }
-
-  // Categorías
-  alternarCategoria(id: number): void {
-    this.categoriasElegidas.update((lista) =>
-      lista.includes(id) ? lista.filter((c) => c !== id) : [...lista, id],
+  formularioBloqueado(): boolean {
+    return (
+      this.enviando() ||
+      this.pendienteImagenes() ||
+      (this.idEdicion !== null && !this.edicionCargada())
     );
   }
 
-  // Pasos
-  cambiarPaso(i: number, texto: string): void {
-    this.pasos.update((lista) => lista.map((p, n) => (n === i ? texto : p)));
+  alternarCategoria(id: number): void {
+    this.categoriasElegidas.update(actuales =>
+      actuales.includes(id)
+        ? actuales.filter(actual => actual !== id)
+        : [...actuales, id]
+    );
+  }
+
+  cambiarPaso(indice: number, instruccion: string): void {
+    this.actualizarPaso(indice, { instruccion });
   }
 
   anadirPaso(): void {
-    this.pasos.update((lista) => [...lista, '']);
+    this.pasos.update(actuales => [...actuales, this.nuevoPaso()]);
   }
 
-  quitarPaso(i: number): void {
-    this.pasos.update((lista) => lista.filter((_, n) => n !== i));
+  quitarPaso(indice: number): void {
+    if (this.pasos().length <= 1) {
+      return;
+    }
+
+    this.liberarVistaPrevia(this.pasos()[indice].vistaPrevia);
+
+    this.pasos.update(actuales =>
+      actuales.filter((_, posicion) => posicion !== indice)
+    );
   }
 
-  // Ingredientes 
-  cambiarIngrediente(i: number, campo: keyof FilaIngrediente, valor: string): void {
-    this.ingredientes.update((lista) => lista.map((f, n) => (n === i ? { ...f, [campo]: valor } : f)));
+  cambiarIngrediente(
+    indice: number,
+    campo: keyof FilaIngrediente,
+    valor: string
+  ): void {
+    this.ingredientes.update(actuales =>
+      actuales.map((ingrediente, posicion) =>
+        posicion === indice
+          ? { ...ingrediente, [campo]: valor }
+          : ingrediente
+      )
+    );
   }
 
   anadirIngrediente(): void {
-    this.ingredientes.update((lista) => [...lista, { nombre: '', cantidad: '', unidad: 'g' }]);
+    this.ingredientes.update(actuales => [
+      ...actuales,
+      { nombre: '', cantidad: '', unidad: 'g' },
+    ]);
   }
 
-  quitarIngrediente(i: number): void {
-    this.ingredientes.update((lista) => lista.filter((_, n) => n !== i));
+  quitarIngrediente(indice: number): void {
+    if (this.ingredientes().length <= 1) {
+      return;
+    }
+
+    this.ingredientes.update(actuales =>
+      actuales.filter((_, posicion) => posicion !== indice)
+    );
   }
 
-  // Imagen 
   elegirImagen(evento: Event): void {
-    const entrada = evento.target as HTMLInputElement;
-    const archivo = entrada.files?.[0];
-    entrada.value = ''; 
-    if (!archivo) return;
+    const campo = evento.target as HTMLInputElement;
+    const archivo = campo.files?.[0];
 
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type)) {
-      this.errorImagen.set('Selecciona una imagen JPG, PNG o WebP.');
-      return;
-    }
-    if (archivo.size > 5 * 1024 * 1024) {
-      this.errorImagen.set('La imagen no puede superar los 5 MB.');
+    campo.value = '';
+
+    if (!archivo) {
       return;
     }
 
-    this.quitarImagen();
+    const error = this.validarImagen(archivo);
+
+    this.errorImagen.set(error);
+
+    if (error) {
+      return;
+    }
+
+    this.liberarVistaPrevia(this.vistaPrevia());
+
     this.imagen.set(archivo);
-    this.vistaPrevia.set(URL.createObjectURL(archivo)); 
+    this.vistaPrevia.set(URL.createObjectURL(archivo));
   }
 
   quitarImagen(): void {
-    const url = this.vistaPrevia();
-    if (url) URL.revokeObjectURL(url); 
+    this.liberarVistaPrevia(this.vistaPrevia());
+
     this.imagen.set(null);
     this.vistaPrevia.set('');
     this.errorImagen.set('');
   }
 
-  //  Envío 
-  private fallo(mensaje: string): null {
-    this.error.set(mensaje);
-    return null;
+  elegirImagenPaso(indice: number, evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    const archivo = campo.files?.[0];
+
+    campo.value = '';
+
+    if (!archivo) {
+      return;
+    }
+
+    const error = this.validarImagen(archivo);
+
+    if (error) {
+      this.actualizarPaso(indice, { errorImagen: error });
+      return;
+    }
+
+    this.liberarVistaPrevia(this.pasos()[indice].vistaPrevia);
+
+    this.actualizarPaso(indice, {
+      archivo,
+      vistaPrevia: URL.createObjectURL(archivo),
+      eliminarImagen: false,
+      errorImagen: '',
+    });
   }
 
-  private preparar(): NuevaReceta | null {
-    const titulo = this.titulo().trim();
-    if (titulo === '') return this.fallo('El título es obligatorio.');
-    if (titulo.length > 200) return this.fallo('El título puede tener 200 caracteres como máximo.');
+  quitarImagenPaso(indice: number): void {
+    const paso = this.pasos()[indice];
 
-    const raciones = Number(this.raciones());
-    if (this.raciones().trim() === '' || !Number.isInteger(raciones) || raciones < 1 || raciones > 100) {
-      return this.fallo('Las raciones deben ser un número entero entre 1 y 100.');
-    }
+    this.liberarVistaPrevia(paso.vistaPrevia);
 
-    const tiempo = Number(this.tiempo());
-    if (this.tiempo().trim() === '' || !Number.isInteger(tiempo) || tiempo < 0 || tiempo > 10000) {
-      return this.fallo('El tiempo debe ser un número entero de minutos entre 0 y 10000.');
-    }
-
-    const pasos = this.pasos().map((p) => p.trim()).filter((p) => p !== '');
-    if (pasos.length === 0) return this.fallo('Añade al menos un paso de preparación.');
-
-    const filas = this.ingredientes().filter((f) => f.nombre.trim() !== '' || f.cantidad.trim() !== '');
-    if (filas.length === 0) return this.fallo('Añade al menos un ingrediente.');
-
-    const ingredientes: NuevaReceta['ingredientes'] = [];
-    const vistos = new Set<string>();
-
-    for (const f of filas) {
-      const nombre = f.nombre.trim();
-      if (nombre === '') return this.fallo('Hay una cantidad sin el nombre de su ingrediente.');
-
-      const clave = nombre.toLowerCase();
-      if (vistos.has(clave)) return this.fallo(`El ingrediente «${nombre}» está repetido.`);
-      vistos.add(clave);
-
-      const texto = f.cantidad.trim();
-      if (texto === '') {
-        ingredientes.push({ nombre, cantidad: null, unidad: null }); // al gusto
-        continue;
-      }
-
-      const cantidad = Number(texto);
-      if (!(cantidad > 0) || cantidad > 99999999) {
-        return this.fallo(`La cantidad de «${nombre}» debe ser un número mayor que 0.`);
-      }
-      ingredientes.push({
-        nombre,
-        cantidad,
-        unidad: f.unidad || null,
-      });
-    }
-
-    return {
-      titulo,
-      descripcion: this.descripcion().trim(),
-      raciones,
-      tiempo_preparacion_min: tiempo,
-      dificultad: this.dificultad(),
-      categorias: this.categoriasElegidas(),
-      pasos,
-      ingredientes,
-    };
+    this.actualizarPaso(indice, {
+      archivo: null,
+      vistaPrevia: '',
+      eliminarImagen: paso.imagenOriginal !== null,
+      errorImagen: '',
+    });
   }
 
-  enviar(): void {
-    this.error.set('');
+  imagenVisiblePaso(paso: FilaPaso): string | null {
+    if (paso.vistaPrevia) {
+      return paso.vistaPrevia;
+    }
+
+    return paso.eliminarImagen ? null : paso.imagenOriginal;
+  }
+
+  async enviar(): Promise<void> {
     if (
       this.enviando() ||
       (this.idEdicion !== null && !this.edicionCargada())
     ) {
       return;
     }
-    const idCreada = this.recetaCreadaId();
-    if (idCreada !== null && this.idEdicion === null) {
-      this.subirImagenYAbrir(idCreada);
+
+    this.error.set('');
+
+    if (this.pendienteImagenes()) {
+      this.enviando.set(true);
+
+      try {
+        await this.guardarImagenesYAbrir();
+      } catch (error) {
+        this.mostrarError(error);
+      } finally {
+        this.enviando.set(false);
+      }
+
       return;
     }
 
-    const receta = this.preparar();
-    if (receta === null) return;
+    const datos = this.preparar();
+
+    if (!datos) {
+      return;
+    }
 
     this.enviando.set(true);
-    const peticion = this.idEdicion === null
-      ? this.recetasService.crear(receta)
-      : this.recetasService.editar(this.idEdicion, receta);
 
-    peticion.subscribe({
-      next: (respuesta) => {
-        this.recetaCreadaId.set(respuesta.id);
-        this.subirImagenYAbrir(respuesta.id);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.enviando.set(false);
-        if (err.status === 401) {
-          this.error.set('Tu sesión ha caducado. Inicia sesión de nuevo y vuelve a enviar la receta.');
-        } else if (err.status === 400 || err.status === 503) {
-          this.error.set(err.error?.error ?? 'No se pudo guardar la receta.');
-        } else {
-          this.error.set('No se pudo guardar la receta. Inténtalo de nuevo.');
-        }
-      },
-    });
+    try {
+      const respuesta = await firstValueFrom(
+        this.idEdicion === null
+          ? this.recetasService.crear(datos)
+          : this.recetasService.editar(this.idEdicion, datos)
+      );
+
+      this.recetaCreadaId.set(respuesta.id);
+      this.pasosSincronizados = false;
+
+      // Desde aquí los datos ya están guardados.
+      // Los reintentos se limitan a las imágenes pendientes.
+      this.pendienteImagenes.set(true);
+
+      await this.guardarImagenesYAbrir();
+    } catch (error) {
+      this.mostrarError(error);
+    } finally {
+      this.enviando.set(false);
+    }
   }
 
-  private subirImagenYAbrir(id: number): void {
-    const archivo = this.imagen();
-    if (archivo === null) {
-      this.router.navigate(['/recetas', id]);
-      return;
+  private nuevoPaso(): FilaPaso {
+    return {
+      clave: this.siguienteClave++,
+      instruccion: '',
+      temporizador_segundos: null,
+      imagenOriginal: null,
+      archivo: null,
+      vistaPrevia: '',
+      eliminarImagen: false,
+      errorImagen: '',
+    };
+  }
+
+  private actualizarPaso(
+    indice: number,
+    cambios: Partial<FilaPaso>
+  ): void {
+    this.pasos.update(actuales =>
+      actuales.map((paso, posicion) =>
+        posicion === indice ? { ...paso, ...cambios } : paso
+      )
+    );
+  }
+
+  private validarImagen(archivo: File): string {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type)) {
+      return 'Selecciona una imagen JPG, PNG o WebP.';
     }
 
-    this.enviando.set(true);
-    this.recetasService.subirImagen(id, archivo).subscribe({
-      next: () => this.router.navigate(['/recetas', id]),
-      error: (err: HttpErrorResponse) => {
-        this.enviando.set(false);
+    if (archivo.size > 5 * 1024 * 1024) {
+      return 'La imagen no puede superar los 5 MB.';
+    }
+
+    return '';
+  }
+
+  private liberarVistaPrevia(url: string): void {
+    if (url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  private preparar(): NuevaReceta | null {
+    const titulo = this.titulo().trim();
+    const descripcion = this.descripcion().trim();
+    const raciones = Number(this.raciones());
+    const tiempo = Number(this.tiempo());
+
+    if (!titulo || titulo.length > 200) {
+      this.error.set('Escribe un título de entre 1 y 200 caracteres.');
+      return null;
+    }
+
+    if (descripcion.length > 500) {
+      this.error.set('La descripción no puede superar los 500 caracteres.');
+      return null;
+    }
+
+    if (
+      !this.raciones().trim() ||
+      !Number.isInteger(raciones) ||
+      raciones < 1 ||
+      raciones > 100
+    ) {
+      this.error.set('Las raciones deben ser un entero entre 1 y 100.');
+      return null;
+    }
+
+    if (
+      !this.tiempo().trim() ||
+      !Number.isInteger(tiempo) ||
+      tiempo < 0 ||
+      tiempo > 10000
+    ) {
+      this.error.set('El tiempo debe ser un entero entre 0 y 10000 minutos.');
+      return null;
+    }
+
+    if (!['facil', 'media', 'dificil'].includes(this.dificultad())) {
+      this.error.set('Selecciona una dificultad válida.');
+      return null;
+    }
+
+    if (this.categoriasElegidas().length > 10) {
+      this.error.set('Selecciona como máximo 10 categorías.');
+      return null;
+    }
+
+    if (this.pasos().length < 1 || this.pasos().length > 50) {
+      this.error.set('La receta debe tener entre 1 y 50 pasos.');
+      return null;
+    }
+
+    for (const [indice, paso] of this.pasos().entries()) {
+      const instruccion = paso.instruccion.trim();
+
+      if (!instruccion || instruccion.length > 1000) {
         this.error.set(
-          `La receta se ha creado, pero no se pudo subir la imagen: ${err.error?.error ?? 'inténtalo de nuevo.'}`,
+          `El paso ${indice + 1} debe tener entre 1 y 1000 caracteres.`
         );
-      },
-    });
+        return null;
+      }
+    }
+
+    const filas = this.ingredientes().filter(
+      ingrediente =>
+        ingrediente.nombre.trim() || ingrediente.cantidad.trim()
+    );
+
+    if (filas.length === 0) {
+      this.error.set('Añade al menos un ingrediente.');
+      return null;
+    }
+
+    const nombres = new Set<string>();
+    const ingredientes: NuevaReceta['ingredientes'] = [];
+
+    for (const fila of filas) {
+      const nombre = fila.nombre.trim();
+
+      if (!nombre || nombre.length > 25) {
+        this.error.set(
+          'Cada ingrediente debe tener un nombre de entre 1 y 25 caracteres.'
+        );
+        return null;
+      }
+
+      const nombreNormalizado = nombre.toLocaleLowerCase('es');
+
+      if (nombres.has(nombreNormalizado)) {
+        this.error.set(`El ingrediente «${nombre}» está repetido.`);
+        return null;
+      }
+
+      nombres.add(nombreNormalizado);
+
+      if (!fila.cantidad.trim()) {
+        ingredientes.push({ nombre, cantidad: null, unidad: null });
+        continue;
+      }
+
+      const cantidad = Number(fila.cantidad);
+
+      if (
+        !Number.isFinite(cantidad) ||
+        cantidad <= 0 ||
+        cantidad > 99999999
+      ) {
+        this.error.set(`La cantidad de «${nombre}» no es válida.`);
+        return null;
+      }
+
+      if (!fila.unidad.trim()) {
+        this.error.set(`Selecciona una unidad para «${nombre}».`);
+        return null;
+      }
+
+      ingredientes.push({
+        nombre,
+        cantidad,
+        unidad: fila.unidad.trim(),
+      });
+    }
+
+    return {
+      titulo,
+      descripcion,
+      raciones,
+      tiempo_preparacion_min: tiempo,
+      dificultad: this.dificultad(),
+      categorias: this.categoriasElegidas(),
+      ingredientes,
+      pasos: this.pasos().map(paso => ({
+        ...(paso.id !== undefined ? { id: paso.id } : {}),
+        instruccion: paso.instruccion.trim(),
+        temporizador_segundos: paso.temporizador_segundos,
+      })),
+    };
+  }
+
+  private async guardarImagenesYAbrir(): Promise<void> {
+    const recetaId = this.recetaCreadaId();
+
+    if (recetaId === null) {
+      throw new Error('No se encontró la receta guardada.');
+    }
+
+    const hayCambiosEnPasos = this.pasos().some(
+      paso => paso.archivo !== null || paso.eliminarImagen
+    );
+
+    if (hayCambiosEnPasos && !this.pasosSincronizados) {
+      const receta = await firstValueFrom(
+        this.recetasService.obtener(recetaId)
+      );
+
+      const guardados = [...receta.pasos].sort(
+        (primero, segundo) => primero.numero - segundo.numero
+      );
+
+      if (
+        guardados.length !== this.pasos().length ||
+        guardados.some(
+          (paso, indice) =>
+            !Number.isSafeInteger(paso.id) ||
+            paso.id <= 0 ||
+            paso.instruccion.trim() !==
+              this.pasos()[indice].instruccion.trim() ||
+            (this.pasos()[indice].id !== undefined &&
+              this.pasos()[indice].id !== paso.id)
+        )
+      ) {
+        throw new Error(
+          'Los pasos guardados no coinciden con el formulario. ' +
+          'Abre la receta guardada para revisar los cambios.'
+        );
+      }
+
+      this.pasos.update(actuales =>
+        actuales.map((paso, indice) => ({
+          ...paso,
+          id: guardados[indice].id,
+          imagenOriginal: guardados[indice].imagen_url ?? null,
+        }))
+      );
+
+      this.pasosSincronizados = true;
+    }
+
+    const imagenPrincipal = this.imagen();
+
+    if (imagenPrincipal) {
+      await firstValueFrom(
+        this.recetasService.subirImagen(recetaId, imagenPrincipal)
+      );
+
+      this.imagen.set(null);
+    }
+
+    for (let indice = 0; indice < this.pasos().length; indice++) {
+      const paso = this.pasos()[indice];
+
+      if (!paso.archivo && !paso.eliminarImagen) {
+        continue;
+      }
+
+      if (paso.id === undefined) {
+        throw new Error(
+          `No se pudo identificar el paso ${indice + 1}.`
+        );
+      }
+
+      if (paso.archivo) {
+        const respuesta = await firstValueFrom(
+          this.recetasService.subirImagenPaso(
+            recetaId,
+            paso.id,
+            paso.archivo
+          )
+        );
+
+        this.actualizarPaso(indice, {
+          archivo: null,
+          imagenOriginal: `${respuesta.paso.imagen_url}?v=${Date.now()}`,
+          eliminarImagen: false,
+          errorImagen: '',
+        });
+      } else if (paso.eliminarImagen) {
+        await firstValueFrom(
+          this.recetasService.quitarImagenPaso(recetaId, paso.id)
+        );
+
+        this.actualizarPaso(indice, {
+          imagenOriginal: null,
+          eliminarImagen: false,
+          errorImagen: '',
+        });
+      }
+    }
+
+    const navegacionCorrecta = await this.router.navigate([
+      '/recetas',
+      recetaId,
+    ]);
+
+    if (!navegacionCorrecta) {
+      throw new Error(
+        'La receta está guardada. Puedes abrirla con «Ver receta guardada».'
+      );
+    }
+  }
+
+  private mostrarError(error: unknown): void {
+    let mensaje = 'No se pudo guardar la receta. Inténtalo de nuevo.';
+
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 401) {
+        mensaje = 'La sesión ha caducado. Vuelve a iniciar sesión.';
+      } else if (typeof error.error?.error === 'string') {
+        mensaje = error.error.error;
+      } else if (error.status === 0) {
+        mensaje = 'No se pudo conectar con el servidor.';
+      }
+    } else if (error instanceof Error) {
+      mensaje = error.message;
+    }
+
+    this.error.set(
+      this.pendienteImagenes()
+        ? 'Los datos de la receta están guardados. ' +
+          'No se ha podido completar el guardado de las imágenes. ' +
+          mensaje +
+          ' Puedes reintentar las operaciones pendientes.'
+        : mensaje
+    );
   }
 }

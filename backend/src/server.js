@@ -11,8 +11,8 @@ import recetasGuardadasRoutes from './routes/recetas-guardadas.routes.js';
 import recuperacionRoutes from './routes/recuperacion.routes.js';
 import ingredientesRoutes from './routes/ingredientes.routes.js'
 import preparacionesRoutes from './routes/preparaciones.routes.js';
+import imagenesPasosRoutes from './routes/imagenes-pasos.routes.js';
 import despensaRoutes from './routes/despensa.routes.js';
-
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -27,8 +27,8 @@ app.use('/api/social', socialRoutes);
 app.use('/api/recetas-guardadas', recetasGuardadasRoutes);
 app.use('/api/ingredientes', ingredientesRoutes);
 app.use('/api/preparaciones', preparacionesRoutes);
+app.use('/api/recetas', imagenesPasosRoutes);
 app.use('/api/despensa', despensaRoutes);
-
 app.get('/cook', async (req, res) => {
   try {
     const result = await pool.query(

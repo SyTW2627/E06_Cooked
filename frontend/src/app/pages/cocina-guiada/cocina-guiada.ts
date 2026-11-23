@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Navbar } from '../../components/navbar/navbar';
+import { ImagenPaso } from '../../components/imagen-paso/imagen-paso';
 import { Preparacion } from '../../models/preparacion';
 import { Receta } from '../../models/receta';
 import { PreparacionesService } from '../../services/preparaciones.service';
@@ -12,7 +13,7 @@ import { forkJoin, map, of, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-cocina-guiada',
-  imports: [Navbar, RouterLink],
+  imports: [Navbar, RouterLink, ImagenPaso],
   templateUrl: './cocina-guiada.html',
   styleUrl: './cocina-guiada.scss',
 })
@@ -246,5 +247,91 @@ export class CocinaGuiada implements OnInit {
     return new Intl.NumberFormat('es-ES', {
       maximumFractionDigits: 4,
     }).format(cantidad);
+  }
+
+  // Devuelve true si todos los pasos de la preparación están completados.
+  pasosTerminados(): boolean {
+    const preparacion = this.preparacion();
+
+    return preparacion !== null
+      && preparacion.pasos.length > 0
+      && preparacion.pasos.every((paso) => paso.completado_en !== null);
+  }
+
+  // Marca el paso actual como completado y actualiza la preparación.
+  completarPasoActual(): void {
+    const preparacion = this.preparacion();
+
+    if (
+      !preparacion ||
+      this.guardando() ||
+      preparacion.estado !== 'en_curso'
+    ) {
+      return;
+    }
+
+    const paso = preparacion.pasos.find(
+      (actual) => actual.numero === preparacion.paso_actual
+    );
+
+    if (!paso || paso.completado_en !== null) return;
+
+    this.error.set('');
+    this.aviso.set('');
+    this.guardando.set(true);
+
+    this.preparacionesService
+      .completarPaso(preparacion.id, paso.numero)
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: ({ preparacion: actualizada }) => {
+          this.preparacion.set(actualizada);
+          this.raciones.set(String(actualizada.raciones));
+          this.guardando.set(false);
+          this.numeroPasoSeleccionado.set(null);
+
+          this.aviso.set(
+            this.pasosTerminados()
+              ? 'Has completado todos los pasos.'
+              : `Paso completado. Continúa con el paso ${actualizada.paso_actual}.`
+          );
+        },
+        error: (err: HttpErrorResponse) => {
+          this.guardando.set(false);
+          this.error.set(
+            err.error?.error ?? 'No se pudo completar el paso.'
+          );
+        },
+      });
+  }
+
+  // Número del paso seleccionado por el usuario. Si es null, se muestra el paso actual.
+  numeroPasoSeleccionado = signal<number | null>(null);
+
+  pasoSeleccionado() {
+    const preparacion = this.preparacion();
+    if (!preparacion) return null;
+
+    const numero =
+      this.numeroPasoSeleccionado() ?? preparacion.paso_actual;
+
+    return preparacion.pasos.find((paso) => paso.numero === numero)
+      ?? null;
+  }
+
+  seleccionarPaso(numero: number): void {
+    if (this.guardando()) return;
+
+    const existe = this.preparacion()?.pasos.some(
+      (paso) => paso.numero === numero
+    );
+
+    if (existe) {
+      this.numeroPasoSeleccionado.set(numero);
+    }
+  }
+
+  volverAlPasoActual(): void {
+    this.numeroPasoSeleccionado.set(null);
   }
 }

@@ -1,0 +1,37 @@
+<figure class="imagen-paso">
+  @if (cargando()) {
+    <p class="imagen-paso__mensaje" role="status">
+      Cargando imagen del paso…
+    </p>
+  } @else if (urlImagen()) {
+    <img
+      class="imagen-paso__foto"
+      [src]="urlImagen()"
+      [alt]="'Imagen orientativa del paso ' + numero()"
+      (error)="falloVisualizacion()"
+    />
+  } @else {
+    @if (!ilustracionNoDisponible()) {
+      <img
+        class="imagen-paso__ilustracion"
+        src="/images/paso-sin-imagen.png"
+        alt=""
+        (error)="ilustracionNoDisponible.set(true)"
+      />
+    }
+
+    @if (errorImagen()) {
+      <figcaption class="imagen-paso__mensaje" role="status">
+        {{ errorImagen() }}
+      </figcaption>
+
+      <button
+        class="imagen-paso__reintentar"
+        type="button"
+        (click)="reintentar()"
+      >
+        Reintentar imagen
+      </button>
+    }
+  }
+</figure>

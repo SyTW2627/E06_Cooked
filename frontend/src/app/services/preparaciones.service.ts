@@ -60,4 +60,30 @@ export class PreparacionesService {
       this.opciones()
     );
   }
+
+  completarPaso(
+    preparacionId: number,
+    numeroPaso: number
+  ): Observable<RespuestaPreparacion> {
+    return this.http.patch<RespuestaPreparacion>(
+      `/api/preparaciones/${preparacionId}/pasos/${numeroPaso}/completar`,
+      {},
+      this.opciones()
+    );
+  }
+
+  // Obtiene la imagen de un paso de una preparación pendiente, si existe.
+
+  obtenerImagenPaso(
+    preparacionId: number,
+    pasoId: number
+  ): Observable<Blob> {
+    return this.http.get(
+      `/api/preparaciones/${preparacionId}/pasos/${pasoId}/imagen`,
+      {
+        ...this.opciones(),
+        responseType: 'blob',
+      }
+    );
+  }
 }

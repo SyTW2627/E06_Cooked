@@ -6,6 +6,8 @@ import {
   obtenerPreparacion,
   cambiarRaciones,
   buscarPreparacionPendiente,
+  completarPaso,
+  obtenerImagenPasoPreparacion,
 } from '../services/preparaciones.service.js';
 
 const router = Router();
@@ -176,6 +178,108 @@ router.patch(
       }
 
       next(error);
+    }
+  }
+);
+
+// Completa un paso de una preparación pendiente, avanzando al siguiente paso si lo hay.
+
+router.patch(
+  '/:id/pasos/:numero/completar',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    if (!identificadorValido(req.params.id)) {
+      return res.status(400).json({
+        error: 'El identificador de la preparación no es válido.',
+      });
+    }
+
+    if (
+      !identificadorValido(req.params.numero) ||
+      Number(req.params.numero) > 32767
+    ) {
+      return res.status(400).json({
+        error: 'El número de paso no es válido.',
+      });
+    }
+
+    const body = req.body;
+
+    if (
+      body !== undefined &&
+      (
+        body === null ||
+        typeof body !== 'object' ||
+        Array.isArray(body) ||
+        Object.keys(body).length > 0
+      )
+    ) {
+      return res.status(400).json({
+        error: 'Esta operación no admite campos en el cuerpo.',
+      });
+    }
+
+    try {
+      const preparacion = await completarPaso(
+        req.usuario.id,
+        Number(req.params.id),
+        Number(req.params.numero)
+      );
+
+      return res.status(200).json({
+        message: 'Paso completado.',
+        preparacion,
+      });
+    } catch (error) {
+      if ([404, 409].includes(error.status)) {
+        return res.status(error.status).json({
+          error: error.message,
+        });
+      }
+
+      next(error);
+    }
+  }
+);
+
+// Obtiene la imagen de un paso de una preparación pendiente, si existe.
+
+router.get(
+  '/:id/pasos/:pasoId/imagen',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+
+    if (
+      !identificadorValido(req.params.id) ||
+      !identificadorValido(req.params.pasoId)
+    ) {
+      return res.status(400).json({
+        error: 'El identificador de la preparación o del paso no es válido.',
+      });
+    }
+
+    try {
+      const imagen = await obtenerImagenPasoPreparacion(
+        req.usuario.id,
+        Number(req.params.id),
+        Number(req.params.pasoId)
+      );
+
+      res.set({
+        'Content-Type': 'image/webp',
+        'X-Content-Type-Options': 'nosniff',
+      });
+
+      return res.status(200).send(imagen);
+    } catch (error) {
+      if (error.status === 404) {
+        return res.status(404).json({
+          error: error.message,
+        });
+      }
+
+      return next(error);
     }
   }
 );

@@ -24,13 +24,19 @@
       <div>
         <p class="cocina__etiqueta">Tu preparación</p>
         <h2>{{ p.titulo }}</h2>
+
         <p>
-          {{ p.raciones }} raciones ·
+          {{ p.raciones }}
+          {{ p.raciones === 1 ? 'ración' : 'raciones' }}
+          ·
           {{
-            p.estado === 'en_curso' ? 'En curso'
-            : p.estado === 'pausada' ? 'Pausada'
-            : p.estado === 'finalizada' ? 'Finalizada'
-            : 'Abandonada'
+            p.estado === 'en_curso'
+              ? 'En curso'
+              : p.estado === 'pausada'
+                ? 'Pausada'
+                : p.estado === 'finalizada'
+                  ? 'Finalizada'
+                  : 'Abandonada'
           }}
         </p>
       </div>
@@ -76,52 +82,144 @@
     }
 
     <div class="cocina__columnas">
+      <!-- Izquierda: ingredientes y navegación -->
+      <div class="cocina__lateral">
+        <section class="cocina__tarjeta">
+          <h2>Ingredientes</h2>
+
+          <p class="cocina__ayuda">
+            Cantidades orientativas para
+            {{ p.raciones }}
+            {{ p.raciones === 1 ? 'ración' : 'raciones' }}.
+          </p>
+
+          <ul class="cocina__ingredientes">
+            @for (ingrediente of p.ingredientes; track ingrediente.id) {
+              <li>
+                <span>{{ ingrediente.nombre }}</span>
+
+                <strong>
+                  {{ mostrarCantidad(ingrediente.cantidad) }}
+                  @if (ingrediente.cantidad !== null) {
+                    {{ ingrediente.unidad }}
+                  }
+                </strong>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="cocina__tarjeta">
+          <h2>Pasos</h2>
+
+          <nav aria-label="Consultar pasos de la receta">
+            <ol class="cocina__pasos">
+              @for (paso of p.pasos; track paso.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="cocina__selector-paso"
+                    [class.cocina__selector-paso--seleccionado]="
+                      pasoSeleccionado()?.numero === paso.numero
+                    "
+                    [attr.aria-pressed]="
+                      pasoSeleccionado()?.numero === paso.numero
+                    "
+                    [disabled]="guardando()"
+                    (click)="seleccionarPaso(paso.numero)"
+                  >
+                    <span class="cocina__numero">
+                      {{ paso.numero }}
+                    </span>
+
+                    <span>
+                      Paso {{ paso.numero }} ·
+                      @if (paso.completado_en !== null) {
+                        ✓ Completado
+                      } @else if (paso.numero === p.paso_actual) {
+                        Actual
+                      } @else {
+                        Pendiente
+                      }
+                    </span>
+                  </button>
+                </li>
+              }
+            </ol>
+          </nav>
+        </section>
+      </div>
+
+      <!-- Derecha: un único paso seleccionado -->
       <section class="cocina__tarjeta">
-        <h2>Ingredientes</h2>
-        <p class="cocina__ayuda">
-          Cantidades orientativas para {{ p.raciones }} raciones.
-        </p>
+        @if (pasoSeleccionado(); as seleccionado) {
+          <h2>Paso {{ seleccionado.numero }}</h2>
 
-        <ul class="cocina__ingredientes">
-          @for (ingrediente of p.ingredientes; track ingrediente.id) {
-            <li>
-              <span>{{ ingrediente.nombre }}</span>
-              <strong>
-                {{ mostrarCantidad(ingrediente.cantidad) }}
-                @if (ingrediente.cantidad !== null) {
-                  {{ ingrediente.unidad }}
-                }
-              </strong>
-            </li>
+          @if (seleccionado.completado_en !== null) {
+            <p class="cocina__etiqueta">✓ Paso completado</p>
+          } @else if (seleccionado.numero === p.paso_actual) {
+            <p class="cocina__etiqueta">Estás realizando este paso</p>
+          } @else {
+            <p class="cocina__ayuda">
+              Vista previa. Para realizar este paso,
+              completa primero los anteriores.
+            </p>
           }
-        </ul>
-      </section>
 
-      <section class="cocina__tarjeta">
-        <h2>Pasos de la receta</h2>
+          <app-imagen-paso
+            [preparacionId]="p.id"
+            [pasoId]="seleccionado.id"
+            [numero]="seleccionado.numero"
+            [tieneImagen]="seleccionado.tiene_imagen"
+          />
 
-        <ol class="cocina__pasos">
-          @for (paso of p.pasos; track paso.id) {
-            <li [class.cocina__paso--actual]="paso.numero === p.paso_actual">
-              <span class="cocina__numero">{{ paso.numero }}</span>
+          <p class="cocina__instruccion">
+            {{ seleccionado.instruccion }}
+          </p>
 
-              <div>
-                @if (paso.numero === p.paso_actual) {
-                  <strong class="cocina__etiqueta">Paso actual</strong>
-                }
-
-                <p>{{ paso.instruccion }}</p>
-
-                @if (paso.temporizador_segundos !== null) {
-                  <small>
-                    Tiempo propuesto:
-                    {{ paso.temporizador_segundos / 60 }} min
-                  </small>
-                }
-              </div>
-            </li>
+          @if (seleccionado.temporizador_segundos !== null) {
+            <p class="cocina__ayuda">
+              Tiempo propuesto:
+              {{ seleccionado.temporizador_segundos / 60 }} min
+            </p>
           }
-        </ol>
+
+          <div class="cocina__acciones">
+            @if (
+              seleccionado.numero === p.paso_actual &&
+              seleccionado.completado_en === null &&
+              p.estado === 'en_curso'
+            ) {
+              <button
+                type="button"
+                [disabled]="guardando()"
+                (click)="completarPasoActual()"
+              >
+                {{
+                  guardando()
+                    ? 'Guardando…'
+                    : 'Completar paso y continuar'
+                }}
+              </button>
+            }
+
+            @if (seleccionado.numero !== p.paso_actual) {
+              <button
+                type="button"
+                [disabled]="guardando()"
+                (click)="volverAlPasoActual()"
+              >
+                Volver al paso actual
+              </button>
+            }
+          </div>
+        }
+
+        @if (pasosTerminados()) {
+          <p class="cocina__aviso" role="status">
+            Todos los pasos están completados.
+          </p>
+        }
       </section>
     </div>
   } @else if (receta(); as r) {
@@ -129,7 +227,9 @@
       <p class="cocina__etiqueta">Antes de comenzar</p>
       <h2>{{ r.titulo }}</h2>
 
-      <label for="raciones-iniciales">¿Para cuántas personas cocinarás?</label>
+      <label for="raciones-iniciales">
+        ¿Para cuántas personas cocinarás?
+      </label>
 
       <div class="cocina__controles">
         <input
@@ -156,6 +256,7 @@
         @for (ingrediente of r.ingredientes; track ingrediente.id) {
           <li>
             <span>{{ ingrediente.nombre }}</span>
+
             <strong>
               {{
                 mostrarCantidad(
@@ -179,7 +280,9 @@
           {{ guardando() ? 'Iniciando…' : 'Comenzar preparación' }}
         </button>
 
-        <a [routerLink]="['/recetas', r.id]">Volver a la receta</a>
+        <a [routerLink]="['/recetas', r.id]">
+          Volver a la receta
+        </a>
       </div>
     </section>
   } @else if (!error()) {

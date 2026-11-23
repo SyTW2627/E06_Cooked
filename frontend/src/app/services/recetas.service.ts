@@ -23,7 +23,7 @@ export class RecetasService {
 
     return this.http.post<{ id: number }>('/api/recetas', receta, { headers });
   }
-  
+
   editar(id: number, receta: NuevaReceta): Observable<{ id: number }> {
     const token = localStorage.getItem('token');
     let headers = new HttpHeaders();
@@ -72,5 +72,54 @@ export class RecetasService {
     for (const id of f.categorias) params = params.append('categoria', id);
 
     return this.http.get<Pagina<RecetaResumen>>('/api/recetas', { params });
+  }
+
+  // Funciones para subir y quitar imagen de un paso de receta
+  subirImagenPaso(
+    recetaId: number,
+    pasoId: number,
+    archivo: File
+  ): Observable<{
+    message: string;
+    paso: {
+      id: number;
+      imagen_url: string;
+    };
+  }> {
+    const formulario = new FormData();
+    formulario.append('imagen', archivo);
+
+    return this.http.post<{
+      message: string;
+      paso: {
+        id: number;
+        imagen_url: string;
+      };
+    }>(
+      `/api/recetas/${recetaId}/pasos/${pasoId}/imagen`,
+      formulario,
+      this.opcionesImagenPaso()
+    );
+  }
+
+  quitarImagenPaso(
+    recetaId: number,
+    pasoId: number
+  ): Observable<void> {
+    return this.http.delete<void>(
+      `/api/recetas/${recetaId}/pasos/${pasoId}/imagen`,
+      this.opcionesImagenPaso()
+    );
+  }
+
+  private opcionesImagenPaso() {
+    const token = localStorage.getItem('token');
+    let headers = new HttpHeaders();
+
+    if (token) {
+      headers = headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    return { headers };
   }
 }
