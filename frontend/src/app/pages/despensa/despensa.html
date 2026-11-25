@@ -114,8 +114,8 @@
                   <span class="cantidad">{{ textoCantidad(item) }}</span>
                 </div>
                 <div class="acciones">
-                  <button type="button" class="icono" aria-label="Editar {{ item.nombre }}" (click)="empezarEdicion(item)">✎</button>
-                  <button type="button" class="icono" aria-label="Quitar {{ item.nombre }}" (click)="quitar(item.ingredienteId)">🗑</button>
+                  <button type="button" class="icono" aria-label="Editar {{ item.nombre }}" (click)="empezarEdicion(item)">Editar</button>
+                  <button type="button" class="icono" aria-label="Quitar {{ item.nombre }}" (click)="quitar(item.ingredienteId)">x</button>
                 </div>
               }
             </li>
