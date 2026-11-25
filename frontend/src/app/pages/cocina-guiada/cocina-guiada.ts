@@ -50,6 +50,7 @@ export class CocinaGuiada implements OnInit {
   aviso = signal('');
   pendientes = signal<ResumenPreparacion[]>([]);
   temporizadorBloqueado = signal(true);
+  revisionTemporizador = signal(0);
 
   ngOnInit(): void {
     this.route.queryParamMap
@@ -380,5 +381,69 @@ export class CocinaGuiada implements OnInit {
 
   volverAlPasoActual(): void {
     this.numeroPasoSeleccionado.set(null);
+  }
+  // Permite pausar o reanudar la preparación según su estado actual.
+  pausarPreparacion(): void {
+    this.cambiarEstadoPreparacion('pausar');
+  }
+
+  reanudarPreparacion(): void {
+    this.cambiarEstadoPreparacion('reanudar');
+  }
+
+  private cambiarEstadoPreparacion(
+    accion: 'pausar' | 'reanudar'
+  ): void {
+    const preparacion = this.preparacion();
+
+    if (!preparacion || this.guardando()) {
+      return;
+    }
+
+    const estadoNecesario =
+      accion === 'pausar' ? 'en_curso' : 'pausada';
+
+    if (preparacion.estado !== estadoNecesario) {
+      return;
+    }
+
+    this.error.set('');
+    this.aviso.set('');
+    this.guardando.set(true);
+
+    const peticion =
+      accion === 'pausar'
+        ? this.preparacionesService.pausar(preparacion.id)
+        : this.preparacionesService.reanudar(preparacion.id);
+
+    peticion
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: ({ preparacion: actualizada }) => {
+          this.preparacion.set(actualizada);
+          this.guardando.set(false);
+
+          // Solicita de nuevo el estado del temporizador visible.
+          this.temporizadorBloqueado.set(true);
+          this.revisionTemporizador.update(valor => valor + 1);
+
+          this.aviso.set(
+            accion === 'pausar'
+              ? 'Preparación pausada. Tu progreso está guardado.'
+              : 'Preparación reanudada.'
+          );
+        },
+
+        error: (err: HttpErrorResponse) => {
+          this.guardando.set(false);
+
+          this.error.set(
+            err.status === 401
+              ? 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
+              : err.error?.error ??
+                'No se pudo cambiar el estado de la preparación.'
+          );
+        },
+      });
   }
 }

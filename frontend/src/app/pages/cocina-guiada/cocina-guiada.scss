@@ -333,3 +333,10 @@
   background-color: #64365b;
 }
 
+.cocina__control-preparacion {
+  margin-bottom: 24px;
+
+  > .cocina__ayuda {
+    margin-top: 0;
+  }
+}
