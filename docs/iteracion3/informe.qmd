@@ -1,0 +1,36 @@
+---
+# Contenido: _contenido.md. Datos de portada: datos.typ.
+lang: es
+format:
+  typst:
+    papersize: a4
+    mainfont: "DejaVu Sans"
+    fontsize: 11pt
+    codefont: "DejaVu Sans Mono"
+    font-paths: fuentes
+    margin:
+      x: 20mm
+      top: 28mm
+      bottom: 21mm
+    toc: true
+    toc-title: "Contenido"
+    toc-depth: 2
+    number-sections: true
+    include-in-header:
+      - datos.typ
+      - estilo.typ
+      - portada.typ
+execute:
+  enabled: false
+---
+
+```{=typst}
+// Metadatos del PDF; reutilizan los datos definidos en datos.typ.
+#set document(title: nombre-web, author: equipo)
+#set text(fill: tinta)
+#set par(justify: false)
+```
+
+{{< pagebreak >}}
+
+{{< include _contenido.md >}}
