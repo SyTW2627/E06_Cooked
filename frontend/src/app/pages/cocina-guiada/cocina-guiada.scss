@@ -276,3 +276,60 @@
 .cocina__columnas > .cocina__tarjeta {
   min-width: 0;
 }
+
+.cocina__pendientes {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px;
+    border: 1px solid #e5ddd5;
+    border-radius: 14px;
+  }
+
+  h3 {
+    margin: 0 0 8px;
+  }
+
+  p {
+    margin: 6px 0;
+  }
+}
+
+.cocina__continuar {
+  display: inline-block;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #4e2a47;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: #64365b;
+  }
+
+  &:focus-visible {
+    outline: 3px solid #afd9bf;
+    outline-offset: 3px;
+  }
+}
+
+.cocina .cocina__pendientes a.cocina__continuar {
+  color: #fff;
+  background-color: #4e2a47;
+}
+
+.cocina .cocina__pendientes a.cocina__continuar:hover {
+  color: #fff;
+  background-color: #64365b;
+}
+

@@ -8,9 +8,11 @@ import {
   buscarPreparacionPendiente,
   completarPaso,
   obtenerImagenPasoPreparacion,
+  listarPreparacionesPendientes,
 } from '../services/preparaciones.service.js';
 
 const router = Router();
+
 
 router.post('/', requerirAutenticacion, async (req, res, next) => {
   const body = req.body;
@@ -100,6 +102,23 @@ router.get(
   }
 );
 
+router.get(
+  '/pendientes',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+
+    try {
+      const preparaciones = await listarPreparacionesPendientes(
+        req.usuario.id
+      );
+
+      return res.status(200).json({ preparaciones });
+    } catch (error) {
+      return next(error);
+    }
+  }
+);
 
 // Obtiene la preparación y sus ingredientes y pasos, sin bloquear nada.
 router.get('/:id', requerirAutenticacion, async (req, res, next) => {

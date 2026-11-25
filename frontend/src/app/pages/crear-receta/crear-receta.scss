@@ -517,3 +517,31 @@ $error: #B3261E;
     text-underline-offset: 4px;
   }
 }
+
+.nueva__tiempo-paso {
+  margin-top: 16px;
+
+  > label {
+    display: block;
+    margin-bottom: 8px;
+    color: #4e2a47;
+    font-weight: 600;
+  }
+
+  > input {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 200px;
+    padding: 12px;
+    border: 1px solid #d7c7d2;
+    border-radius: 10px;
+    background: #fff;
+    color: #4e2a47;
+    font: inherit;
+  }
+
+  > input:focus-visible {
+    outline: 3px solid #afd9bf;
+    outline-offset: 2px;
+  }
+}

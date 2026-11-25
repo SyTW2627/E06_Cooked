@@ -13,6 +13,7 @@ import ingredientesRoutes from './routes/ingredientes.routes.js'
 import preparacionesRoutes from './routes/preparaciones.routes.js';
 import imagenesPasosRoutes from './routes/imagenes-pasos.routes.js';
 import despensaRoutes from './routes/despensa.routes.js';
+import temporizadoresRoutes from './routes/temporizadores.routes.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -29,6 +30,8 @@ app.use('/api/ingredientes', ingredientesRoutes);
 app.use('/api/preparaciones', preparacionesRoutes);
 app.use('/api/recetas', imagenesPasosRoutes);
 app.use('/api/despensa', despensaRoutes);
+app.use('/api/preparaciones', temporizadoresRoutes);
+
 app.get('/cook', async (req, res) => {
   try {
     const result = await pool.query(
