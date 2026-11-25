@@ -40,3 +40,15 @@ export interface RespuestaPreparacion {
   preparacion: Preparacion;
   message?: string;
 }
+
+export interface ResumenPreparacion {
+  id: number;
+  receta_id: number | null;
+  titulo: string;
+  raciones: number;
+  estado: 'en_curso' | 'pausada';
+  paso_actual: number;
+  actualizado_en: string;
+  total_pasos: number;
+  pasos_completados: number;
+}
