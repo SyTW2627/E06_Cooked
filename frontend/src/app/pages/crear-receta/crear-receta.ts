@@ -12,6 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { Categoria } from '../../models/catalogo';
 import { NuevaReceta } from '../../models/nueva-receta';
+import { UNIDADES } from '../../models/unidades';
 import { CategoriasService } from '../../services/categorias.service';
 import { RecetasService } from '../../services/recetas.service';
 
@@ -83,7 +84,7 @@ export class CrearReceta implements OnInit, OnDestroy {
     { valor: 'dificil', texto: 'Difícil' },
   ];
 
-  unidades = ['g', 'kg', 'ml', 'l', 'cda', 'cdta', 'ud'];
+  unidades = UNIDADES;
 
   ngOnInit(): void {
     const token = localStorage.getItem('token');

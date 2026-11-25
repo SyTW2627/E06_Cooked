@@ -158,7 +158,7 @@ $error: #B3261E;
   list-style: none;
 }
 
-.nueva__chip {
+.nueva__categoria {
   padding: 6px 14px;
   border: 1px solid $verde-borde;
   border-radius: 999px;
@@ -169,12 +169,12 @@ $error: #B3261E;
   transition: background-color 0.2s ease;
 }
 
-.nueva__chip:hover {
+.nueva__categoria:hover {
   background-color: $verde-claro;
 }
 
-.nueva__chip--activo,
-.nueva__chip--activo:hover {
+.nueva__categoria--activa,
+.nueva__categoria--activa:hover {
   border-color: $berenjena;
   background-color: $berenjena;
   color: #FFFFFF;
