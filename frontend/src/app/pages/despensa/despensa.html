@@ -1,1 +1,133 @@
-<p>despensa works!</p>
+<app-navbar />
+
+<main class="despensa">
+  <header class="cabecera">
+    <div>
+      <h1>Mi despensa</h1>
+      <p>Aprovecha lo que tienes y descubre qué cocinar.</p>
+    </div>
+    <button type="button" class="boton-principal" (click)="alternarAnadir()">
+      {{ mostrarAnadir() ? 'Cerrar' : '+ Añadir ingrediente' }}
+    </button>
+  </header>
+
+  @if (errorAccion()) {
+    <p class="error" role="alert">{{ errorAccion() }}</p>
+  }
+
+  @if (mostrarAnadir()) {
+    <section class="panel anadir">
+      <h2>Añadir ingrediente</h2>
+
+      @if (elegido(); as ingrediente) {
+        <p class="elegido">
+          <strong>{{ ingrediente.nombre }}</strong>
+          <button type="button" class="enlace" (click)="elegido.set(null)">Cambiar</button>
+        </p>
+
+        <div class="fila-cantidad">
+          <input
+            type="number"
+            min="0.01"
+            step="0.01"
+            placeholder="Cantidad (opcional)"
+            aria-label="Cantidad"
+            [value]="nuevaCantidad()"
+            (input)="nuevaCantidad.set($any($event.target).value)"
+          />
+          <select aria-label="Unidad" [value]="nuevaUnidad()" (change)="nuevaUnidad.set($any($event.target).value)">
+            <option value="">Sin cantidad</option>
+            @for (unidad of unidades; track unidad) {
+              <option [value]="unidad">{{ unidad }}</option>
+            }
+          </select>
+          <button type="button" class="boton-principal" (click)="anadir()">Añadir</button>
+        </div>
+      } @else {
+        <input
+          type="text"
+          placeholder="Busca en el catálogo de ingredientes..."
+          aria-label="Buscar en el catálogo"
+          [formControl]="busquedaCatalogo"
+        />
+        @if (sugerenciasFiltradas().length > 0) {
+          <div class="sugerencias">
+            @for (sugerencia of sugerenciasFiltradas(); track sugerencia.id) {
+              <button type="button" (click)="elegir(sugerencia)">{{ sugerencia.nombre }} +</button>
+            }
+          </div>
+        }
+      }
+    </section>
+  }
+
+  <div class="columnas">
+    <section class="panel">
+      <div class="titulo-panel">
+        <h2>Lo que tienes en casa</h2>
+        <span>{{ items().length }} ingredientes</span>
+      </div>
+
+      <input
+        type="search"
+        placeholder="Buscar en mi despensa..."
+        aria-label="Buscar en mi despensa"
+        [value]="filtro()"
+        (input)="filtro.set($any($event.target).value)"
+      />
+
+      @if (cargando()) {
+        <p>Cargando tu despensa...</p>
+      } @else if (errorCarga()) {
+        <p class="error">{{ errorCarga() }}</p>
+      } @else if (items().length === 0) {
+        <p class="vacio">Tu despensa está vacía. Añade lo que tienes en casa.</p>
+      } @else {
+        <ul class="ingredientes">
+          @for (item of itemsFiltrados(); track item.ingredienteId) {
+            <li class="tarjeta">
+              @if (editandoId() === item.ingredienteId) {
+                <strong>{{ item.nombre }}</strong>
+                <div class="fila-cantidad">
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    aria-label="Cantidad"
+                    [value]="edicionCantidad()"
+                    (input)="edicionCantidad.set($any($event.target).value)"
+                  />
+                  <select aria-label="Unidad" [value]="edicionUnidad()" (change)="edicionUnidad.set($any($event.target).value)">
+                    <option value="">Sin cantidad</option>
+                    @for (unidad of unidades; track unidad) {
+                      <option [value]="unidad">{{ unidad }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="acciones">
+                  <button type="button" class="boton-principal" (click)="guardarEdicion()">Guardar</button>
+                  <button type="button" class="boton-secundario" (click)="cancelarEdicion()">Cancelar</button>
+                </div>
+              } @else {
+                <div>
+                  <strong>{{ item.nombre }}</strong>
+                  <span class="cantidad">{{ textoCantidad(item) }}</span>
+                </div>
+                <div class="acciones">
+                  <button type="button" class="icono" aria-label="Editar {{ item.nombre }}" (click)="empezarEdicion(item)">Editar</button>
+                  <button type="button" class="icono" aria-label="Quitar {{ item.nombre }}" (click)="quitar(item.ingredienteId)">x</button>
+                </div>
+              }
+            </li>
+          } @empty {
+            <li class="vacio">Ningún ingrediente de tu despensa coincide con la búsqueda.</li>
+          }
+        </ul>
+      }
+
+      <p class="nota">Actualiza las cantidades cuando utilices un ingrediente.</p>
+    </section>
+
+    <!-- "¿Qué puedes cocinar?" se añade en SCRUM-55. -->
+  </div>
+</main>

@@ -4,6 +4,10 @@ const simulados = vi.hoisted(() => ({
   rutas: new Map(),
   requerirAutenticacion: vi.fn(),
   recetasQueAprovechanDespensa: vi.fn(),
+  listarDespensa: vi.fn(),
+  anadirIngrediente: vi.fn(),
+  actualizarIngrediente: vi.fn(),
+  quitarIngrediente: vi.fn(),
 }));
 
 vi.mock('express', () => ({
@@ -27,6 +31,13 @@ vi.mock('../../src/services/disponibilidad.service.js', () => ({
   recetasQueAprovechanDespensa: simulados.recetasQueAprovechanDespensa,
 }));
 
+vi.mock('../../src/services/despensa.service.js', () => ({
+  listarDespensa: simulados.listarDespensa,
+  anadirIngrediente: simulados.anadirIngrediente,
+  actualizarIngrediente: simulados.actualizarIngrediente,
+  quitarIngrediente: simulados.quitarIngrediente,
+}));
+
 await import('../../src/routes/despensa.routes.js');
 
 let req;
@@ -35,14 +46,14 @@ let next;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  req = { usuario: { id: '7' }, query: {} };
-  res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+  req = { usuario: { id: '7' }, query: {}, params: {}, body: {} };
+  res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), end: vi.fn().mockReturnThis() };
   next = vi.fn();
   simulados.recetasQueAprovechanDespensa.mockResolvedValue([]);
 });
 
-async function ejecutar() {
-  await simulados.rutas.get('get /recetas').at(-1)(req, res, next);
+async function ejecutar(clave = 'get /recetas') {
+  await simulados.rutas.get(clave).at(-1)(req, res, next);
 }
 
 describe('GET /api/despensa/recetas', () => {
@@ -83,6 +94,136 @@ describe('GET /api/despensa/recetas', () => {
     simulados.recetasQueAprovechanDespensa.mockRejectedValue(error);
 
     await ejecutar();
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
+    expect(res.status).not.toHaveBeenCalled();
+  });
+});
+
+const arroz = { ingredienteId: 20, nombre: 'arroz', cantidad: 250, unidad: 'g' };
+
+describe('CRUD de /api/despensa', () => {
+  it.each(['get /', 'post /', 'patch /:ingredienteId', 'delete /:ingredienteId'])(
+    '%s está protegida con el middleware de autenticación',
+    (clave) => {
+      expect(simulados.rutas.get(clave)).toEqual([simulados.requerirAutenticacion, expect.any(Function)]);
+    }
+  );
+
+  it('GET / devuelve mi despensa; el servicio recibe el id del usuario como número', async () => {
+    simulados.listarDespensa.mockResolvedValue([arroz]);
+
+    await ejecutar('get /');
+
+    expect(simulados.listarDespensa).toHaveBeenCalledExactlyOnceWith(7);
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ items: [arroz] });
+  });
+
+  it('POST / añade el ingrediente con la unidad normalizada y responde 201', async () => {
+    simulados.anadirIngrediente.mockResolvedValue(arroz);
+    req.body = { ingredienteId: 20, cantidad: 250, unidad: ' G ' };
+
+    await ejecutar('post /');
+
+    expect(simulados.anadirIngrediente).toHaveBeenCalledExactlyOnceWith(7, { ingredienteId: 20, cantidad: 250, unidad: 'g' });
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(201);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ ingrediente: arroz });
+  });
+
+  it('POST / sin cantidad ni unidad ("tengo sal") guarda las dos a null', async () => {
+    simulados.anadirIngrediente.mockResolvedValue({ ingredienteId: 50, nombre: 'sal', cantidad: null, unidad: null });
+    req.body = { ingredienteId: 50 };
+
+    await ejecutar('post /');
+
+    expect(simulados.anadirIngrediente).toHaveBeenCalledExactlyOnceWith(7, { ingredienteId: 50, cantidad: null, unidad: null });
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(201);
+  });
+
+  it.each([
+    ['ingredienteId en texto', { ingredienteId: '20' }],
+    ['solo cantidad, sin unidad', { ingredienteId: 20, cantidad: 250 }],
+    ['cantidad en texto', { ingredienteId: 20, cantidad: '250', unidad: 'g' }],
+    ['cantidad menor que 0.01 (se redondearía a 0)', { ingredienteId: 20, cantidad: 0.004, unidad: 'g' }],
+    ['cantidad mayor que la que cabe en NUMERIC(10,2)', { ingredienteId: 20, cantidad: 1e8, unidad: 'g' }],
+    ['unidad fuera de la lista oficial', { ingredienteId: 20, cantidad: 1, unidad: 'manojo' }],
+  ])('POST / con %s da 400 sin llegar a la BD', async (_caso, body) => {
+    req.body = body;
+
+    await ejecutar('post /');
+
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ error: expect.any(String) });
+    expect(simulados.anadirIngrediente).not.toHaveBeenCalled();
+  });
+
+  it('POST / con un ingrediente que no está en el catálogo da 404', async () => {
+    simulados.anadirIngrediente.mockRejectedValue(Object.assign(new Error('fk'), { code: '23503', constraint: 'fk_despensa_ingrediente' }));
+    req.body = { ingredienteId: 999 };
+
+    await ejecutar('post /');
+
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(404);
+  });
+
+  it('POST / con un ingrediente que ya está en la despensa da 409', async () => {
+    simulados.anadirIngrediente.mockResolvedValue(null);
+    req.body = { ingredienteId: 20 };
+
+    await ejecutar('post /');
+
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(409);
+  });
+
+  it('PATCH /:ingredienteId reemplaza cantidad y unidad; el id llega como número', async () => {
+    simulados.actualizarIngrediente.mockResolvedValue({ ...arroz, cantidad: 1, unidad: 'kg' });
+    req.params = { ingredienteId: '20' };
+    req.body = { cantidad: 1, unidad: 'kg' };
+
+    await ejecutar('patch /:ingredienteId');
+
+    expect(simulados.actualizarIngrediente).toHaveBeenCalledExactlyOnceWith(7, 20, { cantidad: 1, unidad: 'kg' });
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ ingrediente: { ...arroz, cantidad: 1, unidad: 'kg' } });
+  });
+
+  it('PATCH /:ingredienteId de algo que no está en mi despensa da 404', async () => {
+    simulados.actualizarIngrediente.mockResolvedValue(null);
+    req.params = { ingredienteId: '20' };
+
+    await ejecutar('patch /:ingredienteId');
+
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(404);
+  });
+
+  it.each([
+    ['lo quita y responde 204', true, 204],
+    ['de algo que no está en mi despensa da 404', false, 404],
+  ])('DELETE /:ingredienteId %s', async (_caso, quitado, estado) => {
+    simulados.quitarIngrediente.mockResolvedValue(quitado);
+    req.params = { ingredienteId: '20' };
+
+    await ejecutar('delete /:ingredienteId');
+
+    expect(simulados.quitarIngrediente).toHaveBeenCalledExactlyOnceWith(7, 20);
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(estado);
+  });
+
+  it('un id de ingrediente inválido en la URL da 400', async () => {
+    req.params = { ingredienteId: 'abc' };
+
+    await ejecutar('delete /:ingredienteId');
+
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+    expect(simulados.quitarIngrediente).not.toHaveBeenCalled();
+  });
+
+  it('un error inesperado del servicio pasa a next', async () => {
+    const error = new Error('BD caída');
+    simulados.listarDespensa.mockRejectedValue(error);
+
+    await ejecutar('get /');
 
     expect(next).toHaveBeenCalledExactlyOnceWith(error);
     expect(res.status).not.toHaveBeenCalled();
