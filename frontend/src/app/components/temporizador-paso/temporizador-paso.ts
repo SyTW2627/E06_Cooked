@@ -29,6 +29,7 @@ export class TemporizadorPaso {
   preparacionId = input.required<number>();
   pasoId = input.required<number>();
   habilitado = input(false);
+  revision = input(0);
 
   // El padre bloquea completar el paso hasta confirmar el vencimiento.
   bloqueado = output<boolean>();
@@ -51,6 +52,7 @@ export class TemporizadorPaso {
     effect(onCleanup => {
       this.preparacionId();
       this.pasoId();
+      this.revision();
 
       const contexto = ++this.contexto;
 

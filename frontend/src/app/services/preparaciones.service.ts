@@ -100,4 +100,20 @@ export class PreparacionesService {
       this.opciones()
     );
   }
+  // Pausa una preparación.
+  pausar(id: number): Observable<RespuestaPreparacion> {
+    return this.http.patch<RespuestaPreparacion>(
+      `/api/preparaciones/${id}/pausar`,
+      {},
+      this.opciones()
+    );
+  }
+  // Reanuda una preparación.
+  reanudar(id: number): Observable<RespuestaPreparacion> {
+    return this.http.patch<RespuestaPreparacion>(
+      `/api/preparaciones/${id}/reanudar`,
+      {},
+      this.opciones()
+    );
+  }
 }

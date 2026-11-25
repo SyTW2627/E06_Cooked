@@ -55,7 +55,44 @@
         </a>
       }
     </header>
+    @if (p.estado === 'en_curso' || p.estado === 'pausada') {
+      <section
+        class="cocina__tarjeta cocina__control-preparacion"
+        aria-label="Guardar y recuperar el progreso"
+      >
+        @if (p.estado === 'en_curso') {
+          <p class="cocina__ayuda">
+            El progreso se guarda al completar cada paso.
+            Puedes pausar la preparación para continuar después.
+          </p>
 
+          <div class="cocina__acciones">
+            <button
+              type="button"
+              [disabled]="guardando()"
+              (click)="pausarPreparacion()"
+            >
+              {{ guardando() ? 'Guardando…' : 'Pausar preparación' }}
+            </button>
+          </div>
+        } @else {
+          <p class="cocina__ayuda">
+            Tu preparación está pausada y el progreso está guardado.
+            Al continuar se reanudarán las cuentas que estaban en marcha.
+          </p>
+
+          <div class="cocina__acciones">
+            <button
+              type="button"
+              [disabled]="guardando()"
+              (click)="reanudarPreparacion()"
+            >
+              {{ guardando() ? 'Guardando…' : 'Continuar preparación' }}
+            </button>
+          </div>
+        }
+      </section>
+    }
     @if (p.estado === 'en_curso' || p.estado === 'pausada') {
       <form
         class="cocina__raciones"
@@ -189,6 +226,7 @@
             <app-temporizador-paso
               [preparacionId]="p.id"
               [pasoId]="seleccionado.id"
+              [revision]="revisionTemporizador()"
               [habilitado]="
                 seleccionado.numero === p.paso_actual &&
                 seleccionado.completado_en === null &&
