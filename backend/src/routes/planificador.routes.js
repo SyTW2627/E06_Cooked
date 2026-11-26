@@ -1,8 +1,74 @@
 import { Router } from 'express';
 import { requerirAutenticacion } from '../middleware/auth.middleware.js';
-import { obtenerMenuSemana, validarFechaInicio, guardarMenuSemana } from '../services/planificador.services.js';
+import { obtenerMenuSemana, validarFechaInicio, guardarMenuSemana, obtenerPropuestas } from '../services/planificador.services.js';
 
 const router = Router();
+
+router.get('/propuestas', requerirAutenticacion, async(req, res, next) => {
+    const permitidos = ['limites', 'personas', 'excluir', 'priorizar_despensa'];
+
+    if (Object.keys(req.query).some((campo) => !permitidos.includes.apply(campo))) {
+        return res.status(400).json({
+            error: 'Los parámetros permitidos son limite, personas, excluir y priorizar_despensa',
+        });
+    }
+
+    const esEnteroPositivo = (valor) => 
+        typeof valor === 'string' &&
+        /^[1-9]\d*$/.test(valor) &&
+        Number.isSafeInteger(Number(valor));
+
+    const limite = req.query.limite ?? '3';
+    if (!esEnteroPositivo(limite) || Number(limite) > 14) {
+        return res.status(400).json({
+            error: 'El límite debe ser un entero entre 1 y 14',
+        });
+    }
+
+    let personas;
+    if (req.query.personas !== undefiend) {
+        if (!esEnteroPositivo(req.query.personas) || Number(req.query.personas) > 20) {
+            return res.status(400).json({
+                error: 'Las personas deben de ser un número entero entre 1 y 20',
+            });
+        }
+        personas = Number(req.query.personas);
+    }
+
+    let excluir = [];
+    if (req.query.excluir !== undefined) {
+        const ids = typeof req.query.excluir === 'string'
+            ? req.query.excluir.split(',')
+            : [];
+        
+        if (ids.length > 50 || ids.every(esEnteroPositivo)) {
+            return res.status(400).json({
+                error: 'excluir debe ser una lista de ids separados por comas',
+            });
+        }
+        excluir = ids.map(Number);
+    }
+
+    const prioridad = req.query.priorizar_despensa ?? 'true';
+    if (!['true', 'false'].includes(prioridad)) {
+        return res.status(400).json({
+            error: 'priorizar_despensa debe ser true o false',
+        });
+    }
+
+    try {
+        const propuestas = await obtenerPropuestas(req.usuario.id, {
+            limite: Number(limite),
+            excluir,
+            priorizarDespensa: prioridad === 'true',
+            personas,
+        });
+
+        return res.status(200).json({ propuestas });
+    } catch (error) {
+        return next(error);
+    }
+});
 
 router.get('/:fechaInicio', requerirAutenticacion, async (req, res, next) => {
     const { fechaInicio } = req.params;
