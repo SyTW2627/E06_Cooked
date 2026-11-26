@@ -81,7 +81,7 @@ export async function guardarMenuSemana(
             VALUES ($1, $2, $3)
             ON CONFLICT (usuario_id, fecha_inicio)
             DO UPDATE SET num_personas = EXCLUDED.num_personas
-            RETIRNING id`,
+            RETURNING id`,
             [usuarioId, fechaInicio, numPersonas]
         );
 
@@ -89,7 +89,7 @@ export async function guardarMenuSemana(
 
         // Elimina los platos que tenga guardados
         await client.query(
-            `DELETE FROM public.menu.plato
+            `DELETE FROM public.menu_plato
             WHERE menu_id = $1`,
             [menuId]
         );
@@ -103,7 +103,7 @@ export async function guardarMenuSemana(
                 dia,
                 franja
                 )
-                VALUES ($1, $2, $3. $4)`,
+                VALUES ($1, $2, $3, $4)`,
                 [
                     menuId,
                     plato.receta_id,

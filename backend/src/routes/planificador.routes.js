@@ -22,7 +22,7 @@ router.get('/:fechaInicio', requerirAutenticacion, async (req, res, next) => {
     }
 });
 
-router.post('/:fechaInicio', requerirAutenticacion, async (req, res, next) => {
+router.put('/:fechaInicio', requerirAutenticacion, async (req, res, next) => {
     const { fechaInicio } = req.params;
     const { num_personas, platos } = req.body;
 
@@ -34,7 +34,7 @@ router.post('/:fechaInicio', requerirAutenticacion, async (req, res, next) => {
 
     if (!Number.isInteger(num_personas) || num_personas < 1) {
         return res.status(400).json({
-            error: 'El número de personas debe de ser mayor que 1',
+            error: 'El número de personas debe de ser al menos 1',
         });
     }
 
@@ -64,20 +64,20 @@ router.post('/:fechaInicio', requerirAutenticacion, async (req, res, next) => {
     );
 
     if (new Set(posiciones).size !== posiciones.length) {
-        return res.status(400).jason({
+        return res.status(400).json({
             error: 'No puede haber dos recetas en el mismo día y franja',
         });
     }
 
     try {
-        const menu = guardarMenuSemana(
+        const menu = await guardarMenuSemana(
             req.usuario.id,
             fechaInicio,
             num_personas,
             platos
         );
 
-        return res.status(201).json({ menu });
+        return res.status(200).json({ menu });
     } catch (error) {
         return next(error);
     }
