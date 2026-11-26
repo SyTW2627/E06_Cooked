@@ -1,0 +1,302 @@
+.planificador {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+}
+
+.cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+
+  h1 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    color: var(--morado);
+    margin: 0;
+  }
+
+  .subtitulo {
+    margin: 0.25rem 0 0;
+    color: var(--texto-suave);
+  }
+}
+
+.guardar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 12px;
+  border: 1px solid var(--morado);
+  background: var(--blanco);
+  color: var(--morado);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--morado);
+    color: var(--blanco);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.aviso { color: var(--verde-oscuro); margin: 0.25rem 0; }
+.pendiente { color: #8a6d00; margin: 0.25rem 0; }
+.error { color: #b00020; margin: 0.25rem 0; }
+.estado { color: var(--texto-suave); }
+
+// ---------- Tarjeta «Menú semanal» ----------
+
+.tarjeta-semana {
+  background: var(--crema);
+  border: 1px solid var(--borde);
+  border-radius: 20px;
+  padding: 1.25rem;
+}
+
+.controles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1rem;
+  color: var(--texto-suave);
+}
+
+.titulo-tarjeta {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.75rem;
+  color: var(--morado);
+  margin: 0 auto 0 0;
+}
+
+.semana-nav,
+.personas {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 500;
+}
+
+.rango {
+  min-width: 120px;
+  text-align: center;
+}
+
+.redondo {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--borde);
+  background: var(--blanco);
+  color: var(--morado);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--beige);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.enlace {
+  border: none;
+  background: none;
+  color: var(--morado);
+  text-decoration: underline;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+// ---------- Rejilla semanal ----------
+
+.rejilla-envoltorio {
+  overflow-x: auto;
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: 76px repeat(7, minmax(120px, 1fr));
+  gap: 0.6rem;
+  min-width: 980px;
+}
+
+.nombre-dia {
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--morado);
+  background: var(--beige);
+  border-radius: 10px;
+  padding: 0.4rem 0;
+}
+
+.etiqueta-franja {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  background: var(--beige);
+  border-radius: 14px;
+  color: var(--morado);
+  font-size: 0.8rem;
+  font-weight: 600;
+
+  .icono {
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+}
+
+.celda {
+  position: relative;
+  min-height: 190px;
+  min-width: 0;
+  border-radius: 14px;
+}
+
+.tarjeta {
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
+  gap: 0.4rem;
+}
+
+.foto {
+  width: 100%;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--verde) 35%, var(--blanco));
+}
+
+.nombre-receta {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  color: var(--morado);
+}
+
+.pie {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tiempo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+.mas {
+  border: 1px solid var(--borde);
+  background: var(--blanco);
+  border-radius: 8px;
+  width: 28px;
+  height: 22px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--morado);
+
+  &:hover {
+    background: var(--beige);
+  }
+}
+
+.opciones {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 2.4rem;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+
+  button {
+    padding: 0.55rem 0.75rem;
+    border: none;
+    background: var(--blanco);
+    color: var(--morado);
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--beige);
+    }
+  }
+}
+
+.vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1.5px dashed var(--borde);
+  background: var(--crema);
+  color: var(--morado);
+  cursor: pointer;
+
+  .mas-redondo {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--borde);
+    background: var(--blanco);
+    font-size: 1.1rem;
+  }
+
+  small {
+    color: var(--texto-suave);
+  }
+
+  &:hover {
+    background: color-mix(in srgb, var(--verde) 35%, var(--blanco));
+    border-color: var(--verde-borde);
+  }
+}
+
+.pie-tarjeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-size: 0.85rem;
+
+  span {
+    color: var(--texto-suave);
+  }
+
+  strong {
+    color: var(--morado);
+  }
+}

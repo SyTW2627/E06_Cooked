@@ -1,0 +1,46 @@
+<div class="fondo" (click)="cerrar.emit()">
+  <div
+    class="dialogo"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Elegir receta"
+    (click)="$event.stopPropagation()"
+  >
+    <header>
+      <h2>Elige una receta</h2>
+      <button type="button" class="cerrar" aria-label="Cerrar" (click)="cerrar.emit()">×</button>
+    </header>
+
+    <div class="buscador">
+      <input
+        #campo
+        type="search"
+        placeholder="Buscar recetas..."
+        (keyup.enter)="buscar(campo.value)"
+      />
+      <button type="button" (click)="buscar(campo.value)">Buscar</button>
+    </div>
+
+    @if (cargando()) {
+      <p>Cargando...</p>
+    } @else if (error()) {
+      <p class="error">{{ error() }}</p>
+    } @else if (recetas().length === 0) {
+      <p>No se han encontrado recetas.</p>
+    } @else {
+      <ul class="lista">
+        @for (receta of recetas(); track receta.id) {
+          <li>
+            <button type="button" class="receta" (click)="elegir(receta)">
+              @if (receta.imagen_url) {
+                <img [src]="receta.imagen_url" [alt]="receta.titulo" />
+              }
+              <strong>{{ receta.titulo }}</strong>
+              <small>{{ receta.tiempo_preparacion_min }} min</small>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</div>

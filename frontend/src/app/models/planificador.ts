@@ -1,0 +1,35 @@
+export type Franja = 'comida' | 'cena';
+
+// Datos de la receta que muestra cada tarjeta del planificador
+export interface RecetaPlato {
+  id: number;
+  titulo: string;
+  imagen_url: string | null;
+  tiempo_preparacion_min: number;
+}
+
+// Un hueco de la semana (día 1 = lunes ... 7 = domingo) con su receta
+export interface PlatoMenu {
+  dia: number;
+  franja: Franja;
+  receta: RecetaPlato;
+}
+
+// Lo que devuelve el GET y el PUT
+export interface Menu {
+  fecha_inicio: string; // 'AAAA-MM-DD', siempre un lunes
+  num_personas: number;
+  platos: PlatoMenu[];
+}
+
+// Lo que se envía al guardar: aquí solo hace falta el id de la receta
+export interface PlatoGuardar {
+  dia: number;
+  franja: Franja;
+  receta_id: number;
+}
+
+export interface MenuGuardar {
+  num_personas: number;
+  platos: PlatoGuardar[];
+}
