@@ -230,6 +230,38 @@
                         (input)="cambiarPaso(i, campoPaso.value)"
                       ></textarea>
 
+                      <div class="nueva__tiempo-paso">
+                        <label [for]="'tiempo-paso-' + paso.clave">
+                          Temporizador en minutos · opcional
+                        </label>
+
+                        <input
+                          #campoTiempoPaso
+                          [id]="'tiempo-paso-' + paso.clave"
+                          type="number"
+                          min="0.016666666666666666"
+                          max="1440"
+                          step="any"
+                          placeholder="Sin temporizador"
+                          [value]="paso.tiempoMinutos"
+                          [attr.aria-describedby]="
+                            'ayuda-tiempo-' + paso.clave
+                          "
+                          (input)="
+                            cambiarTiempoPaso(i, campoTiempoPaso.value)
+                          "
+                        />
+
+                        <p
+                          class="nueva__ayuda"
+                          [id]="'ayuda-tiempo-' + paso.clave"
+                        >
+                          Deja vacío si no necesita cuenta atrás.
+                          Por ejemplo: 5 para cinco minutos o
+                          0,5 para treinta segundos.
+                        </p>
+                      </div>
+
                       <div class="nueva__foto-paso">
                         @if (imagenVisiblePaso(paso); as imagenPaso) {
                           <img

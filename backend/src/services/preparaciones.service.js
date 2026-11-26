@@ -557,3 +557,204 @@ export async function obtenerImagenPasoPreparacion(
 
   return paso.imagen_datos;
 }
+
+export async function listarPreparacionesPendientes(usuarioId) {
+  const resultado = await pool.query(
+    `SELECT
+       preparacion.id,
+       preparacion.receta_id,
+       preparacion.titulo,
+       preparacion.raciones,
+       preparacion.estado,
+       preparacion.paso_actual,
+       preparacion.actualizado_en,
+       COUNT(paso.id)::integer AS total_pasos,
+       (
+         COUNT(paso.id)
+         FILTER (WHERE paso.completado_en IS NOT NULL)
+       )::integer AS pasos_completados
+     FROM public.preparaciones preparacion
+     LEFT JOIN public.preparacion_pasos paso
+       ON paso.preparacion_id = preparacion.id
+     WHERE preparacion.usuario_id = $1
+       AND preparacion.estado IN ('en_curso', 'pausada')
+     GROUP BY preparacion.id
+     ORDER BY preparacion.actualizado_en DESC, preparacion.id DESC`,
+    [usuarioId]
+  );
+
+  return resultado.rows;
+}
+
+
+// Cambia el estado de una preparación pendiente a pausada o en curso, pausando o reanudando los temporizadores según corresponda.
+
+export function pausarPreparacion(usuarioId, preparacionId) {
+  return cambiarEstadoPreparacion(
+    usuarioId,
+    preparacionId,
+    'pausar'
+  );
+}
+
+// Cambia el estado de una preparación pendiente a pausada o en curso, pausando o reanudando los temporizadores según corresponda.
+export function reanudarPreparacion(usuarioId, preparacionId) {
+  return cambiarEstadoPreparacion(
+    usuarioId,
+    preparacionId,
+    'reanudar'
+  );
+}
+
+async function cambiarEstadoPreparacion(
+  usuarioId,
+  preparacionId,
+  accion
+) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Las operaciones sobre pasos y temporizadores también bloquean
+    // primero esta fila, evitando cambios simultáneos incompatibles.
+    const resultadoPreparacion = await client.query(
+      `SELECT estado
+       FROM public.preparaciones
+       WHERE id = $1 AND usuario_id = $2
+       FOR UPDATE`,
+      [preparacionId, usuarioId]
+    );
+
+    const preparacion = resultadoPreparacion.rows[0];
+
+    if (!preparacion) {
+      throw errorOperacion(404, 'Preparación no encontrada.');
+    }
+
+    if (!['en_curso', 'pausada'].includes(preparacion.estado)) {
+      throw errorOperacion(
+        409,
+        'Solo puedes pausar o reanudar una preparación pendiente.'
+      );
+    }
+
+    const estadoDestino =
+      accion === 'pausar' ? 'pausada' : 'en_curso';
+
+    // Repetir una petición no vuelve a modificar las cuentas.
+    if (preparacion.estado === estadoDestino) {
+      const actualizada = await leerPreparacion(
+        client,
+        usuarioId,
+        preparacionId
+      );
+
+      await client.query('COMMIT');
+
+      return actualizada;
+    }
+
+    const resultadoTemporizadores = await client.query(
+      `SELECT
+         temporizador.paso_id,
+         temporizador.duracion_segundos,
+         temporizador.restantes_segundos,
+         temporizador.estado,
+         temporizador.termina_en,
+         temporizador.pausado_por_preparacion
+       FROM public.preparacion_temporizadores temporizador
+       JOIN public.preparacion_pasos paso
+         ON paso.id = temporizador.paso_id
+       WHERE paso.preparacion_id = $1
+       ORDER BY paso.numero
+       FOR UPDATE OF temporizador`,
+      [preparacionId]
+    );
+
+    // Consultamos la hora después de adquirir los bloqueos.
+    const resultadoHora = await client.query(
+      'SELECT clock_timestamp() AS ahora'
+    );
+
+    const ahora = new Date(resultadoHora.rows[0].ahora);
+
+    for (const temporizador of resultadoTemporizadores.rows) {
+      if (
+        accion === 'pausar' &&
+        temporizador.estado === 'en_marcha'
+      ) {
+        const restantes = Math.min(
+          temporizador.duracion_segundos,
+          Math.max(
+            0,
+            Math.ceil(
+              (
+                new Date(temporizador.termina_en).getTime() -
+                ahora.getTime()
+              ) / 1000
+            )
+          )
+        );
+
+        // Si ya había vencido, lo finalizamos en vez de pausarlo.
+        await client.query(
+          `UPDATE public.preparacion_temporizadores
+           SET restantes_segundos = $2,
+               estado = $3,
+               termina_en = NULL,
+               pausado_por_preparacion = $4
+           WHERE paso_id = $1`,
+          [
+            temporizador.paso_id,
+            restantes,
+            restantes === 0 ? 'finalizado' : 'pausado',
+            restantes > 0,
+          ]
+        );
+      }
+
+      if (
+        accion === 'reanudar' &&
+        temporizador.estado === 'pausado' &&
+        temporizador.pausado_por_preparacion
+      ) {
+        const terminaEn = new Date(
+          ahora.getTime() +
+          temporizador.restantes_segundos * 1000
+        );
+
+        await client.query(
+          `UPDATE public.preparacion_temporizadores
+           SET estado = 'en_marcha',
+               termina_en = $2,
+               pausado_por_preparacion = false
+           WHERE paso_id = $1`,
+          [temporizador.paso_id, terminaEn]
+        );
+      }
+    }
+
+    await client.query(
+      `UPDATE public.preparaciones
+       SET estado = $1
+       WHERE id = $2 AND usuario_id = $3`,
+      [estadoDestino, preparacionId, usuarioId]
+    );
+
+    const actualizada = await leerPreparacion(
+      client,
+      usuarioId,
+      preparacionId
+    );
+
+    await client.query('COMMIT');
+
+    return actualizada;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

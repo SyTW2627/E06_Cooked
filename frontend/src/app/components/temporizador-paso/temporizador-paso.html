@@ -1,0 +1,104 @@
+<section
+  class="temporizador"
+  aria-label="Temporizador del paso"
+  [class.temporizador--finalizado]="
+    temporizador()?.estado === 'finalizado'
+  "
+>
+  <h3>Temporizador</h3>
+
+  @if (temporizador(); as t) {
+    <p class="temporizador__cuenta" role="timer">
+      {{ textoCuenta() }}
+    </p>
+
+    <p class="temporizador__estado" role="status">
+      {{ textoEstado() }}
+    </p>
+
+    @if (habilitado()) {
+      <div class="temporizador__acciones">
+        @if (t.estado === 'listo' || t.estado === 'pausado') {
+          <button
+            type="button"
+            [disabled]="ocupado()"
+            (click)="iniciar()"
+          >
+            {{
+              t.estado === 'pausado'
+                ? 'Reanudar temporizador'
+                : 'Iniciar temporizador'
+            }}
+          </button>
+        }
+
+        @if (t.estado === 'en_marcha') {
+          <button
+            type="button"
+            [disabled]="ocupado() || restantes() === 0"
+            (click)="pausar()"
+          >
+            Pausar
+          </button>
+        }
+      </div>
+
+      <div class="temporizador__ampliacion">
+        <label [for]="'minutos-extra-' + pasoId()">
+          Añadir minutos
+        </label>
+
+        <div class="temporizador__controles">
+          <input
+            #campoExtra
+            [id]="'minutos-extra-' + pasoId()"
+            type="number"
+            min="1"
+            max="1440"
+            step="1"
+            [value]="minutosExtra()"
+            [disabled]="ocupado()"
+            (input)="minutosExtra.set(campoExtra.value)"
+          />
+
+          <button
+            type="button"
+            class="temporizador__secundario"
+            [disabled]="ocupado()"
+            (click)="ampliar()"
+          >
+            Añadir
+          </button>
+        </div>
+      </div>
+
+      @if (t.estado === 'finalizado') {
+        <p class="temporizador__ayuda">
+          Comprueba el resultado. Puedes completar el paso
+          o añadir más tiempo si lo necesitas.
+        </p>
+      }
+    } @else {
+      <p class="temporizador__ayuda">
+        Los controles están disponibles al realizar este paso.
+      </p>
+    }
+  } @else if (ocupado()) {
+    <p role="status">Cargando temporizador…</p>
+  }
+
+  @if (error()) {
+    <p class="temporizador__error" role="alert">
+      {{ error() }}
+    </p>
+
+    <button
+      type="button"
+      class="temporizador__secundario"
+      [disabled]="ocupado()"
+      (click)="reintentar()"
+    >
+      Volver a consultar
+    </button>
+  }
+</section>

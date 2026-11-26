@@ -12,6 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { Categoria } from '../../models/catalogo';
 import { NuevaReceta } from '../../models/nueva-receta';
+import { UNIDADES } from '../../models/unidades';
 import { CategoriasService } from '../../services/categorias.service';
 import { RecetasService } from '../../services/recetas.service';
 
@@ -31,6 +32,7 @@ interface FilaPaso {
   vistaPrevia: string;
   eliminarImagen: boolean;
   errorImagen: string;
+  tiempoMinutos: string;
 }
 
 @Component({
@@ -83,7 +85,7 @@ export class CrearReceta implements OnInit, OnDestroy {
     { valor: 'dificil', texto: 'Difícil' },
   ];
 
-  unidades = ['g', 'kg', 'ml', 'l', 'cda', 'cdta', 'ud'];
+  unidades = UNIDADES;
 
   ngOnInit(): void {
     const token = localStorage.getItem('token');
@@ -137,6 +139,10 @@ export class CrearReceta implements OnInit, OnDestroy {
                 instruccion: paso.instruccion,
                 temporizador_segundos:
                   paso.temporizador_segundos ?? null,
+                tiempoMinutos:
+                  paso.temporizador_segundos == null
+                    ? ''
+                    : String(paso.temporizador_segundos / 60),
                 imagenOriginal: paso.imagen_url
                   ? `${paso.imagen_url}?v=${Date.now()}`
                   : null,
@@ -191,6 +197,10 @@ export class CrearReceta implements OnInit, OnDestroy {
 
   cambiarPaso(indice: number, instruccion: string): void {
     this.actualizarPaso(indice, { instruccion });
+  }
+
+  cambiarTiempoPaso(indice: number, tiempoMinutos: string): void {
+    this.actualizarPaso(indice, { tiempoMinutos });
   }
 
   anadirPaso(): void {
@@ -378,6 +388,7 @@ export class CrearReceta implements OnInit, OnDestroy {
     return {
       clave: this.siguienteClave++,
       instruccion: '',
+      tiempoMinutos: '',
       temporizador_segundos: null,
       imagenOriginal: null,
       archivo: null,
@@ -476,6 +487,26 @@ export class CrearReceta implements OnInit, OnDestroy {
         );
         return null;
       }
+
+      const textoTiempo = paso.tiempoMinutos.trim();
+
+      if (textoTiempo !== '') {
+        const minutos = Number(textoTiempo);
+        const segundos = Math.round(minutos * 60);
+
+        if (
+          !Number.isFinite(minutos) ||
+          minutos <= 0 ||
+          minutos > 1440 ||
+          segundos < 1
+        ) {
+          this.error.set(
+            `El tiempo del paso ${indice + 1} debe estar ` +
+            'entre 1 segundo y 1440 minutos, o quedar vacío.'
+          );
+          return null;
+        }
+      }
     }
 
     const filas = this.ingredientes().filter(
@@ -549,7 +580,10 @@ export class CrearReceta implements OnInit, OnDestroy {
       pasos: this.pasos().map(paso => ({
         ...(paso.id !== undefined ? { id: paso.id } : {}),
         instruccion: paso.instruccion.trim(),
-        temporizador_segundos: paso.temporizador_segundos,
+        temporizador_segundos:
+          paso.tiempoMinutos.trim() === ''
+            ? null
+            : Math.round(Number(paso.tiempoMinutos) * 60),
       })),
     };
   }

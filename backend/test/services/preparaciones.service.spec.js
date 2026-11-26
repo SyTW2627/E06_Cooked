@@ -1,0 +1,698 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+const db = vi.hoisted(() => ({
+  query: vi.fn(),
+  connect: vi.fn(),
+}));
+
+vi.mock('../../src/db.js', () => ({
+  pool: db,
+}));
+
+import {
+  iniciarPreparacion,
+  obtenerPreparacion,
+  cambiarRaciones,
+  buscarPreparacionPendiente,
+  completarPaso,
+  obtenerImagenPasoPreparacion,
+  listarPreparacionesPendientes,
+  pausarPreparacion,
+  reanudarPreparacion,
+} from '../../src/services/preparaciones.service.js';
+
+const AHORA = '2030-01-01T12:00:00.000Z';
+
+const PREPARACION = {
+  id: 12,
+  usuario_id: 7,
+  receta_id: 3,
+  titulo: 'Tortilla',
+  raciones_originales: 2,
+  raciones: 4,
+  estado: 'en_curso',
+  paso_actual: 1,
+  finalizado_en: null,
+};
+
+const INGREDIENTES = [
+  {
+    id: 100,
+    nombre: 'Huevos',
+    cantidad_original: '2.00',
+    cantidad: '4.0000',
+    unidad: 'ud',
+  },
+  {
+    id: 101,
+    nombre: 'Sal',
+    cantidad_original: null,
+    cantidad: null,
+    unidad: null,
+  },
+];
+
+const PASO = {
+  id: 54,
+  numero: 1,
+  instruccion: 'Preparar ingredientes',
+  temporizador_segundos: null,
+  completado_en: null,
+  tiene_imagen: true,
+};
+
+let client;
+let respuestas;
+
+// Cada respuesta corresponde a una consulta de datos.
+// BEGIN, COMMIT y ROLLBACK se registran sin consumir respuestas.
+function preparar(...resultados) {
+  respuestas = [...resultados];
+}
+
+function lectura(cambios = {}) {
+  return [
+    [{ ...PREPARACION, ...cambios }],
+    INGREDIENTES,
+    [PASO],
+  ];
+}
+
+function temporizador(cambios = {}) {
+  return {
+    paso_id: 54,
+    duracion_segundos: 300,
+    restantes_segundos: 90,
+    estado: 'en_marcha',
+    termina_en: '2030-01-01T12:01:30.000Z',
+    pausado_por_preparacion: false,
+    ...cambios,
+  };
+}
+
+function comprobarFin(correcto = true) {
+  expect(client.query).toHaveBeenLastCalledWith(
+    correcto ? 'COMMIT' : 'ROLLBACK'
+  );
+
+  expect(client.query).not.toHaveBeenCalledWith(
+    correcto ? 'ROLLBACK' : 'COMMIT'
+  );
+
+  expect(client.release).toHaveBeenCalledOnce();
+}
+
+async function comprobarRechazo(ejecutar, status) {
+  await expect(ejecutar()).rejects.toMatchObject({ status });
+  comprobarFin(false);
+}
+
+function actualizacionesTemporizador() {
+  return client.query.mock.calls.filter(([sql]) =>
+    /^\s*UPDATE public\.preparacion_temporizadores\b/.test(sql)
+  );
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  respuestas = [];
+
+  client = {
+    query: vi.fn(async sql => {
+      const consulta = sql.trim();
+
+      if (
+        consulta.startsWith('BEGIN') ||
+        consulta === 'COMMIT' ||
+        consulta === 'ROLLBACK'
+      ) {
+        return { rows: [] };
+      }
+
+      if (respuestas.length === 0) {
+        throw new Error(`Consulta sin respuesta preparada: ${consulta}`);
+      }
+
+      const resultado = respuestas.shift();
+
+      if (resultado instanceof Error) throw resultado;
+
+      return Array.isArray(resultado)
+        ? { rows: structuredClone(resultado) }
+        : resultado;
+    }),
+    release: vi.fn(),
+  };
+
+  db.connect.mockResolvedValue(client);
+});
+
+afterEach(() => {
+  expect(respuestas).toHaveLength(0);
+});
+
+describe('iniciarPreparacion', () => {
+  function inicio(ingredientesCopiados = 2, pasosCopiados = 1) {
+    preparar(
+      [{ id: 3, titulo: 'Tortilla', raciones: 2 }],
+      [],
+      [{ id: 12 }],
+      { rows: [], rowCount: ingredientesCopiados },
+      { rows: [], rowCount: pasosCopiados },
+      ...(
+        ingredientesCopiados === 0 || pasosCopiados === 0
+          ? []
+          : [
+              [PREPARACION],
+              [],
+              [],
+              INGREDIENTES,
+              [PASO],
+            ]
+      )
+    );
+  }
+
+  it('crea la preparación, copia sus datos y actualiza la biblioteca', async () => {
+    inicio();
+
+    const resultado = await iniciarPreparacion(7, 3, 4);
+
+    expect(resultado.id).toBe(12);
+    expect(resultado.ingredientes[0].cantidad).toBe(4);
+    expect(resultado.ingredientes[1].cantidad).toBeNull();
+    expect(resultado.pasos[0].tiene_imagen).toBe(true);
+
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO public.preparaciones'),
+      [7, 3, 'Tortilla', 2, 4]
+    );
+
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /INSERT INTO public\.preparacion_pasos[\s\S]*temporizador_segundos[\s\S]*imagen_datos/
+      ),
+      [12, 3]
+    );
+
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('SELECT MIN(numero)'),
+      [12]
+    );
+
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO public.preparacion_temporizadores'),
+      [12]
+    );
+
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('ON CONFLICT (usuario_id, receta_id)'),
+      [7, 3]
+    );
+
+    comprobarFin();
+  });
+
+  it('rechaza una receta inexistente', async () => {
+    preparar([]);
+
+    await comprobarRechazo(() => iniciarPreparacion(7, 3, 4), 404);
+  });
+
+  it('rechaza una preparación pendiente duplicada', async () => {
+    preparar([{ id: 3 }], [{ id: 99 }]);
+
+    await comprobarRechazo(() => iniciarPreparacion(7, 3, 4), 409);
+  });
+
+  it.each([
+    { ingredientes: 0, pasos: 1 },
+    { ingredientes: 2, pasos: 0 },
+  ])('rechaza una receta incompleta: %j', async caso => {
+    inicio(caso.ingredientes, caso.pasos);
+
+    await comprobarRechazo(() => iniciarPreparacion(7, 3, 4), 409);
+  });
+
+  it.each([
+    { code: '23505', constraint: 'uq_preparaciones_pendiente' },
+    { code: '40001' },
+    { code: '40P01' },
+  ])('traduce un conflicto de PostgreSQL: %j', async propiedades => {
+    preparar(Object.assign(new Error('Conflicto'), propiedades));
+
+    await comprobarRechazo(() => iniciarPreparacion(7, 3, 4), 409);
+  });
+});
+
+describe('obtenerPreparacion', () => {
+  it.each(['en_curso', 'pausada', 'finalizada', 'abandonada'])(
+    'recupera una preparación %s con sus ingredientes y pasos',
+    async estado => {
+      preparar(...lectura({ estado }));
+
+      const resultado = await obtenerPreparacion(7, 12);
+
+      expect(resultado.estado).toBe(estado);
+      expect(resultado.ingredientes[0].cantidad_original).toBe(2);
+      expect(resultado.ingredientes[1].cantidad).toBeNull();
+      expect(resultado.pasos).toEqual([PASO]);
+
+      expect(client.query).toHaveBeenCalledWith(
+        expect.stringContaining('WHERE id = $1 AND usuario_id = $2'),
+        [12, 7]
+      );
+
+      expect(client.query).toHaveBeenCalledWith(
+        'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'
+      );
+
+      comprobarFin();
+    }
+  );
+
+  it('rechaza una preparación inexistente o ajena', async () => {
+    preparar([]);
+
+    await comprobarRechazo(() => obtenerPreparacion(7, 12), 404);
+  });
+});
+
+describe('cambiarRaciones', () => {
+  it.each(['en_curso', 'pausada'])(
+    'actualiza una preparación %s sin tocar sus temporizadores',
+    async estado => {
+      preparar(
+        [{ estado }],
+        [],
+        ...lectura({ estado, raciones: 3 })
+      );
+
+      const resultado = await cambiarRaciones(7, 12, 3);
+
+      expect(resultado.raciones).toBe(3);
+
+      expect(client.query).toHaveBeenCalledWith(
+        expect.stringContaining('SET raciones = $1'),
+        [3, 12, 7]
+      );
+
+      expect(client.query).toHaveBeenCalledWith(
+        expect.stringContaining('AS cantidad'),
+        [12, 3, 2]
+      );
+
+      expect(actualizacionesTemporizador()).toHaveLength(0);
+      comprobarFin();
+    }
+  );
+
+  it.each(['finalizada', 'abandonada'])(
+    'rechaza una preparación %s',
+    async estado => {
+      preparar([{ estado }]);
+
+      await comprobarRechazo(() => cambiarRaciones(7, 12, 3), 409);
+    }
+  );
+
+  it('rechaza una preparación inexistente o ajena', async () => {
+    preparar([]);
+
+    await comprobarRechazo(() => cambiarRaciones(7, 12, 3), 404);
+  });
+});
+
+describe('consultas directas', () => {
+  it.each([
+    {
+      nombre: 'buscar pendiente existente',
+      ejecutar: () => buscarPreparacionPendiente(7, 3),
+      rows: [{ id: 12 }],
+      esperado: { id: 12 },
+      parametros: [7, 3],
+    },
+    {
+      nombre: 'buscar pendiente inexistente',
+      ejecutar: () => buscarPreparacionPendiente(7, 3),
+      rows: [],
+      esperado: null,
+      parametros: [7, 3],
+    },
+    {
+      nombre: 'listar pendientes',
+      ejecutar: () => listarPreparacionesPendientes(7),
+      rows: [{ id: 12, pasos_completados: 1 }],
+      esperado: [{ id: 12, pasos_completados: 1 }],
+      parametros: [7],
+    },
+    {
+      nombre: 'listar sin pendientes',
+      ejecutar: () => listarPreparacionesPendientes(7),
+      rows: [],
+      esperado: [],
+      parametros: [7],
+    },
+  ])('$nombre', async caso => {
+    db.query.mockResolvedValue({ rows: caso.rows });
+
+    expect(await caso.ejecutar()).toEqual(caso.esperado);
+
+    expect(db.query).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(
+        /estado IN \('en_curso', 'pausada'\)/
+      ),
+      caso.parametros
+    );
+  });
+
+  it('recupera la imagen de un paso comprobando su propietario', async () => {
+    const imagen = Buffer.from('webp');
+    db.query.mockResolvedValue({ rows: [{ imagen_datos: imagen }] });
+
+    expect(
+      await obtenerImagenPasoPreparacion(7, 12, 54)
+    ).toBe(imagen);
+
+    expect(db.query).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('preparacion.usuario_id = $2'),
+      [12, 7, 54]
+    );
+  });
+
+  it.each([
+    { rows: [] },
+    { rows: [{ imagen_datos: null }] },
+  ])('rechaza una imagen no disponible: %j', async respuesta => {
+    db.query.mockResolvedValue(respuesta);
+
+    await expect(
+      obtenerImagenPasoPreparacion(7, 12, 54)
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it.each([
+    () => buscarPreparacionPendiente(7, 3),
+    () => listarPreparacionesPendientes(7),
+    () => obtenerImagenPasoPreparacion(7, 12, 54),
+  ])('propaga los errores de las consultas directas', async ejecutar => {
+    const error = new Error('BD caída');
+    db.query.mockRejectedValue(error);
+
+    await expect(ejecutar()).rejects.toBe(error);
+  });
+});
+
+describe('completarPaso', () => {
+  function prepararCompletado({
+    temporizador = null,
+    siguiente = 2,
+  } = {}) {
+    const paso = {
+      ...PASO,
+      temporizador_segundos: temporizador ? 300 : null,
+    };
+
+    preparar(
+      [PREPARACION],
+      [paso],
+      temporizador ? [temporizador] : [],
+      ...(temporizador?.vencido ? [[]] : []),
+      [],
+      siguiente === null ? [] : [{ numero: siguiente }],
+      [],
+      ...lectura({ paso_actual: siguiente ?? 1 })
+    );
+  }
+
+  it.each([
+    { siguiente: 2 },
+    { siguiente: null },
+  ])('completa y actualiza el paso actual: %j', async caso => {
+    prepararCompletado(caso);
+
+    const resultado = await completarPaso(7, 12, 1);
+
+    expect(resultado.paso_actual).toBe(caso.siguiente ?? 1);
+    expect(resultado.estado).toBe('en_curso');
+
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('SET completado_en = clock_timestamp()'),
+      [54]
+    );
+
+    comprobarFin();
+  });
+
+  it('repetir un paso completado no vuelve a avanzar', async () => {
+    preparar(
+      [{ ...PREPARACION, paso_actual: 2 }],
+      [{ ...PASO, completado_en: AHORA }],
+      ...lectura({ paso_actual: 2 })
+    );
+
+    await completarPaso(7, 12, 1);
+
+    expect(
+      client.query.mock.calls.some(([sql]) =>
+        /^\s*UPDATE /.test(sql)
+      )
+    ).toBe(false);
+
+    comprobarFin();
+  });
+
+  it('rechaza completar un paso posterior', async () => {
+    preparar([PREPARACION], [{ ...PASO, numero: 2 }]);
+
+    await comprobarRechazo(() => completarPaso(7, 12, 2), 409);
+  });
+
+  it('rechaza un paso inexistente', async () => {
+    preparar([PREPARACION], []);
+
+    await comprobarRechazo(() => completarPaso(7, 12, 99), 404);
+  });
+
+  it('rechaza un paso cuyo temporizador requerido no existe', async () => {
+    preparar(
+      [PREPARACION],
+      [{ ...PASO, temporizador_segundos: 300 }],
+      []
+    );
+
+    await comprobarRechazo(() => completarPaso(7, 12, 1), 409);
+  });
+
+  it.each(['listo', 'pausado', 'en_marcha'])(
+    'rechaza un temporizador %s que no ha terminado',
+    async estado => {
+      preparar(
+        [PREPARACION],
+        [{ ...PASO, temporizador_segundos: 300 }],
+        [{ estado, vencido: false }]
+      );
+
+      await comprobarRechazo(() => completarPaso(7, 12, 1), 409);
+    }
+  );
+
+  it.each([
+    { estado: 'finalizado', vencido: false },
+    { estado: 'en_marcha', vencido: true },
+  ])('acepta un temporizador terminado: %j', async temporizador => {
+    prepararCompletado({ temporizador });
+
+    await completarPaso(7, 12, 1);
+
+    expect(actualizacionesTemporizador()).toHaveLength(
+      temporizador.vencido ? 1 : 0
+    );
+
+    comprobarFin();
+  });
+
+  it.each(['pausada', 'finalizada', 'abandonada'])(
+    'rechaza completar una preparación %s',
+    async estado => {
+      preparar([{ ...PREPARACION, estado }]);
+
+      await comprobarRechazo(() => completarPaso(7, 12, 1), 409);
+    }
+  );
+});
+
+describe('pausar y reanudar', () => {
+  it('pausa solo las cuentas en marcha y conserva el progreso', async () => {
+    preparar(
+      [PREPARACION],
+      [
+        temporizador(),
+        temporizador({
+          paso_id: 55,
+          estado: 'pausado',
+          termina_en: null,
+        }),
+        temporizador({ paso_id: 56, estado: 'listo' }),
+        temporizador({ paso_id: 57, estado: 'finalizado' }),
+      ],
+      [{ ahora: AHORA }],
+      [],
+      [],
+      ...lectura({ estado: 'pausada' })
+    );
+
+    const resultado = await pausarPreparacion(7, 12);
+
+    expect(resultado.estado).toBe('pausada');
+    expect(resultado.paso_actual).toBe(1);
+
+    expect(actualizacionesTemporizador()).toHaveLength(1);
+    expect(actualizacionesTemporizador()[0][1]).toEqual([
+      54, 90, 'pausado', true,
+    ]);
+
+    comprobarFin();
+  });
+
+  it.each([
+    { fin: '2030-01-01T12:00:01.200Z', restantes: 2 },
+    { fin: '2030-01-01T11:59:00.000Z', restantes: 0 },
+  ])('calcula correctamente el tiempo al pausar: %j', async caso => {
+    preparar(
+      [PREPARACION],
+      [temporizador({ termina_en: caso.fin })],
+      [{ ahora: AHORA }],
+      [],
+      [],
+      ...lectura({ estado: 'pausada' })
+    );
+
+    await pausarPreparacion(7, 12);
+
+    expect(actualizacionesTemporizador()[0][1]).toEqual([
+      54,
+      caso.restantes,
+      caso.restantes === 0 ? 'finalizado' : 'pausado',
+      caso.restantes > 0,
+    ]);
+
+    comprobarFin();
+  });
+
+  it('reanuda solo las cuentas pausadas por la preparación', async () => {
+    preparar(
+      [{ ...PREPARACION, estado: 'pausada' }],
+      [
+        temporizador({
+          estado: 'pausado',
+          termina_en: null,
+          pausado_por_preparacion: true,
+        }),
+        temporizador({
+          paso_id: 55,
+          estado: 'pausado',
+          termina_en: null,
+          pausado_por_preparacion: false,
+        }),
+      ],
+      [{ ahora: AHORA }],
+      [],
+      [],
+      ...lectura()
+    );
+
+    const resultado = await reanudarPreparacion(7, 12);
+
+    expect(resultado.estado).toBe('en_curso');
+    expect(actualizacionesTemporizador()).toHaveLength(1);
+
+    const [pasoId, fecha] = actualizacionesTemporizador()[0][1];
+
+    expect(pasoId).toBe(54);
+    expect(fecha.toISOString()).toBe('2030-01-01T12:01:30.000Z');
+
+    comprobarFin();
+  });
+
+  it.each([
+    { estado: 'pausada', ejecutar: pausarPreparacion },
+    { estado: 'en_curso', ejecutar: reanudarPreparacion },
+  ])('repetir la operación en estado $estado no cambia las cuentas', async caso => {
+    preparar(
+      [{ ...PREPARACION, estado: caso.estado }],
+      ...lectura({ estado: caso.estado })
+    );
+
+    await caso.ejecutar(7, 12);
+
+    expect(actualizacionesTemporizador()).toHaveLength(0);
+    comprobarFin();
+  });
+});
+
+describe.each([
+  ['raciones', () => cambiarRaciones(7, 12, 3)],
+  ['completar', () => completarPaso(7, 12, 1)],
+  ['pausar', () => pausarPreparacion(7, 12)],
+  ['reanudar', () => reanudarPreparacion(7, 12)],
+])('%s: restricciones comunes', (_nombre, ejecutar) => {
+  it('rechaza una preparación inexistente o ajena', async () => {
+    preparar([]);
+
+    await comprobarRechazo(ejecutar, 404);
+  });
+
+  it.each(['finalizada', 'abandonada'])(
+    'rechaza una preparación %s',
+    async estado => {
+      preparar([{ ...PREPARACION, estado }]);
+
+      await comprobarRechazo(ejecutar, 409);
+    }
+  );
+});
+
+describe('errores de transacción', () => {
+  it.each([
+    () => iniciarPreparacion(7, 3, 4),
+    () => obtenerPreparacion(7, 12),
+    () => cambiarRaciones(7, 12, 3),
+    () => completarPaso(7, 12, 1),
+    () => pausarPreparacion(7, 12),
+    () => reanudarPreparacion(7, 12),
+  ])('hace rollback y libera la conexión si falla una consulta', async ejecutar => {
+    const error = new Error('Fallo de PostgreSQL');
+    preparar(error);
+
+    await expect(ejecutar()).rejects.toBe(error);
+
+    comprobarFin(false);
+  });
+
+  it('hace rollback si falla la preparación después de modificar su cuenta', async () => {
+    const error = new Error('No se pudo actualizar la preparación');
+
+    preparar(
+      [PREPARACION],
+      [temporizador()],
+      [{ ahora: AHORA }],
+      [],
+      error
+    );
+
+    await expect(
+      pausarPreparacion(7, 12)
+    ).rejects.toBe(error);
+
+    expect(actualizacionesTemporizador()).toHaveLength(1);
+    comprobarFin(false);
+  });
+});
