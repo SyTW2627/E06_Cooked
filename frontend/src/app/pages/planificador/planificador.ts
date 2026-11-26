@@ -2,7 +2,7 @@ import { Component, HostListener, OnInit, computed, inject, signal } from '@angu
 import { Navbar } from '../../components/navbar/navbar';
 import { SelectorReceta } from '../../components/selector-receta/selector-receta';
 import { RecetaResumen } from '../../models/catalogo';
-import { Franja, Menu, PlatoMenu } from '../../models/planificador';
+import { Franja, Menu, PlatoMenu, Propuesta, RecetaPlato } from '../../models/planificador';
 import { PlanificadorService } from '../../services/planificador.service';
 
 @Component({
@@ -33,20 +33,12 @@ export class Planificador implements OnInit {
   // Hueco cuyo menú «⋯» está desplegado (null = ninguno)
   menuAbierto = signal<string | null>(null);
 
-  alternarMenu(dia: number, franja: Franja): void {
-    const clave = `${dia}-${franja}`;
-    this.menuAbierto.update((actual) => (actual === clave ? null : clave));
-  }
-
-  esMenuAbierto(dia: number, franja: Franja): boolean {
-    return this.menuAbierto() === `${dia}-${franja}`;
-  }
-
-  // Un clic en cualquier otro sitio cierra el menú
-  @HostListener('document:click')
-  cerrarMenu(): void {
-    this.menuAbierto.set(null);
-  }
+  // Propuestas
+  priorizarDespensa = signal(false);
+  sugiriendo = signal(false);
+  propuestas = signal<Propuesta[]>([]);
+  cargandoPropuestas = signal(false);
+  private peticionPropuestas = 0;
 
   // El índice + 1 coincide con el número de día que guardamos (1 = lunes)
   dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -65,6 +57,20 @@ export class Planificador implements OnInit {
 
     const formato = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
     return `${formato.format(inicio)} – ${formato.format(fin)}`;
+  });
+
+  // Huecos vacíos de la semana, ordenados por día y, dentro del día, comida antes que cena
+  huecosLibres = computed(() => {
+    const ocupados = new Set(this.platos().map((p) => `${p.dia}-${p.franja}`));
+    const libres: { dia: number; franja: Franja }[] = [];
+
+    for (let dia = 1; dia <= 7; dia++) {
+      for (const franja of this.franjas) {
+        if (!ocupados.has(`${dia}-${franja}`)) libres.push({ dia, franja });
+      }
+    }
+
+    return libres;
   });
 
   ngOnInit(): void {
@@ -132,6 +138,7 @@ export class Planificador implements OnInit {
     this.numPersonas.set(menu.num_personas);
     this.platos.set(menu.platos);
     this.hayCambios.set(false);
+    this.refrescarPropuestas();
   }
 
   // ---------- Navegación entre semanas ----------
@@ -165,6 +172,9 @@ export class Planificador implements OnInit {
 
     this.numPersonas.set(nuevas);
     this.marcarCambio();
+
+    // Con la despensa activada las cantidades dependen de las personas
+    if (this.priorizarDespensa()) this.refrescarPropuestas();
   }
 
   abrirSelector(dia: number, franja: Franja): void {
@@ -179,9 +189,25 @@ export class Planificador implements OnInit {
     const destino = this.hueco();
     if (!destino) return;
 
+    this.ponerPlato(destino.dia, destino.franja, receta);
+    this.marcarCambio();
+    this.cerrarSelector();
+    this.refrescarPropuestas();
+  }
+
+  quitarPlato(dia: number, franja: Franja): void {
+    this.platos.update((lista) =>
+      lista.filter((p) => !(p.dia === dia && p.franja === franja))
+    );
+    this.marcarCambio();
+    this.refrescarPropuestas();
+  }
+
+  // Coloca una receta en un hueco; si ya había un plato, lo sustituye
+  private ponerPlato(dia: number, franja: Franja, receta: RecetaPlato | RecetaResumen): void {
     const nuevo: PlatoMenu = {
-      dia: destino.dia,
-      franja: destino.franja,
+      dia,
+      franja,
       receta: {
         id: receta.id,
         titulo: receta.titulo,
@@ -190,21 +216,10 @@ export class Planificador implements OnInit {
       },
     };
 
-    // Si el hueco ya tenía un plato, se sustituye
     this.platos.update((lista) => [
-      ...lista.filter((p) => !(p.dia === destino.dia && p.franja === destino.franja)),
+      ...lista.filter((p) => !(p.dia === dia && p.franja === franja)),
       nuevo,
     ]);
-
-    this.marcarCambio();
-    this.cerrarSelector();
-  }
-
-  quitarPlato(dia: number, franja: Franja): void {
-    this.platos.update((lista) =>
-      lista.filter((p) => !(p.dia === dia && p.franja === franja))
-    );
-    this.marcarCambio();
   }
 
   private marcarCambio(): void {
@@ -216,6 +231,124 @@ export class Planificador implements OnInit {
   // Devuelve el plato de un hueco concreto, o undefined si está vacío
   platoEn(dia: number, franja: Franja): PlatoMenu | undefined {
     return this.platos().find((p) => p.dia === dia && p.franja === franja);
+  }
+
+  alternarMenu(dia: number, franja: Franja): void {
+    const clave = `${dia}-${franja}`;
+    this.menuAbierto.update((actual) => (actual === clave ? null : clave));
+  }
+
+  esMenuAbierto(dia: number, franja: Franja): boolean {
+    return this.menuAbierto() === `${dia}-${franja}`;
+  }
+
+  // Un clic en cualquier otro sitio cierra el menú
+  @HostListener('document:click')
+  cerrarMenu(): void {
+    this.menuAbierto.set(null);
+  }
+
+  // ---------- Propuestas ----------
+
+  cambiarDespensa(): void {
+    this.priorizarDespensa.update((activo) => !activo);
+    this.refrescarPropuestas();
+  }
+
+  private pedirPropuestas(limite: number) {
+    return this.planificadorService.obtenerPropuestas({
+      limite,
+      personas: this.numPersonas(),
+      excluir: [...new Set(this.platos().map((p) => p.receta.id))],
+      priorizarDespensa: this.priorizarDespensa(),
+    });
+  }
+
+  // «Sugerir menú»: rellena solo los huecos vacíos, sin tocar lo ya elegido
+  sugerirMenu(): void {
+    if (this.huecosLibres().length === 0) {
+      this.mensaje.set('No quedan huecos libres en esta semana.');
+      return;
+    }
+
+    const fecha = this.fechaInicio();
+
+    this.sugiriendo.set(true);
+    this.mensaje.set('');
+    this.errorGuardado.set('');
+
+    this.pedirPropuestas(this.huecosLibres().length).subscribe({
+      next: (lista) => {
+        this.sugiriendo.set(false);
+        if (fecha !== this.fechaInicio()) return;
+
+        // Los huecos pudieron cambiar mientras llegaba la respuesta
+        const libres = this.huecosLibres();
+        const cantidad = Math.min(libres.length, lista.length);
+
+        if (cantidad === 0) {
+          this.mensaje.set(
+            this.priorizarDespensa()
+              ? 'Ninguna receta aprovecha tu despensa por ahora.'
+              : 'No hay propuestas disponibles por ahora.'
+          );
+          return;
+        }
+
+        for (let i = 0; i < cantidad; i++) {
+          this.ponerPlato(libres[i].dia, libres[i].franja, lista[i]);
+        }
+
+        this.marcarCambio();
+        this.mensaje.set(
+          cantidad < libres.length
+            ? `Solo se han encontrado ${cantidad} propuestas. Revisa el menú y guarda los cambios.`
+            : 'Menú sugerido. Revísalo y guarda los cambios.'
+        );
+        this.refrescarPropuestas();
+      },
+      error: () => {
+        this.sugiriendo.set(false);
+        this.errorGuardado.set('No se pudieron obtener propuestas');
+      },
+    });
+  }
+
+  // «Completa los huecos de tu semana»: tres propuestas para los huecos libres
+  refrescarPropuestas(): void {
+    const peticion = ++this.peticionPropuestas;
+
+    if (this.huecosLibres().length === 0) {
+      this.propuestas.set([]);
+      this.cargandoPropuestas.set(false);
+      return;
+    }
+
+    this.cargandoPropuestas.set(true);
+
+    this.pedirPropuestas(3).subscribe({
+      next: (lista) => {
+        // Solo vale la respuesta de la última petición
+        if (peticion !== this.peticionPropuestas) return;
+        this.propuestas.set(lista);
+        this.cargandoPropuestas.set(false);
+      },
+      error: () => {
+        if (peticion !== this.peticionPropuestas) return;
+        this.propuestas.set([]);
+        this.cargandoPropuestas.set(false);
+      },
+    });
+  }
+
+  // El «+» de una propuesta la coloca en el primer hueco libre
+  anadirPropuesta(propuesta: Propuesta): void {
+    const libre = this.huecosLibres()[0];
+    if (!libre) return;
+
+    this.ponerPlato(libre.dia, libre.franja, propuesta);
+    this.marcarCambio();
+    this.refrescarPropuestas();
   }
 
   // ---------- Fechas (siempre en hora local, formato 'AAAA-MM-DD') ----------

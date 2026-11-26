@@ -1,7 +1,7 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { Menu, MenuGuardar } from '../models/planificador';
+import { Menu, MenuGuardar, Propuesta } from '../models/planificador';
 
 @Injectable({ providedIn: 'root' })
 export class PlanificadorService {
@@ -17,6 +17,29 @@ export class PlanificadorService {
         return this.http
             .put<{ menu: Menu }>(`/api/planificador/${fechaInicio}`, menu, this.opciones())
             .pipe(map((respuesta) => respuesta.menu));
+    }
+
+    obtenerPropuestas(opciones: {
+        limite: number;
+        personas: number;
+        excluir: number[];
+        priorizarDespensa: boolean;
+    }): Observable<Propuesta[]> {
+        let params = new HttpParams()
+        .set('limite', opciones.limite)
+        .set('personas', opciones.personas)
+        .set('priorizar_despensa', opciones.priorizarDespensa);
+
+        if (opciones.excluir.length > 0) {
+        params = params.set('excluir', opciones.excluir.join(','));
+        }
+
+        return this.http
+        .get<{ propuestas: Propuesta[] }>('/api/planificador/propuestas', {
+            ...this.opciones(),
+            params,
+        })
+        .pipe(map((respuesta) => respuesta.propuestas));
     }
 
     private opciones() {

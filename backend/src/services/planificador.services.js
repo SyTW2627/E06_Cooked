@@ -1,4 +1,6 @@
 import { pool } from '../db.js';
+import { recetasQueAprovechanDespensa } from '../services/disponibilidad.service.js';
+import { obtenerRecomendaciones } from './recomendaciones.service.js';
 
 // Comprueba que el texto sea una fecha real y caiga en Lunes.
 export function validarFechaInicio(texto) {
@@ -114,9 +116,6 @@ export async function guardarMenuSemana(
         }
 
         await client.query(`COMMIT`);
-
-        // Devolver el menú con el mismo formato que el GET
-        return await obtenerMenuSemana(usuarioId, fechaInicio);
  
     } catch (error) {
         await client.query(`ROLLBACK`);
@@ -124,4 +123,44 @@ export async function guardarMenuSemana(
     } finally {
         client.release();
     }
+
+    // Devolver el menú con el mismo formato que el GET
+    return await obtenerMenuSemana(usuarioId, fechaInicio);
+}
+
+export async function obtenerPropuestas(
+    usuarioId,
+    { limite, excluir, priorizarDespensa, personas }
+) {
+    const usados = new Set(excluir);
+
+    // Con la despensa activada: solo recetas que aprovechan lo que hay en ella
+    // Sin ella: recomendaciones según los gustos del usuario
+    const candidatas = priorizarDespensa
+        ? await recetasQueAprovechanDespensa(usuarioId, { raciones: personas })
+        : await obtenerRecomendaciones(usuarioId, {
+            filtros: {},
+            limite: Math.min(50, limite + excluir.length),
+        });
+
+    const propuestas = [];
+
+    for (const receta of candidatas) {
+        // El recomendador devuelve recetaId; la despensa devuelve id
+        const id = Number(receta.id ?? receta.recetaId);
+        if (!Number.isInteger(id) || usados.has(id)) continue;
+
+        propuestas.push({
+            id,
+            titulo: receta.titulo,
+            imagen_url: receta.imagen_url,
+            tiempo_preparacion_min: receta.tiempo_preparacion_min,
+            aprovecha_despensa: priorizarDespensa,
+        });
+        usados.add(id);
+
+        if (propuestas.length === limite) break;
+    }
+
+  return propuestas;
 }

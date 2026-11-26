@@ -7,15 +7,27 @@
       <p class="subtitulo">Organiza tus comidas para toda la semana.</p>
     </div>
 
-    <button
+    <div class="acciones-cabecera">
+      <button
+        type="button"
+        class="sugerir"
+        [disabled]="sugiriendo() || cargando()"
+        (click)="sugerirMenu()"
+      >
+        <span aria-hidden="true">✨</span>
+        {{ sugiriendo() ? 'Buscando...' : 'Sugerir menú' }}
+      </button>
+
+      <button
         type="button"
         class="guardar"
         [disabled]="!hayCambios() || guardando() || cargando()"
         (click)="guardar()"
-    >
+      >
         <span aria-hidden="true">💾</span>
         {{ guardando() ? 'Guardando...' : 'Guardar menú' }}
-    </button>
+      </button>
+    </div>
   </header>
 
   @if (mensaje()) {
@@ -42,6 +54,12 @@
           <button type="button" class="enlace" (click)="irAEstaSemana()">Volver a esta semana</button>
         }
       </div>
+
+      <label class="despensa">
+        <input type="checkbox" [checked]="priorizarDespensa()" (change)="cambiarDespensa()" />
+        <span class="interruptor" aria-hidden="true"></span>
+        Priorizar mi despensa
+      </label>
 
       <div class="personas">
         <button
@@ -138,6 +156,50 @@
       </footer>
     }
   </section>
+
+    @if (!cargando() && !error()) {
+    <section class="completar">
+      <h2>Completa los huecos de tu semana</h2>
+
+      @if (huecosLibres().length === 0) {
+        <p class="estado">Tu semana está completa. 🎉</p>
+      } @else if (cargandoPropuestas()) {
+        <p class="estado">Buscando propuestas...</p>
+      } @else if (propuestas().length === 0) {
+        <p class="estado">
+          {{ priorizarDespensa()
+            ? 'Ninguna receta aprovecha tu despensa por ahora.'
+            : 'No hay propuestas disponibles por ahora.' }}
+        </p>
+      } @else {
+        <ul class="propuestas">
+          @for (propuesta of propuestas(); track propuesta.id) {
+            <li class="propuesta">
+              @if (propuesta.imagen_url) {
+                <img [src]="propuesta.imagen_url" [alt]="propuesta.titulo" />
+              } @else {
+                <div class="miniatura"></div>
+              }
+
+              <div class="datos">
+                <strong>{{ propuesta.titulo }}</strong>
+                <span>🕒 {{ propuesta.tiempo_preparacion_min }} min</span>
+              </div>
+
+              <button
+                type="button"
+                class="redondo"
+                [attr.aria-label]="'Añadir ' + propuesta.titulo + ' a la semana'"
+                (click)="anadirPropuesta(propuesta)"
+              >
+                +
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
 </main>
 
 @if (hueco()) {
