@@ -97,7 +97,7 @@
             [queryParams]="{ receta: r.id }"
           >
             Cocinar esta receta
-          </a>  
+          </a>
           <button
             type="button"
             class="receta__boton-guardar"
@@ -173,7 +173,16 @@
               @for (p of r.pasos; track p.numero) {
                 <li>
                   <span class="receta__paso-num">{{ p.numero }}</span>
-                  <p>{{ p.instruccion }}</p>
+                  <div>
+                    <p>{{ p.instruccion }}</p>
+
+                    @if (p.temporizador_segundos != null) {
+                      <small class="receta__tiempo-paso">
+                        ◷ Temporizador:
+                        {{ p.temporizador_segundos / 60 }} min
+                      </small>
+                    }
+                  </div>
                 </li>
               }
             </ol>

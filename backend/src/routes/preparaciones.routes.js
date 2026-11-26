@@ -8,9 +8,13 @@ import {
   buscarPreparacionPendiente,
   completarPaso,
   obtenerImagenPasoPreparacion,
+  listarPreparacionesPendientes,
+  pausarPreparacion,
+  reanudarPreparacion,
 } from '../services/preparaciones.service.js';
 
 const router = Router();
+
 
 router.post('/', requerirAutenticacion, async (req, res, next) => {
   const body = req.body;
@@ -100,6 +104,23 @@ router.get(
   }
 );
 
+router.get(
+  '/pendientes',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+
+    try {
+      const preparaciones = await listarPreparacionesPendientes(
+        req.usuario.id
+      );
+
+      return res.status(200).json({ preparaciones });
+    } catch (error) {
+      return next(error);
+    }
+  }
+);
 
 // Obtiene la preparación y sus ingredientes y pasos, sin bloquear nada.
 router.get('/:id', requerirAutenticacion, async (req, res, next) => {
@@ -282,6 +303,72 @@ router.get(
       return next(error);
     }
   }
+);
+
+// Registra rutas para pausar y reanudar una preparación pendiente, cambiando su estado y pausando o reanudando los temporizadores según corresponda.
+
+function registrarCambioEstado(ruta, operacion, mensaje) {
+  router.patch(
+    ruta,
+    requerirAutenticacion,
+    async (req, res, next) => {
+      res.set('Cache-Control', 'private, no-store');
+
+      if (!identificadorValido(req.params.id)) {
+        return res.status(400).json({
+          error: 'El identificador de la preparación no es válido.',
+        });
+      }
+
+      const body = req.body;
+
+      if (
+        body !== undefined &&
+        (
+          body === null ||
+          typeof body !== 'object' ||
+          Array.isArray(body) ||
+          Object.keys(body).length > 0
+        )
+      ) {
+        return res.status(400).json({
+          error: 'Esta operación no admite campos en el cuerpo.',
+        });
+      }
+
+      try {
+        const preparacion = await operacion(
+          req.usuario.id,
+          Number(req.params.id)
+        );
+
+        return res.status(200).json({
+          message: mensaje,
+          preparacion,
+        });
+      } catch (error) {
+        if ([404, 409].includes(error.status)) {
+          return res.status(error.status).json({
+            error: error.message,
+          });
+        }
+
+        return next(error);
+      }
+    }
+  );
+}
+
+registrarCambioEstado(
+  '/:id/pausar',
+  pausarPreparacion,
+  'Preparación pausada. El progreso se ha guardado.'
+);
+
+registrarCambioEstado(
+  '/:id/reanudar',
+  reanudarPreparacion,
+  'Preparación reanudada.'
 );
 
 export default router;

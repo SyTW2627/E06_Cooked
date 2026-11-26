@@ -9,6 +9,14 @@
 
   <h1>Cocina guiada</h1>
 
+  @if (preparacion() || receta()) {
+    <p>
+      <a [routerLink]="[]" [queryParams]="{}">
+        ← Ver mis preparaciones
+      </a>
+    </p>
+  }
+
   @if (error()) {
     <p class="cocina__error" role="alert">{{ error() }}</p>
   }
@@ -47,7 +55,44 @@
         </a>
       }
     </header>
+    @if (p.estado === 'en_curso' || p.estado === 'pausada') {
+      <section
+        class="cocina__tarjeta cocina__control-preparacion"
+        aria-label="Guardar y recuperar el progreso"
+      >
+        @if (p.estado === 'en_curso') {
+          <p class="cocina__ayuda">
+            El progreso se guarda al completar cada paso.
+            Puedes pausar la preparación para continuar después.
+          </p>
 
+          <div class="cocina__acciones">
+            <button
+              type="button"
+              [disabled]="guardando()"
+              (click)="pausarPreparacion()"
+            >
+              {{ guardando() ? 'Guardando…' : 'Pausar preparación' }}
+            </button>
+          </div>
+        } @else {
+          <p class="cocina__ayuda">
+            Tu preparación está pausada y el progreso está guardado.
+            Al continuar se reanudarán las cuentas que estaban en marcha.
+          </p>
+
+          <div class="cocina__acciones">
+            <button
+              type="button"
+              [disabled]="guardando()"
+              (click)="reanudarPreparacion()"
+            >
+              {{ guardando() ? 'Guardando…' : 'Continuar preparación' }}
+            </button>
+          </div>
+        }
+      </section>
+    }
     @if (p.estado === 'en_curso' || p.estado === 'pausada') {
       <form
         class="cocina__raciones"
@@ -178,11 +223,20 @@
           </p>
 
           @if (seleccionado.temporizador_segundos !== null) {
-            <p class="cocina__ayuda">
-              Tiempo propuesto:
-              {{ seleccionado.temporizador_segundos / 60 }} min
-            </p>
+            <app-temporizador-paso
+              [preparacionId]="p.id"
+              [pasoId]="seleccionado.id"
+              [revision]="revisionTemporizador()"
+              [habilitado]="
+                seleccionado.numero === p.paso_actual &&
+                seleccionado.completado_en === null &&
+                p.estado === 'en_curso' &&
+                !guardando()
+              "
+              (bloqueado)="temporizadorBloqueado.set($event)"
+            />
           }
+
 
           <div class="cocina__acciones">
             @if (
@@ -192,7 +246,12 @@
             ) {
               <button
                 type="button"
-                [disabled]="guardando()"
+                [disabled]="
+                  guardando() || (
+                    seleccionado.temporizador_segundos !== null &&
+                    temporizadorBloqueado()
+                  )
+                "
                 (click)="completarPasoActual()"
               >
                 {{
@@ -287,9 +346,59 @@
     </section>
   } @else if (!error()) {
     <section class="cocina__tarjeta">
-      <h2>¿Qué vas a cocinar?</h2>
-      <p>Elige una receta para comenzar una preparación.</p>
-      <a routerLink="/recetas">Explorar recetas</a>
+      <h2>Mis preparaciones pendientes</h2>
+
+      @if (pendientes().length > 0) {
+        <p class="cocina__ayuda">
+          Continúa una preparación desde el punto donde la dejaste.
+        </p>
+
+        <ul class="cocina__pendientes">
+          @for (pendiente of pendientes(); track pendiente.id) {
+            <li>
+              <div>
+                <h3>{{ pendiente.titulo }}</h3>
+
+                <p>
+                  {{ pendiente.raciones }}
+                  {{ pendiente.raciones === 1 ? 'ración' : 'raciones' }}
+                  ·
+                  {{
+                    pendiente.estado === 'pausada'
+                      ? 'Pausada'
+                      : 'En curso'
+                  }}
+                </p>
+
+                <p class="cocina__ayuda">
+                  {{ pendiente.pasos_completados }} de
+                  {{ pendiente.total_pasos }} pasos completados
+                </p>
+              </div>
+
+              <a
+                class="cocina__continuar"
+                [routerLink]="[]"
+                [queryParams]="{ preparacion: pendiente.id }"
+              >
+                {{
+                  pendiente.pasos_completados === pendiente.total_pasos
+                    ? 'Ver preparación'
+                    : 'Continuar preparación'
+                }}
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>Todavía no tienes preparaciones pendientes.</p>
+      }
+
+      <p>
+        <a routerLink="/recetas">
+          Explorar recetas para cocinar
+        </a>
+      </p>
     </section>
   }
 </main>

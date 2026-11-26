@@ -5,15 +5,31 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Navbar } from '../../components/navbar/navbar';
 import { ImagenPaso } from '../../components/imagen-paso/imagen-paso';
-import { Preparacion } from '../../models/preparacion';
+import { TemporizadorPaso } from '../../components/temporizador-paso/temporizador-paso';
+import { Preparacion, ResumenPreparacion} from '../../models/preparacion';
 import { Receta } from '../../models/receta';
 import { PreparacionesService } from '../../services/preparaciones.service';
 import { RecetasService } from '../../services/recetas.service';
-import { forkJoin, map, of, switchMap } from 'rxjs';
+
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  tap,
+} from 'rxjs';
+
+interface VistaCocina {
+  receta: Receta | null;
+  preparacion: Preparacion | null;
+  pendientes: ResumenPreparacion[];
+}
 
 @Component({
   selector: 'app-cocina-guiada',
-  imports: [Navbar, RouterLink, ImagenPaso],
+  imports: [Navbar, RouterLink, ImagenPaso, TemporizadorPaso],
   templateUrl: './cocina-guiada.html',
   styleUrl: './cocina-guiada.scss',
 })
@@ -32,91 +48,123 @@ export class CocinaGuiada implements OnInit {
   guardando = signal(false);
   error = signal('');
   aviso = signal('');
+  pendientes = signal<ResumenPreparacion[]>([]);
+  temporizadorBloqueado = signal(true);
+  revisionTemporizador = signal(0);
 
   ngOnInit(): void {
-    const parametros = this.route.snapshot.queryParamMap;
-    const preparacionId = parametros.get('preparacion');
-    const recetaId = parametros.get('receta');
+    this.route.queryParamMap
+      .pipe(
+        tap(() => {
+          this.cargando.set(true);
+          this.error.set('');
+          this.aviso.set('');
+          this.receta.set(null);
+          this.preparacion.set(null);
+          this.pendientes.set([]);
+          this.numeroPasoSeleccionado.set(null);
+          this.temporizadorBloqueado.set(true);
+        }),
 
-    if (preparacionId !== null && recetaId !== null) {
-      this.error.set('El enlace de cocina guiada no es válido.');
-      return;
-    }
+        switchMap(parametros => {
+          const preparacionId = parametros.get('preparacion');
+          const recetaId = parametros.get('receta');
 
-    const identificador = preparacionId ?? recetaId;
+          if (preparacionId !== null && recetaId !== null) {
+            this.error.set('El enlace de cocina guiada no es válido.');
+            return of(null);
+          }
 
-    if (identificador === null) return;
+          const identificador = preparacionId ?? recetaId;
 
-    if (
-      !/^[1-9]\d*$/.test(identificador) ||
-      !Number.isSafeInteger(Number(identificador))
-    ) {
-      this.error.set('El identificador del enlace no es válido.');
-      return;
-    }
+          if (
+            identificador !== null &&
+            (
+              !/^[1-9]\d*$/.test(identificador) ||
+              !Number.isSafeInteger(Number(identificador))
+            )
+          ) {
+            this.error.set('El identificador del enlace no es válido.');
+            return of(null);
+          }
 
-    this.cargando.set(true);
+          let peticion: Observable<VistaCocina>;
 
-    if (preparacionId !== null) {
-      this.preparacionesService.obtener(Number(preparacionId))
-        .pipe(takeUntilDestroyed(this.destruccion))
-        .subscribe({
-          next: ({ preparacion }) => {
-            this.preparacion.set(preparacion);
-            this.raciones.set(String(preparacion.raciones));
-            this.cargando.set(false);
-          },
-          error: (err: HttpErrorResponse) => this.falloCarga(err),
-        });
+          if (identificador === null) {
+            // Entrada directa: muestra todas las preparaciones pendientes.
+            peticion = this.preparacionesService
+              .listarPendientes()
+              .pipe(
+                map(({ preparaciones }) => ({
+                  receta: null,
+                  preparacion: null,
+                  pendientes: preparaciones,
+                }))
+              );
+          } else if (preparacionId !== null) {
+            peticion = this.preparacionesService
+              .obtener(Number(preparacionId))
+              .pipe(
+                map(({ preparacion }) => ({
+                  receta: null,
+                  preparacion,
+                  pendientes: [],
+                }))
+              );
+          } else {
+            peticion = forkJoin({
+              receta: this.recetasService.obtener(Number(recetaId)),
+              pendiente: this.preparacionesService.buscarPendiente(
+                Number(recetaId)
+              ),
+            }).pipe(
+              switchMap(({ receta, pendiente }) => {
+                if (pendiente.preparacion !== null) {
+                  return this.preparacionesService
+                    .obtener(pendiente.preparacion.id)
+                    .pipe(
+                      map(({ preparacion }) => ({
+                        receta,
+                        preparacion,
+                        pendientes: [],
+                      }))
+                    );
+                }
 
-      return;
-    }
-
-    forkJoin({
-      receta: this.recetasService.obtener(Number(recetaId)),
-      pendiente: this.preparacionesService.buscarPendiente(Number(recetaId)),
-    })
-    .pipe(
-      switchMap(({ receta, pendiente }) => {
-        if (pendiente.preparacion !== null) {
-          return this.preparacionesService
-            .obtener(pendiente.preparacion.id)
-            .pipe(
-              map(({ preparacion }) => ({
-                receta,
-                preparacion,
-              }))
+                return of({
+                  receta,
+                  preparacion: null,
+                  pendientes: [],
+                });
+              })
             );
-        }
+          }
 
-        return of({
-          receta,
-          preparacion: null,
-        });
-      }),
-      takeUntilDestroyed(this.destruccion)
-    )
-    .subscribe({
-      next: ({ receta, preparacion }) => {
-        this.receta.set(receta);
+          return peticion.pipe(
+            catchError((err: HttpErrorResponse) => {
+              this.falloCarga(err);
+              return of(null);
+            })
+          );
+        }),
 
-        if (preparacion !== null) {
-          this.preparacion.set(preparacion);
-          this.raciones.set(String(preparacion.raciones));
-
-          void this.router.navigate([], {
-            relativeTo: this.route,
-            queryParams: { preparacion: preparacion.id },
-            replaceUrl: true,
-          });
-        } else {
-          this.raciones.set(String(receta.raciones));
-        }
-
+        takeUntilDestroyed(this.destruccion)
+      )
+      .subscribe(vista => {
         this.cargando.set(false);
-      },
-      error: (err: HttpErrorResponse) => this.falloCarga(err),
-    });
+
+        if (vista === null) return;
+
+        this.receta.set(vista.receta);
+        this.preparacion.set(vista.preparacion);
+        this.pendientes.set(vista.pendientes);
+
+        if (vista.preparacion !== null) {
+          this.raciones.set(String(vista.preparacion.raciones));
+        } else if (vista.receta !== null) {
+          this.raciones.set(String(vista.receta.raciones));
+        }
+      });
   }
 
   private falloCarga(err: HttpErrorResponse): void {
@@ -333,5 +381,69 @@ export class CocinaGuiada implements OnInit {
 
   volverAlPasoActual(): void {
     this.numeroPasoSeleccionado.set(null);
+  }
+  // Permite pausar o reanudar la preparación según su estado actual.
+  pausarPreparacion(): void {
+    this.cambiarEstadoPreparacion('pausar');
+  }
+
+  reanudarPreparacion(): void {
+    this.cambiarEstadoPreparacion('reanudar');
+  }
+
+  private cambiarEstadoPreparacion(
+    accion: 'pausar' | 'reanudar'
+  ): void {
+    const preparacion = this.preparacion();
+
+    if (!preparacion || this.guardando()) {
+      return;
+    }
+
+    const estadoNecesario =
+      accion === 'pausar' ? 'en_curso' : 'pausada';
+
+    if (preparacion.estado !== estadoNecesario) {
+      return;
+    }
+
+    this.error.set('');
+    this.aviso.set('');
+    this.guardando.set(true);
+
+    const peticion =
+      accion === 'pausar'
+        ? this.preparacionesService.pausar(preparacion.id)
+        : this.preparacionesService.reanudar(preparacion.id);
+
+    peticion
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: ({ preparacion: actualizada }) => {
+          this.preparacion.set(actualizada);
+          this.guardando.set(false);
+
+          // Solicita de nuevo el estado del temporizador visible.
+          this.temporizadorBloqueado.set(true);
+          this.revisionTemporizador.update(valor => valor + 1);
+
+          this.aviso.set(
+            accion === 'pausar'
+              ? 'Preparación pausada. Tu progreso está guardado.'
+              : 'Preparación reanudada.'
+          );
+        },
+
+        error: (err: HttpErrorResponse) => {
+          this.guardando.set(false);
+
+          this.error.set(
+            err.status === 401
+              ? 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
+              : err.error?.error ??
+                'No se pudo cambiar el estado de la preparación.'
+          );
+        },
+      });
   }
 }

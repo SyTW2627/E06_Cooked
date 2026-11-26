@@ -1,7 +1,10 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { RespuestaPreparacion } from '../models/preparacion';
+import {
+  RespuestaPreparacion,
+  ResumenPreparacion,
+} from '../models/preparacion';
 
 @Injectable({ providedIn: 'root' })
 export class PreparacionesService {
@@ -84,6 +87,33 @@ export class PreparacionesService {
         ...this.opciones(),
         responseType: 'blob',
       }
+    );
+  }
+
+  listarPendientes(): Observable<{
+    preparaciones: ResumenPreparacion[];
+  }> {
+    return this.http.get<{
+      preparaciones: ResumenPreparacion[];
+    }>(
+      '/api/preparaciones/pendientes',
+      this.opciones()
+    );
+  }
+  // Pausa una preparación.
+  pausar(id: number): Observable<RespuestaPreparacion> {
+    return this.http.patch<RespuestaPreparacion>(
+      `/api/preparaciones/${id}/pausar`,
+      {},
+      this.opciones()
+    );
+  }
+  // Reanuda una preparación.
+  reanudar(id: number): Observable<RespuestaPreparacion> {
+    return this.http.patch<RespuestaPreparacion>(
+      `/api/preparaciones/${id}/reanudar`,
+      {},
+      this.opciones()
     );
   }
 }
