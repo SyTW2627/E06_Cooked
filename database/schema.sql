@@ -2,15 +2,14 @@
 -- PostgreSQL database dump
 --
 
-\restrict a4yFYhsMH63uTRsbArhvGaIA7fUFW8cxlY5DQ1BijXlseguCHn6sLY7GU5gLT6S
-
 -- Dumped from database version 15.19 (Debian 15.19-0+deb12u1)
--- Dumped by pg_dump version 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1)
+-- Dumped by pg_dump version 15.3
+
+-- Started on 2026-11-26 15:24:08
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -20,20 +19,24 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
--- Name: pg_trgm; Type: EXTENSION; Schema: -; Owner: -
+-- TOC entry 5 (class 2615 OID 2200)
+-- Name: public; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
-
-
---
--- Name: EXTENSION pg_trgm; Type: COMMENT; Schema: -; Owner: -
---
-
-COMMENT ON EXTENSION pg_trgm IS 'text similarity measurement and index searching based on trigrams';
+CREATE SCHEMA public;
 
 
 --
+-- TOC entry 3722 (class 0 OID 0)
+-- Dependencies: 5
+-- Name: SCHEMA public; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON SCHEMA public IS 'standard public schema';
+
+
+--
+-- TOC entry 912 (class 1247 OID 16472)
 -- Name: dificultad_receta; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -45,6 +48,7 @@ CREATE TYPE public.dificultad_receta AS ENUM (
 
 
 --
+-- TOC entry 286 (class 1255 OID 16618)
 -- Name: actualizar_valoracion_receta(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -79,6 +83,7 @@ $$;
 
 
 --
+-- TOC entry 285 (class 1255 OID 16479)
 -- Name: asignar_actualizado_en(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -97,6 +102,7 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- TOC entry 230 (class 1259 OID 16627)
 -- Name: amistades; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -114,6 +120,7 @@ CREATE TABLE public.amistades (
 
 
 --
+-- TOC entry 229 (class 1259 OID 16626)
 -- Name: amistades_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -128,6 +135,7 @@ ALTER TABLE public.amistades ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- TOC entry 218 (class 1259 OID 16494)
 -- Name: categorias; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -140,6 +148,7 @@ CREATE TABLE public.categorias (
 
 
 --
+-- TOC entry 217 (class 1259 OID 16493)
 -- Name: categorias_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -154,6 +163,24 @@ ALTER TABLE public.categorias ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- TOC entry 253 (class 1259 OID 16945)
+-- Name: despensa; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.despensa (
+    usuario_id bigint NOT NULL,
+    ingrediente_id bigint NOT NULL,
+    cantidad numeric(10,2),
+    unidad character varying(20),
+    creado_en timestamp with time zone DEFAULT now() NOT NULL,
+    actualizado_en timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_despensa_cantidad CHECK ((cantidad > (0)::numeric)),
+    CONSTRAINT ck_despensa_cantidad_unidad CHECK (((cantidad IS NULL) = (unidad IS NULL)))
+);
+
+
+--
+-- TOC entry 220 (class 1259 OID 16503)
 -- Name: ingredientes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -178,6 +205,7 @@ CREATE TABLE public.ingredientes (
 
 
 --
+-- TOC entry 219 (class 1259 OID 16502)
 -- Name: ingredientes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -192,6 +220,97 @@ ALTER TABLE public.ingredientes ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY
 
 
 --
+-- TOC entry 252 (class 1259 OID 16926)
+-- Name: lista_compra; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.lista_compra (
+    id integer NOT NULL,
+    menu_id integer NOT NULL,
+    ingrediente_id bigint NOT NULL,
+    cantidad numeric(10,2) NOT NULL,
+    unidad character varying(20) NOT NULL,
+    comprado boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- TOC entry 251 (class 1259 OID 16925)
+-- Name: lista_compra_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.lista_compra ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.lista_compra_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 248 (class 1259 OID 16891)
+-- Name: menu; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.menu (
+    id integer NOT NULL,
+    usuario_id bigint NOT NULL,
+    fecha_inicio date NOT NULL,
+    num_personas integer DEFAULT 1 NOT NULL,
+    CONSTRAINT menu_num_personas_check CHECK ((num_personas >= 1))
+);
+
+
+--
+-- TOC entry 247 (class 1259 OID 16890)
+-- Name: menu_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.menu ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.menu_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 250 (class 1259 OID 16906)
+-- Name: menu_plato; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.menu_plato (
+    id integer NOT NULL,
+    menu_id integer NOT NULL,
+    receta_id bigint NOT NULL,
+    dia smallint NOT NULL,
+    franja character varying(10) NOT NULL,
+    CONSTRAINT menu_plato_dia_check CHECK (((dia >= 1) AND (dia <= 7))),
+    CONSTRAINT menu_plato_franja_check CHECK (((franja)::text = ANY ((ARRAY['comida'::character varying, 'cena'::character varying])::text[])))
+);
+
+
+--
+-- TOC entry 249 (class 1259 OID 16905)
+-- Name: menu_plato_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.menu_plato ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.menu_plato_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 224 (class 1259 OID 16540)
 -- Name: pasos_receta; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -201,12 +320,23 @@ CREATE TABLE public.pasos_receta (
     numero smallint NOT NULL,
     instruccion text NOT NULL,
     temporizador_segundos integer,
+    imagen_datos bytea,
     CONSTRAINT ck_pasos_receta_temporizador CHECK ((temporizador_segundos > 0)),
     CONSTRAINT pasos_receta_numero_check CHECK ((numero > 0))
 );
 
 
 --
+-- TOC entry 3723 (class 0 OID 0)
+-- Dependencies: 224
+-- Name: COLUMN pasos_receta.imagen_datos; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.pasos_receta.imagen_datos IS 'Imagen opcional del paso, procesada y almacenada en formato WebP.';
+
+
+--
+-- TOC entry 223 (class 1259 OID 16539)
 -- Name: pasos_receta_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -221,6 +351,7 @@ ALTER TABLE public.pasos_receta ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY
 
 
 --
+-- TOC entry 237 (class 1259 OID 16734)
 -- Name: preferencias_usuario; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -232,6 +363,7 @@ CREATE TABLE public.preferencias_usuario (
 
 
 --
+-- TOC entry 238 (class 1259 OID 16746)
 -- Name: preferencias_usuario_categorias; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -242,6 +374,7 @@ CREATE TABLE public.preferencias_usuario_categorias (
 
 
 --
+-- TOC entry 239 (class 1259 OID 16761)
 -- Name: preferencias_usuario_ingredientes_excluidos; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -252,6 +385,7 @@ CREATE TABLE public.preferencias_usuario_ingredientes_excluidos (
 
 
 --
+-- TOC entry 243 (class 1259 OID 16832)
 -- Name: preparacion_ingredientes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -268,6 +402,7 @@ CREATE TABLE public.preparacion_ingredientes (
 
 
 --
+-- TOC entry 242 (class 1259 OID 16831)
 -- Name: preparacion_ingredientes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -282,6 +417,7 @@ ALTER TABLE public.preparacion_ingredientes ALTER COLUMN id ADD GENERATED ALWAYS
 
 
 --
+-- TOC entry 245 (class 1259 OID 16849)
 -- Name: preparacion_pasos; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -292,6 +428,7 @@ CREATE TABLE public.preparacion_pasos (
     instruccion text NOT NULL,
     temporizador_segundos integer,
     completado_en timestamp with time zone,
+    imagen_datos bytea,
     CONSTRAINT ck_preparacion_pasos_instruccion CHECK ((length(TRIM(BOTH FROM instruccion)) > 0)),
     CONSTRAINT ck_preparacion_pasos_numero CHECK ((numero > 0)),
     CONSTRAINT ck_preparacion_pasos_temporizador CHECK ((temporizador_segundos > 0))
@@ -299,6 +436,16 @@ CREATE TABLE public.preparacion_pasos (
 
 
 --
+-- TOC entry 3724 (class 0 OID 0)
+-- Dependencies: 245
+-- Name: COLUMN preparacion_pasos.imagen_datos; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.preparacion_pasos.imagen_datos IS 'Copia de la imagen del paso al iniciar la preparación, en formato WebP.';
+
+
+--
+-- TOC entry 244 (class 1259 OID 16848)
 -- Name: preparacion_pasos_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -313,6 +460,7 @@ ALTER TABLE public.preparacion_pasos ALTER COLUMN id ADD GENERATED ALWAYS AS IDE
 
 
 --
+-- TOC entry 246 (class 1259 OID 16871)
 -- Name: preparacion_temporizadores; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -323,15 +471,27 @@ CREATE TABLE public.preparacion_temporizadores (
     estado character varying(20) DEFAULT 'listo'::character varying NOT NULL,
     termina_en timestamp with time zone,
     actualizado_en timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    pausado_por_preparacion boolean DEFAULT false NOT NULL,
     CONSTRAINT ck_preparacion_temporizadores_duracion CHECK ((duracion_segundos > 0)),
     CONSTRAINT ck_preparacion_temporizadores_estado CHECK (((estado)::text = ANY ((ARRAY['listo'::character varying, 'en_marcha'::character varying, 'pausado'::character varying, 'finalizado'::character varying])::text[]))),
     CONSTRAINT ck_preparacion_temporizadores_fecha CHECK (((((estado)::text = 'en_marcha'::text) AND (termina_en IS NOT NULL)) OR (((estado)::text <> 'en_marcha'::text) AND (termina_en IS NULL)))),
     CONSTRAINT ck_preparacion_temporizadores_progreso CHECK (((((estado)::text = 'listo'::text) AND (restantes_segundos = duracion_segundos)) OR (((estado)::text = ANY ((ARRAY['en_marcha'::character varying, 'pausado'::character varying])::text[])) AND (restantes_segundos > 0)) OR (((estado)::text = 'finalizado'::text) AND (restantes_segundos = 0)))),
-    CONSTRAINT ck_preparacion_temporizadores_restantes CHECK (((restantes_segundos >= 0) AND (restantes_segundos <= duracion_segundos)))
+    CONSTRAINT ck_preparacion_temporizadores_restantes CHECK (((restantes_segundos >= 0) AND (restantes_segundos <= duracion_segundos))),
+    CONSTRAINT ck_temporizador_pausa_preparacion CHECK (((NOT pausado_por_preparacion) OR ((estado)::text = 'pausado'::text)))
 );
 
 
 --
+-- TOC entry 3725 (class 0 OID 0)
+-- Dependencies: 246
+-- Name: COLUMN preparacion_temporizadores.pausado_por_preparacion; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.preparacion_temporizadores.pausado_por_preparacion IS 'Indica que la cuenta se detuvo al pausar la preparación y debe reanudarse al continuarla.';
+
+
+--
+-- TOC entry 241 (class 1259 OID 16801)
 -- Name: preparaciones; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -359,6 +519,7 @@ CREATE TABLE public.preparaciones (
 
 
 --
+-- TOC entry 240 (class 1259 OID 16800)
 -- Name: preparaciones_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -373,6 +534,7 @@ ALTER TABLE public.preparaciones ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTIT
 
 
 --
+-- TOC entry 227 (class 1259 OID 16579)
 -- Name: receta_categorias; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -383,6 +545,7 @@ CREATE TABLE public.receta_categorias (
 
 
 --
+-- TOC entry 228 (class 1259 OID 16595)
 -- Name: receta_ingredientes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -397,6 +560,7 @@ CREATE TABLE public.receta_ingredientes (
 
 
 --
+-- TOC entry 222 (class 1259 OID 16513)
 -- Name: recetas; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -422,6 +586,7 @@ CREATE TABLE public.recetas (
 
 
 --
+-- TOC entry 232 (class 1259 OID 16651)
 -- Name: recetas_compartidas; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -437,6 +602,7 @@ CREATE TABLE public.recetas_compartidas (
 
 
 --
+-- TOC entry 231 (class 1259 OID 16650)
 -- Name: recetas_compartidas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -451,6 +617,7 @@ ALTER TABLE public.recetas_compartidas ALTER COLUMN id ADD GENERATED ALWAYS AS I
 
 
 --
+-- TOC entry 234 (class 1259 OID 16694)
 -- Name: recetas_guardadas; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -465,6 +632,7 @@ CREATE TABLE public.recetas_guardadas (
 
 
 --
+-- TOC entry 221 (class 1259 OID 16512)
 -- Name: recetas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -479,6 +647,7 @@ ALTER TABLE public.recetas ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- TOC entry 233 (class 1259 OID 16675)
 -- Name: recetas_nutricion; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -498,6 +667,7 @@ CREATE TABLE public.recetas_nutricion (
 
 
 --
+-- TOC entry 226 (class 1259 OID 16556)
 -- Name: resenas; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -514,6 +684,7 @@ CREATE TABLE public.resenas (
 
 
 --
+-- TOC entry 225 (class 1259 OID 16555)
 -- Name: resenas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -528,6 +699,7 @@ ALTER TABLE public.resenas ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- TOC entry 236 (class 1259 OID 16719)
 -- Name: tokens_recuperacion; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -542,6 +714,7 @@ CREATE TABLE public.tokens_recuperacion (
 
 
 --
+-- TOC entry 235 (class 1259 OID 16718)
 -- Name: tokens_recuperacion_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -556,6 +729,7 @@ ALTER TABLE public.tokens_recuperacion ALTER COLUMN id ADD GENERATED ALWAYS AS I
 
 
 --
+-- TOC entry 216 (class 1259 OID 16481)
 -- Name: usuarios; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -576,6 +750,7 @@ CREATE TABLE public.usuarios (
 
 
 --
+-- TOC entry 215 (class 1259 OID 16480)
 -- Name: usuarios_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -590,6 +765,7 @@ ALTER TABLE public.usuarios ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- TOC entry 3478 (class 2606 OID 16636)
 -- Name: amistades amistades_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -598,6 +774,7 @@ ALTER TABLE ONLY public.amistades
 
 
 --
+-- TOC entry 3450 (class 2606 OID 16500)
 -- Name: categorias categorias_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -606,6 +783,7 @@ ALTER TABLE ONLY public.categorias
 
 
 --
+-- TOC entry 3454 (class 2606 OID 16509)
 -- Name: ingredientes ingredientes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -614,6 +792,61 @@ ALTER TABLE ONLY public.ingredientes
 
 
 --
+-- TOC entry 3525 (class 2606 OID 16933)
+-- Name: lista_compra lista_compra_menu_id_ingrediente_id_unidad_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lista_compra
+    ADD CONSTRAINT lista_compra_menu_id_ingrediente_id_unidad_key UNIQUE (menu_id, ingrediente_id, unidad);
+
+
+--
+-- TOC entry 3527 (class 2606 OID 16931)
+-- Name: lista_compra lista_compra_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lista_compra
+    ADD CONSTRAINT lista_compra_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3517 (class 2606 OID 16897)
+-- Name: menu menu_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu
+    ADD CONSTRAINT menu_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3521 (class 2606 OID 16914)
+-- Name: menu_plato menu_plato_menu_id_dia_franja_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_plato
+    ADD CONSTRAINT menu_plato_menu_id_dia_franja_key UNIQUE (menu_id, dia, franja);
+
+
+--
+-- TOC entry 3523 (class 2606 OID 16912)
+-- Name: menu_plato menu_plato_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_plato
+    ADD CONSTRAINT menu_plato_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3519 (class 2606 OID 16899)
+-- Name: menu menu_usuario_id_fecha_inicio_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu
+    ADD CONSTRAINT menu_usuario_id_fecha_inicio_key UNIQUE (usuario_id, fecha_inicio);
+
+
+--
+-- TOC entry 3463 (class 2606 OID 16547)
 -- Name: pasos_receta pasos_receta_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -622,6 +855,16 @@ ALTER TABLE ONLY public.pasos_receta
 
 
 --
+-- TOC entry 3530 (class 2606 OID 16953)
+-- Name: despensa pk_despensa; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.despensa
+    ADD CONSTRAINT pk_despensa PRIMARY KEY (usuario_id, ingrediente_id);
+
+
+--
+-- TOC entry 3490 (class 2606 OID 16702)
 -- Name: recetas_guardadas pk_recetas_guardadas; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -630,6 +873,7 @@ ALTER TABLE ONLY public.recetas_guardadas
 
 
 --
+-- TOC entry 3499 (class 2606 OID 16750)
 -- Name: preferencias_usuario_categorias preferencias_usuario_categorias_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -638,6 +882,7 @@ ALTER TABLE ONLY public.preferencias_usuario_categorias
 
 
 --
+-- TOC entry 3501 (class 2606 OID 16765)
 -- Name: preferencias_usuario_ingredientes_excluidos preferencias_usuario_ingredientes_excluidos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -646,6 +891,7 @@ ALTER TABLE ONLY public.preferencias_usuario_ingredientes_excluidos
 
 
 --
+-- TOC entry 3497 (class 2606 OID 16740)
 -- Name: preferencias_usuario preferencias_usuario_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -654,6 +900,7 @@ ALTER TABLE ONLY public.preferencias_usuario
 
 
 --
+-- TOC entry 3509 (class 2606 OID 16841)
 -- Name: preparacion_ingredientes preparacion_ingredientes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -662,6 +909,7 @@ ALTER TABLE ONLY public.preparacion_ingredientes
 
 
 --
+-- TOC entry 3511 (class 2606 OID 16858)
 -- Name: preparacion_pasos preparacion_pasos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -670,6 +918,7 @@ ALTER TABLE ONLY public.preparacion_pasos
 
 
 --
+-- TOC entry 3515 (class 2606 OID 16882)
 -- Name: preparacion_temporizadores preparacion_temporizadores_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -678,6 +927,7 @@ ALTER TABLE ONLY public.preparacion_temporizadores
 
 
 --
+-- TOC entry 3505 (class 2606 OID 16816)
 -- Name: preparaciones preparaciones_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -686,6 +936,7 @@ ALTER TABLE ONLY public.preparaciones
 
 
 --
+-- TOC entry 3473 (class 2606 OID 16583)
 -- Name: receta_categorias receta_categorias_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -694,6 +945,7 @@ ALTER TABLE ONLY public.receta_categorias
 
 
 --
+-- TOC entry 3476 (class 2606 OID 16601)
 -- Name: receta_ingredientes receta_ingredientes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -702,6 +954,7 @@ ALTER TABLE ONLY public.receta_ingredientes
 
 
 --
+-- TOC entry 3484 (class 2606 OID 16657)
 -- Name: recetas_compartidas recetas_compartidas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -710,6 +963,7 @@ ALTER TABLE ONLY public.recetas_compartidas
 
 
 --
+-- TOC entry 3487 (class 2606 OID 16684)
 -- Name: recetas_nutricion recetas_nutricion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -718,6 +972,7 @@ ALTER TABLE ONLY public.recetas_nutricion
 
 
 --
+-- TOC entry 3461 (class 2606 OID 16529)
 -- Name: recetas recetas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -726,6 +981,7 @@ ALTER TABLE ONLY public.recetas
 
 
 --
+-- TOC entry 3468 (class 2606 OID 16565)
 -- Name: resenas resenas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -734,6 +990,7 @@ ALTER TABLE ONLY public.resenas
 
 
 --
+-- TOC entry 3493 (class 2606 OID 16724)
 -- Name: tokens_recuperacion tokens_recuperacion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -742,6 +999,7 @@ ALTER TABLE ONLY public.tokens_recuperacion
 
 
 --
+-- TOC entry 3495 (class 2606 OID 16726)
 -- Name: tokens_recuperacion tokens_recuperacion_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -750,14 +1008,16 @@ ALTER TABLE ONLY public.tokens_recuperacion
 
 
 --
+-- TOC entry 3465 (class 2606 OID 16968)
 -- Name: pasos_receta uq_pasos_receta_numero; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.pasos_receta
-    ADD CONSTRAINT uq_pasos_receta_numero UNIQUE (receta_id, numero);
+    ADD CONSTRAINT uq_pasos_receta_numero UNIQUE (receta_id, numero) DEFERRABLE;
 
 
 --
+-- TOC entry 3513 (class 2606 OID 16860)
 -- Name: preparacion_pasos uq_preparacion_pasos_numero; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -766,6 +1026,7 @@ ALTER TABLE ONLY public.preparacion_pasos
 
 
 --
+-- TOC entry 3470 (class 2606 OID 16567)
 -- Name: resenas uq_resenas_usuario_receta; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -774,6 +1035,7 @@ ALTER TABLE ONLY public.resenas
 
 
 --
+-- TOC entry 3448 (class 2606 OID 16490)
 -- Name: usuarios usuarios_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -782,6 +1044,15 @@ ALTER TABLE ONLY public.usuarios
 
 
 --
+-- TOC entry 3528 (class 1259 OID 16964)
+-- Name: idx_despensa_ingrediente; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_despensa_ingrediente ON public.despensa USING btree (ingrediente_id);
+
+
+--
+-- TOC entry 3452 (class 1259 OID 16511)
 -- Name: idx_ingredientes_nombre_trgm; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -789,6 +1060,7 @@ CREATE INDEX idx_ingredientes_nombre_trgm ON public.ingredientes USING gin (nomb
 
 
 --
+-- TOC entry 3507 (class 1259 OID 16847)
 -- Name: idx_preparacion_ingredientes_preparacion; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -796,6 +1068,7 @@ CREATE INDEX idx_preparacion_ingredientes_preparacion ON public.preparacion_ingr
 
 
 --
+-- TOC entry 3502 (class 1259 OID 16829)
 -- Name: idx_preparaciones_receta; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -803,6 +1076,7 @@ CREATE INDEX idx_preparaciones_receta ON public.preparaciones USING btree (recet
 
 
 --
+-- TOC entry 3503 (class 1259 OID 16828)
 -- Name: idx_preparaciones_usuario_estado; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -810,6 +1084,7 @@ CREATE INDEX idx_preparaciones_usuario_estado ON public.preparaciones USING btre
 
 
 --
+-- TOC entry 3471 (class 1259 OID 16594)
 -- Name: idx_receta_categorias_categoria; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -817,6 +1092,7 @@ CREATE INDEX idx_receta_categorias_categoria ON public.receta_categorias USING b
 
 
 --
+-- TOC entry 3474 (class 1259 OID 16612)
 -- Name: idx_receta_ingredientes_ingrediente; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -824,6 +1100,7 @@ CREATE INDEX idx_receta_ingredientes_ingrediente ON public.receta_ingredientes U
 
 
 --
+-- TOC entry 3456 (class 1259 OID 16535)
 -- Name: idx_recetas_autor; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -831,6 +1108,7 @@ CREATE INDEX idx_recetas_autor ON public.recetas USING btree (autor_id);
 
 
 --
+-- TOC entry 3488 (class 1259 OID 16713)
 -- Name: idx_recetas_guardadas_usuario_estado; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -838,6 +1116,7 @@ CREATE INDEX idx_recetas_guardadas_usuario_estado ON public.recetas_guardadas US
 
 
 --
+-- TOC entry 3485 (class 1259 OID 16690)
 -- Name: idx_recetas_nutricion_kcal; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -845,6 +1124,7 @@ CREATE INDEX idx_recetas_nutricion_kcal ON public.recetas_nutricion USING btree 
 
 
 --
+-- TOC entry 3457 (class 1259 OID 16536)
 -- Name: idx_recetas_tiempo; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -852,6 +1132,7 @@ CREATE INDEX idx_recetas_tiempo ON public.recetas USING btree (tiempo_preparacio
 
 
 --
+-- TOC entry 3458 (class 1259 OID 16537)
 -- Name: idx_recetas_titulo_trgm; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -859,6 +1140,7 @@ CREATE INDEX idx_recetas_titulo_trgm ON public.recetas USING gin (titulo public.
 
 
 --
+-- TOC entry 3459 (class 1259 OID 16538)
 -- Name: idx_recetas_valoracion; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -866,6 +1148,7 @@ CREATE INDEX idx_recetas_valoracion ON public.recetas USING btree (valoracion_me
 
 
 --
+-- TOC entry 3466 (class 1259 OID 16578)
 -- Name: idx_resenas_receta_fecha; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -873,6 +1156,7 @@ CREATE INDEX idx_resenas_receta_fecha ON public.resenas USING btree (receta_id, 
 
 
 --
+-- TOC entry 3491 (class 1259 OID 16732)
 -- Name: idx_tokens_recuperacion_usuario; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -880,6 +1164,7 @@ CREATE INDEX idx_tokens_recuperacion_usuario ON public.tokens_recuperacion USING
 
 
 --
+-- TOC entry 3479 (class 1259 OID 16649)
 -- Name: ix_amistades_destinatario; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -887,6 +1172,7 @@ CREATE INDEX ix_amistades_destinatario ON public.amistades USING btree (destinat
 
 
 --
+-- TOC entry 3480 (class 1259 OID 16648)
 -- Name: ix_amistades_solicitante; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -894,6 +1180,7 @@ CREATE INDEX ix_amistades_solicitante ON public.amistades USING btree (solicitan
 
 
 --
+-- TOC entry 3482 (class 1259 OID 16673)
 -- Name: ix_recetas_compartidas_receptor; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -901,6 +1188,7 @@ CREATE INDEX ix_recetas_compartidas_receptor ON public.recetas_compartidas USING
 
 
 --
+-- TOC entry 3481 (class 1259 OID 16647)
 -- Name: uq_amistades_pareja; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -908,6 +1196,7 @@ CREATE UNIQUE INDEX uq_amistades_pareja ON public.amistades USING btree (LEAST(s
 
 
 --
+-- TOC entry 3451 (class 1259 OID 16501)
 -- Name: uq_categorias_nombre; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -915,6 +1204,7 @@ CREATE UNIQUE INDEX uq_categorias_nombre ON public.categorias USING btree (lower
 
 
 --
+-- TOC entry 3455 (class 1259 OID 16510)
 -- Name: uq_ingredientes_nombre; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -922,6 +1212,7 @@ CREATE UNIQUE INDEX uq_ingredientes_nombre ON public.ingredientes USING btree (l
 
 
 --
+-- TOC entry 3506 (class 1259 OID 16827)
 -- Name: uq_preparaciones_pendiente; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -929,6 +1220,7 @@ CREATE UNIQUE INDEX uq_preparaciones_pendiente ON public.preparaciones USING btr
 
 
 --
+-- TOC entry 3444 (class 1259 OID 16491)
 -- Name: uq_usuarios_correo; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -936,6 +1228,7 @@ CREATE UNIQUE INDEX uq_usuarios_correo ON public.usuarios USING btree (lower((co
 
 
 --
+-- TOC entry 3445 (class 1259 OID 16717)
 -- Name: uq_usuarios_google_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -943,6 +1236,7 @@ CREATE UNIQUE INDEX uq_usuarios_google_id ON public.usuarios USING btree (google
 
 
 --
+-- TOC entry 3446 (class 1259 OID 16492)
 -- Name: uq_usuarios_nombre_usuario; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -950,6 +1244,7 @@ CREATE UNIQUE INDEX uq_usuarios_nombre_usuario ON public.usuarios USING btree (l
 
 
 --
+-- TOC entry 3567 (class 2620 OID 16614)
 -- Name: categorias trg_categorias_actualizado_en; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -957,6 +1252,15 @@ CREATE TRIGGER trg_categorias_actualizado_en BEFORE UPDATE ON public.categorias 
 
 
 --
+-- TOC entry 3574 (class 2620 OID 16965)
+-- Name: despensa trg_despensa_actualizado_en; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_despensa_actualizado_en BEFORE UPDATE ON public.despensa FOR EACH ROW EXECUTE FUNCTION public.asignar_actualizado_en();
+
+
+--
+-- TOC entry 3568 (class 2620 OID 16615)
 -- Name: ingredientes trg_ingredientes_actualizado_en; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -964,6 +1268,7 @@ CREATE TRIGGER trg_ingredientes_actualizado_en BEFORE UPDATE ON public.ingredien
 
 
 --
+-- TOC entry 3573 (class 2620 OID 16888)
 -- Name: preparacion_temporizadores trg_preparacion_temporizadores_actualizado_en; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -971,6 +1276,7 @@ CREATE TRIGGER trg_preparacion_temporizadores_actualizado_en BEFORE UPDATE ON pu
 
 
 --
+-- TOC entry 3572 (class 2620 OID 16830)
 -- Name: preparaciones trg_preparaciones_actualizado_en; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -978,6 +1284,7 @@ CREATE TRIGGER trg_preparaciones_actualizado_en BEFORE UPDATE ON public.preparac
 
 
 --
+-- TOC entry 3569 (class 2620 OID 16617)
 -- Name: recetas trg_recetas_actualizado_en; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -985,6 +1292,7 @@ CREATE TRIGGER trg_recetas_actualizado_en BEFORE UPDATE ON public.recetas FOR EA
 
 
 --
+-- TOC entry 3570 (class 2620 OID 16616)
 -- Name: resenas trg_resenas_actualizado_en; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -992,6 +1300,7 @@ CREATE TRIGGER trg_resenas_actualizado_en BEFORE UPDATE ON public.resenas FOR EA
 
 
 --
+-- TOC entry 3571 (class 2620 OID 16619)
 -- Name: resenas trg_resenas_actualizar_valoracion; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -999,6 +1308,7 @@ CREATE TRIGGER trg_resenas_actualizar_valoracion AFTER INSERT OR DELETE OR UPDAT
 
 
 --
+-- TOC entry 3566 (class 2620 OID 16613)
 -- Name: usuarios trg_usuarios_actualizado_en; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1006,6 +1316,7 @@ CREATE TRIGGER trg_usuarios_actualizado_en BEFORE UPDATE ON public.usuarios FOR 
 
 
 --
+-- TOC entry 3539 (class 2606 OID 16642)
 -- Name: amistades amistades_destinatario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1014,6 +1325,7 @@ ALTER TABLE ONLY public.amistades
 
 
 --
+-- TOC entry 3540 (class 2606 OID 16637)
 -- Name: amistades amistades_solicitante_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1022,6 +1334,25 @@ ALTER TABLE ONLY public.amistades
 
 
 --
+-- TOC entry 3564 (class 2606 OID 16959)
+-- Name: despensa fk_despensa_ingrediente; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.despensa
+    ADD CONSTRAINT fk_despensa_ingrediente FOREIGN KEY (ingrediente_id) REFERENCES public.ingredientes(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3565 (class 2606 OID 16954)
+-- Name: despensa fk_despensa_usuario; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.despensa
+    ADD CONSTRAINT fk_despensa_usuario FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3549 (class 2606 OID 16756)
 -- Name: preferencias_usuario_categorias fk_preferencias_categoria; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1030,6 +1361,7 @@ ALTER TABLE ONLY public.preferencias_usuario_categorias
 
 
 --
+-- TOC entry 3550 (class 2606 OID 16751)
 -- Name: preferencias_usuario_categorias fk_preferencias_categoria_usuario; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1038,6 +1370,7 @@ ALTER TABLE ONLY public.preferencias_usuario_categorias
 
 
 --
+-- TOC entry 3551 (class 2606 OID 16771)
 -- Name: preferencias_usuario_ingredientes_excluidos fk_preferencias_exclusion_ingrediente; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1046,6 +1379,7 @@ ALTER TABLE ONLY public.preferencias_usuario_ingredientes_excluidos
 
 
 --
+-- TOC entry 3552 (class 2606 OID 16766)
 -- Name: preferencias_usuario_ingredientes_excluidos fk_preferencias_exclusion_usuario; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1054,6 +1388,7 @@ ALTER TABLE ONLY public.preferencias_usuario_ingredientes_excluidos
 
 
 --
+-- TOC entry 3548 (class 2606 OID 16741)
 -- Name: preferencias_usuario fk_preferencias_usuario; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1062,6 +1397,7 @@ ALTER TABLE ONLY public.preferencias_usuario
 
 
 --
+-- TOC entry 3553 (class 2606 OID 16866)
 -- Name: preparaciones fk_preparaciones_paso_actual; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1070,6 +1406,7 @@ ALTER TABLE ONLY public.preparaciones
 
 
 --
+-- TOC entry 3545 (class 2606 OID 16708)
 -- Name: recetas_guardadas fk_recetas_guardadas_receta; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1078,6 +1415,7 @@ ALTER TABLE ONLY public.recetas_guardadas
 
 
 --
+-- TOC entry 3546 (class 2606 OID 16703)
 -- Name: recetas_guardadas fk_recetas_guardadas_usuario; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1086,6 +1424,52 @@ ALTER TABLE ONLY public.recetas_guardadas
 
 
 --
+-- TOC entry 3562 (class 2606 OID 16939)
+-- Name: lista_compra lista_compra_ingrediente_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lista_compra
+    ADD CONSTRAINT lista_compra_ingrediente_id_fkey FOREIGN KEY (ingrediente_id) REFERENCES public.ingredientes(id);
+
+
+--
+-- TOC entry 3563 (class 2606 OID 16934)
+-- Name: lista_compra lista_compra_menu_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lista_compra
+    ADD CONSTRAINT lista_compra_menu_id_fkey FOREIGN KEY (menu_id) REFERENCES public.menu(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3560 (class 2606 OID 16915)
+-- Name: menu_plato menu_plato_menu_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_plato
+    ADD CONSTRAINT menu_plato_menu_id_fkey FOREIGN KEY (menu_id) REFERENCES public.menu(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3561 (class 2606 OID 16920)
+-- Name: menu_plato menu_plato_receta_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_plato
+    ADD CONSTRAINT menu_plato_receta_id_fkey FOREIGN KEY (receta_id) REFERENCES public.recetas(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3559 (class 2606 OID 16900)
+-- Name: menu menu_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu
+    ADD CONSTRAINT menu_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3532 (class 2606 OID 16550)
 -- Name: pasos_receta pasos_receta_receta_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1094,6 +1478,7 @@ ALTER TABLE ONLY public.pasos_receta
 
 
 --
+-- TOC entry 3556 (class 2606 OID 16842)
 -- Name: preparacion_ingredientes preparacion_ingredientes_preparacion_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1102,6 +1487,7 @@ ALTER TABLE ONLY public.preparacion_ingredientes
 
 
 --
+-- TOC entry 3557 (class 2606 OID 16861)
 -- Name: preparacion_pasos preparacion_pasos_preparacion_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1110,6 +1496,7 @@ ALTER TABLE ONLY public.preparacion_pasos
 
 
 --
+-- TOC entry 3558 (class 2606 OID 16883)
 -- Name: preparacion_temporizadores preparacion_temporizadores_paso_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1118,6 +1505,7 @@ ALTER TABLE ONLY public.preparacion_temporizadores
 
 
 --
+-- TOC entry 3554 (class 2606 OID 16822)
 -- Name: preparaciones preparaciones_receta_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1126,6 +1514,7 @@ ALTER TABLE ONLY public.preparaciones
 
 
 --
+-- TOC entry 3555 (class 2606 OID 16817)
 -- Name: preparaciones preparaciones_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1134,6 +1523,7 @@ ALTER TABLE ONLY public.preparaciones
 
 
 --
+-- TOC entry 3535 (class 2606 OID 16589)
 -- Name: receta_categorias receta_categorias_categoria_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1142,6 +1532,7 @@ ALTER TABLE ONLY public.receta_categorias
 
 
 --
+-- TOC entry 3536 (class 2606 OID 16584)
 -- Name: receta_categorias receta_categorias_receta_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1150,6 +1541,7 @@ ALTER TABLE ONLY public.receta_categorias
 
 
 --
+-- TOC entry 3537 (class 2606 OID 16607)
 -- Name: receta_ingredientes receta_ingredientes_ingrediente_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1158,6 +1550,7 @@ ALTER TABLE ONLY public.receta_ingredientes
 
 
 --
+-- TOC entry 3538 (class 2606 OID 16602)
 -- Name: receta_ingredientes receta_ingredientes_receta_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1166,6 +1559,7 @@ ALTER TABLE ONLY public.receta_ingredientes
 
 
 --
+-- TOC entry 3531 (class 2606 OID 16530)
 -- Name: recetas recetas_autor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1174,6 +1568,7 @@ ALTER TABLE ONLY public.recetas
 
 
 --
+-- TOC entry 3541 (class 2606 OID 16658)
 -- Name: recetas_compartidas recetas_compartidas_emisor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1182,6 +1577,7 @@ ALTER TABLE ONLY public.recetas_compartidas
 
 
 --
+-- TOC entry 3542 (class 2606 OID 16663)
 -- Name: recetas_compartidas recetas_compartidas_receptor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1190,6 +1586,7 @@ ALTER TABLE ONLY public.recetas_compartidas
 
 
 --
+-- TOC entry 3543 (class 2606 OID 16668)
 -- Name: recetas_compartidas recetas_compartidas_receta_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1198,6 +1595,7 @@ ALTER TABLE ONLY public.recetas_compartidas
 
 
 --
+-- TOC entry 3544 (class 2606 OID 16685)
 -- Name: recetas_nutricion recetas_nutricion_receta_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1206,6 +1604,7 @@ ALTER TABLE ONLY public.recetas_nutricion
 
 
 --
+-- TOC entry 3533 (class 2606 OID 16573)
 -- Name: resenas resenas_receta_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1214,6 +1613,7 @@ ALTER TABLE ONLY public.resenas
 
 
 --
+-- TOC entry 3534 (class 2606 OID 16568)
 -- Name: resenas resenas_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1222,6 +1622,7 @@ ALTER TABLE ONLY public.resenas
 
 
 --
+-- TOC entry 3547 (class 2606 OID 16727)
 -- Name: tokens_recuperacion tokens_recuperacion_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1229,9 +1630,9 @@ ALTER TABLE ONLY public.tokens_recuperacion
     ADD CONSTRAINT tokens_recuperacion_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE CASCADE;
 
 
+-- Completed on 2026-11-26 15:24:17
+
 --
 -- PostgreSQL database dump complete
 --
-
-\unrestrict a4yFYhsMH63uTRsbArhvGaIA7fUFW8cxlY5DQ1BijXlseguCHn6sLY7GU5gLT6S
 

@@ -103,9 +103,18 @@ test.describe('Recetas y reseñas', () => {
 
     await page.getByLabel('Paso 1', { exact: true }).fill('Cocer el arroz con agua y sal.');
 
+    // Se empieza a esperar el POST antes de pulsar; si no es 201, el fallo muestra estado y cuerpo.
+    const creacionPendiente = page.waitForResponse((respuesta) =>
+      new URL(respuesta.url()).pathname === '/api/recetas' &&
+      respuesta.request().method() === 'POST'
+    );
     await page.getByRole('button', { name: 'Publicar receta' }).click();
+    const creacion = await creacionPendiente;
+    expect(
+      creacion.status(),
+      `POST /api/recetas respondió ${creacion.status()}: ${await creacion.text()}`
+    ).toBe(201);
 
-    // Al guardar, la app abre la ficha: /recetas/<id>.
     await expect(page).toHaveURL(/\/recetas\/\d+$/);
     recetaId = Number(new URL(page.url()).pathname.split('/').pop());
 
