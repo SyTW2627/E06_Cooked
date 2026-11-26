@@ -1,5 +1,6 @@
 import { pool } from '../db.js';
 import { recetasQueAprovechanDespensa } from '../services/disponibilidad.service.js';
+import { obtenerRecomendaciones } from './recomendaciones.service.js';
 
 // Comprueba que el texto sea una fecha real y caiga en Lunes.
 export function validarFechaInicio(texto) {
@@ -131,53 +132,34 @@ export async function obtenerPropuestas(
     usuarioId,
     { limite, excluir, priorizarDespensa, personas }
 ) {
-    const propuestas = [];
     const usados = new Set(excluir);
 
-    // Recetas que aprovechan despensa de mejor a peor
-    if (priorizarDespensa) {
-        const aprovechan = await recetasQueAprovechanDespensa(usuarioId, { raciones: personas });
+    // Con la despensa activada: solo recetas que aprovechan lo que hay en ella
+    // Sin ella: recomendaciones según los gustos del usuario
+    const candidatas = priorizarDespensa
+        ? await recetasQueAprovechanDespensa(usuarioId, { raciones: personas })
+        : await obtenerRecomendaciones(usuarioId, {
+            filtros: {},
+            limite: Math.min(50, limite + excluir.length),
+        });
 
-        for (const receta of aprovechan) {
-            const id = Number(receta.id);
-            if (usados.has(id)) continue;
+    const propuestas = [];
 
-            propuestas.push({
-                id,
-                titulo: receta.titulo,
-                imagen_url: receta.imagen_url,
-                tiempo_preparacion_min: receta.tiempo_preparacion_min,
-                aprovecha_despensa: true,
-            });
-            usados.add(id);
+    for (const receta of candidatas) {
+        const id = Number(receta.id);
+        if (usados.has(id)) continue;
 
-            if (propuestas.length === limite) break;
-        }
+        propuestas.push({
+            id,
+            titulo: receta.titulo,
+            imagen_url: receta.imagen_url,
+            tiempo_preparacion_min: receta.tiempo_preparacion_min,
+            aprovecha_despensa: priorizarDespensa,
+        });
+        usados.add(id);
+
+        if (propuestas.length === limite) break;
     }
 
-    // Si faltan, completamos con recetas del catálogo al azar
-    const faltan = limite - propuestas.length;
-
-    if (faltan > 0) {
-        const resultado = await pool.query(
-            `SELECT id, titulo, imagen_url, tiempo_preparacion_min
-            FROM public.recetas
-            WHERE id <> ALL($1::bigint[])
-            LIMIT $2`,
-            [Array.from(usados), faltan]
-        );
-
-        for (const fila of resultado.rows) {
-            propuestas.push({
-                id: Number(fila.id),
-                titulo: fila.titulo,
-                imagen_url: fila.imagen_url,
-                tiempo_preparacion_min: fila.tiempo_preparacion_min,
-                aprovecha_despensa: false,
-            });
-        }
-    }
-
-    return propuestas;
-    
+  return propuestas;
 }

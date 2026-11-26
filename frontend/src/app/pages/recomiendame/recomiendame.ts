@@ -112,6 +112,12 @@ export class Recomiendame {
                   ),
                 )
             )
+          ).pipe(
+            map((filas) => 
+              [...filas]
+              .sort(() => Math.random() - 0.5)
+              .slice(0, 5)
+            )
           );
 
     this.peticion = forkJoin({ principal: principal, filas: filas }).subscribe({

@@ -41,7 +41,7 @@ router.get('/propuestas', requerirAutenticacion, async(req, res, next) => {
             ? req.query.excluir.split(',')
             : [];
         
-        if (ids.length > 50 || ids.every(esEnteroPositivo)) {
+        if (ids.length > 14 || ids.every(esEnteroPositivo)) {
             return res.status(400).json({
                 error: 'excluir debe ser una lista de ids separados por comas',
             });
