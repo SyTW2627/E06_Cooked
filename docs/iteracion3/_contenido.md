@@ -19,7 +19,7 @@ La meta registrada en Jira fue ofrecer recomendaciones adaptadas a las preferenc
 Para alcanzar este objetivo se dividió el trabajo en tres bloques relacionados:
 
 - **Datos y acceso:** modelo de preferencias, API para consultarlas y modificarlas y endpoint autenticado de recomendaciones.
-- **Cálculo de recomendaciones:** método por preferencias, filtrado colaborativo basado en valoraciones, alternativa sin historial y combinación de resultados con orden y motivos.
+- **Cálculo de recomendaciones:** método por contenido, filtrado colaborativo basado en valoraciones, alternativa sin historial y combinación de resultados con orden y motivos.
 - **Integración y verificación:** formulario de preferencias, pantalla «Recomiéndame», espacios de Inicio y pruebas automatizadas.
 
 La edición de recetas se incluyó como una mejora adicional de la gestión de contenidos ya existente.
@@ -112,20 +112,25 @@ La autenticación se reutiliza de la gestión de sesión existente. La identidad
 
 ## Métodos de recomendación
 
-El sistema incorpora distintos métodos para trabajar tanto con preferencias explícitas como con el historial disponible:
+El sistema incorpora tres métodos independientes, que calculan una puntuación entre 0 y 1 para cada receta candidata, y una etapa posterior que los combina.
 
-| Método o etapa | Finalidad |
-|---|---|
-| Cálculo por preferencias | Relacionar las recetas con la configuración declarada por el usuario. |
-| Filtrado colaborativo | Utilizar las valoraciones para obtener recomendaciones a partir de información compartida entre usuarios. |
-| Alternativa sin historial suficiente | Ofrecer resultados a cuentas nuevas o con información insuficiente para aplicar los métodos que requieren historial. |
-| Combinación y ordenación | Integrar los métodos, establecer el orden de presentación y generar motivos de recomendación. |
+| Método o etapa | Tarea | Finalidad |
+|---|---|---|
+| Por contenido | SCRUM-51 | Recomendar recetas parecidas a las que el usuario valoró bien. |
+| Popularidad | SCRUM-98 | Ofrecer resultados a cuentas sin historial o con información insuficiente. |
+| Filtrado colaborativo | SCRUM-99 | Recomendar lo que gustó a usuarios con valoraciones parecidas. |
+| Combinación y ordenación | SCRUM-100 | Integrar los métodos, ordenar los resultados y generar el motivo. |
 
-La alternativa para cuentas nuevas permite que la pantalla tenga utilidad desde el primer acceso, sin exigir que el usuario haya publicado previamente varias valoraciones.
+**Por contenido.** Cada receta se describe por los términos que contiene: sus categorías y sus ingredientes. Cada término tiene un peso (técnica TF-IDF): los poco frecuentes en el catálogo pesan más que los que aparecen en casi todas las recetas. A partir de las recetas que el usuario ha valorado se construye su perfil: las que puntuó alto suman y las que puntuó bajo restan. Cada receta recibe una puntuación entre 0 y 1 según lo parecida que sea a ese perfil. Si el usuario no ha valorado ninguna receta con 4 estrellas o más, este método no se aplica.
 
-Los motivos de recomendación acompañan al resultado para que el usuario pueda interpretar por qué se le propone una receta. El orden y los motivos se generan en el backend, de manera que las pantallas consumen un resultado común.
+**Popularidad.** Es la alternativa para cuentas nuevas. Se basa en la valoración media de cada receta, ajustada por el número de reseñas para que una receta con un solo voto alto no supere a otra con muchos votos buenos. Además, si la receta pertenece a una de las categorías favoritas que el usuario indicó en sus preferencias, suma un extra.
 
-**Detalle técnico pendiente de confirmar:** documentar con el código de esta iteración la medida de similitud utilizada, las reglas de combinación, los criterios de desempate y el mecanismo concreto de la alternativa sin historial. No se asignan fórmulas ni pesos que no estén respaldados por la implementación.
+**Filtrado colaborativo.** Busca usuarios con gustos parecidos al del usuario, comparando sus valoraciones en las recetas que han probado los dos (como mínimo dos recetas en común), y predice la nota que daría a cada receta nueva a partir de los cinco vecinos (vecinos = usuarios con mayor similitud). Si no encuentra a nadie o ninguna predicción es positiva, no se aplica.
+
+**Combinación.** La puntuación final mezcla los métodos que se aplican al usuario, con un peso de 0,5 para contenido, 0,3 para popularidad y 0,2 para colaborativo. Antes, se descartan las recetas propias, las ya valoradas, las que llevan ingredientes excluidos por el usuario y las que no cumplen los filtros. Se devuelven las seis mejores, cada una con su afinidad (de 0 a 100) y un motivo que explica por qué se propone. Todo esto se calcula en el backend, de modo que las pantallas reciben un resultado común. Gracias a la popularidad (y el formulario de preferencias), una **cuenta nueva** ya obtiene recomendaciones desde el primer acceso, sin necesidad de valoraciones previas.
+
+![Tabla visual del método de combinación.](imagenes/tabla-metodo-combinar.png){#fig-combinar width=90%}
+
 
 ## Integración en la interfaz
 
@@ -139,9 +144,9 @@ La integración debe contemplar tanto la respuesta con recetas como los estados 
 
 ## Edición de recetas
 
-La tarea SCRUM-107 incorporó la edición de recetas, ampliando la gestión de contenidos desarrollada en el sprint anterior. La funcionalidad permite actualizar una receta existente desde la aplicación.
+La tarea SCRUM-107 incorporó la edición de recetas, ampliando la gestión de contenidos desarrollada en el sprint anterior. El formulario de creación se reutiliza en modo edición: carga los datos de la receta, permite modificarlos y guarda los cambios en una sola operación. Al guardar, el valor nutricional se recalcula con los ingredientes resultantes.
 
-Esta mejora complementa el recomendador porque los resultados se apoyan en la información del catálogo. El informe de esta iteración no incluye las imágenes individuales de pasos ni sus copias en preparaciones, añadidas posteriormente al desarrollar cocina guiada.
+![Formulario para editar receta.](imagenes/editar-receta.PNG){#fig-editar-receta width=90%}
 
 **Evidencia pendiente:** incorporar una captura del formulario en modo edición y comprobar qué campos y controles de autorización estaban disponibles en la versión del cierre.
 
@@ -163,6 +168,10 @@ El backlog recoge siete tareas de pruebas, todas finalizadas. Para separar la im
 
 Las pruebas unitarias se desarrollaron con Vitest y las pruebas de extremo a extremo con Playwright. Las primeras permiten comprobar reglas y respuestas de unidades concretas; las segundas verifican recorridos de usuario desde la interfaz.
 
+Las pruebas unitarias de recetas (SCRUM-104) comprueban las reglas del módulo de recetas, y las del algoritmo (SCRUM-112) cubren los tres métodos y su combinación.
+
+![Test unitarios sistema recomendador.](imagenes/test-recomendador.png){#fig-test-recomendador width=90%}
+
 **Evidencia pendiente:** añadir la salida de Vitest y de Playwright correspondiente a esta iteración, indicando el commit, los comandos ejecutados, el navegador o proyecto utilizado y los resultados. No se incluyen cifras de pruebas ejecutadas durante sprints posteriores.
 
 ## Casos funcionales que deben acompañar a la entrega
@@ -172,12 +181,8 @@ La siguiente tabla sirve para reunir la verificación funcional del incremento. 
 | Comprobación | Resultado esperado | Evidencia pendiente |
 |---|---|---|
 | Guardar y volver a consultar preferencias | Recuperar la configuración de la misma cuenta. | Captura o test del flujo. |
-| Consultar recomendaciones con preferencias | Obtener resultados acordes con la configuración y respetar las exclusiones. | Ejemplo de entrada y respuesta. |
-| Consultar recomendaciones con historial | Aplicar el método correspondiente a las valoraciones disponibles. | Caso reproducible y salida. |
-| Consultar recomendaciones sin historial suficiente | Ofrecer la alternativa prevista sin errores por falta de datos. | Cuenta de prueba y resultado. |
 | Solicitar el endpoint sin sesión válida | Rechazar el acceso a la operación privada. | Test o respuesta HTTP. |
 | Consultar resultados desde «Recomiéndame» e Inicio | Mostrar las recetas devueltas y permitir abrir sus fichas. | Capturas de ambas pantallas. |
-| Editar una receta | Recuperar los cambios al consultar de nuevo la receta. | Captura o prueba del flujo. |
 
 ## Alcance de los resultados disponibles
 
@@ -218,6 +223,12 @@ El cierre de tareas en la segunda mitad del sprint señala una oportunidad de me
 
 El recomendador también requiere coordinar la persistencia de preferencias, los métodos de cálculo y la presentación de resultados. Acordar de antemano el formato de respuesta y los casos de falta de historial facilita que backend y frontend evolucionen de forma coherente.
 
+Durante el desarrollo se encontraron las siguientes dificultades:
+
+- **Dominio de la popularidad en el orden.** Al combinar los tres métodos, el motivo mostrado siempre era el de popularidad, de modo que las recomendaciones parecían iguales para todos los usuarios. Se resolvió con una regla para el motivo (se prefiere el método personalizado cuando su puntuación supera un umbral) y se ajustaron los pesos.
+- **Métodos con escalas distintas.** Cada método produce un valor en una escala diferente (media de valoración de 1 a 5, similitud del coseno de 0 a 1, predicción de valoración), por lo que no se podían combinar directamente. Se normalizó cada puntuación al rango de 0 a 1 antes de aplicar los pesos.
+- **Métodos que no aplican a todos los usuarios.** Un usuario sin valoraciones no tiene perfil por contenido ni vecinos. Para que ese caso no penalizara, la media ponderada se calcula solo sobre los métodos que sí aplican a ese usuario (si es cuenta nueva, solo recomienda por popularidad teniendo en cuenta preferencias e ingredientes excluidos)
+
 Para próximas iteraciones se proponen estas acciones:
 
 - Definir casos de aceptación para usuarios con historial, sin historial y con restricciones que dejen pocos resultados.
@@ -226,7 +237,8 @@ Para próximas iteraciones se proponen estas acciones:
 - Reunir capturas y evidencias durante el desarrollo, evitando reconstruirlas con versiones posteriores.
 - Documentar los cambios de alcance y sus motivos cuando se produzcan.
 
-**Revisión pendiente del equipo:** añadir las incidencias concretas ocurridas durante este sprint y las medidas adoptadas. Las propuestas anteriores son mejoras de proceso; no se presentan como incidencias observadas sin confirmación.
+[falta]**Revisión pendiente del equipo:** completar con las incidencias de Joel y Gonzalo en sus tareas, si las hubo. Las propuestas anteriores son mejoras de proceso; no se presentan como incidencias observadas.
+
 
 # Conclusiones y trabajo pendiente
 
