@@ -33,3 +33,8 @@ export interface MenuGuardar {
   num_personas: number;
   platos: PlatoGuardar[];
 }
+
+// Receta propuesta por el planificador
+export interface Propuesta extends RecetaPlato {
+  aprovecha_despensa: boolean;
+}

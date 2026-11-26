@@ -300,3 +300,150 @@
     color: var(--morado);
   }
 }
+
+// ---------- Cabecera: botones ----------
+
+.acciones-cabecera {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.sugerir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 12px;
+  border: 1px solid var(--morado);
+  background: var(--morado);
+  color: var(--blanco);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--morado-claro);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+// ---------- Interruptor «Priorizar mi despensa» ----------
+
+.despensa {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .interruptor {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--borde);
+    transition: background 0.2s;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--blanco);
+      transition: transform 0.2s;
+    }
+  }
+
+  input:checked + .interruptor {
+    background: var(--verde-borde);
+
+    &::after {
+      transform: translateX(16px);
+    }
+  }
+
+  input:focus-visible + .interruptor {
+    outline: 2px solid var(--morado);
+    outline-offset: 2px;
+  }
+}
+
+// ---------- Completa los huecos de tu semana ----------
+
+.completar {
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  border-radius: 20px;
+  border: 1px solid var(--verde-borde);
+  background: color-mix(in srgb, var(--verde) 35%, var(--blanco));
+
+  h2 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 1.4rem;
+    color: var(--morado);
+    margin: 0 0 0.75rem;
+  }
+}
+
+.propuestas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+
+.propuesta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  padding: 0.5rem;
+
+  img,
+  .miniatura {
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: color-mix(in srgb, var(--verde) 35%, var(--blanco));
+  }
+
+  .datos {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    flex: 1;
+
+    strong {
+      font-family: 'Playfair Display', Georgia, serif;
+      color: var(--morado);
+      line-height: 1.2;
+    }
+
+    span {
+      font-size: 0.8rem;
+      color: var(--texto-suave);
+    }
+  }
+}

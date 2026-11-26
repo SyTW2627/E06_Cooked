@@ -4,16 +4,16 @@ import { obtenerMenuSemana, validarFechaInicio, guardarMenuSemana, obtenerPropue
 
 const router = Router();
 
-router.get('/propuestas', requerirAutenticacion, async(req, res, next) => {
-    const permitidos = ['limites', 'personas', 'excluir', 'priorizar_despensa'];
+router.get('/propuestas', requerirAutenticacion, async (req, res, next) => {
+    const permitidos = ['limite', 'personas', 'excluir', 'priorizar_despensa'];
 
-    if (Object.keys(req.query).some((campo) => !permitidos.includes.apply(campo))) {
+    if (Object.keys(req.query).some((campo) => !permitidos.includes(campo))) {
         return res.status(400).json({
-            error: 'Los parámetros permitidos son limite, personas, excluir y priorizar_despensa',
+            error: 'Los parámetros permitidos son limite, personas, excluir y priorizar_despensa.',
         });
     }
 
-    const esEnteroPositivo = (valor) => 
+    const esEnteroPositivo = (valor) =>
         typeof valor === 'string' &&
         /^[1-9]\d*$/.test(valor) &&
         Number.isSafeInteger(Number(valor));
@@ -21,15 +21,15 @@ router.get('/propuestas', requerirAutenticacion, async(req, res, next) => {
     const limite = req.query.limite ?? '3';
     if (!esEnteroPositivo(limite) || Number(limite) > 14) {
         return res.status(400).json({
-            error: 'El límite debe ser un entero entre 1 y 14',
+            error: 'El límite debe ser un entero entre 1 y 14.',
         });
     }
 
     let personas;
-    if (req.query.personas !== undefiend) {
+    if (req.query.personas !== undefined) {
         if (!esEnteroPositivo(req.query.personas) || Number(req.query.personas) > 20) {
             return res.status(400).json({
-                error: 'Las personas deben de ser un número entero entre 1 y 20',
+                error: 'Las personas deben ser un entero entre 1 y 20.',
             });
         }
         personas = Number(req.query.personas);
@@ -40,10 +40,10 @@ router.get('/propuestas', requerirAutenticacion, async(req, res, next) => {
         const ids = typeof req.query.excluir === 'string'
             ? req.query.excluir.split(',')
             : [];
-        
-        if (ids.length > 14 || ids.every(esEnteroPositivo)) {
+
+        if (ids.length > 14 || !ids.every(esEnteroPositivo)) {
             return res.status(400).json({
-                error: 'excluir debe ser una lista de ids separados por comas',
+                error: 'excluir debe ser una lista de ids separados por comas.',
             });
         }
         excluir = ids.map(Number);
@@ -52,7 +52,7 @@ router.get('/propuestas', requerirAutenticacion, async(req, res, next) => {
     const prioridad = req.query.priorizar_despensa ?? 'true';
     if (!['true', 'false'].includes(prioridad)) {
         return res.status(400).json({
-            error: 'priorizar_despensa debe ser true o false',
+            error: 'priorizar_despensa debe ser true o false.',
         });
     }
 

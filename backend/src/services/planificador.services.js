@@ -116,9 +116,6 @@ export async function guardarMenuSemana(
         }
 
         await client.query(`COMMIT`);
-
-        // Devolver el menú con el mismo formato que el GET
-        return await obtenerMenuSemana(usuarioId, fechaInicio);
  
     } catch (error) {
         await client.query(`ROLLBACK`);
@@ -126,6 +123,9 @@ export async function guardarMenuSemana(
     } finally {
         client.release();
     }
+
+    // Devolver el menú con el mismo formato que el GET
+    return await obtenerMenuSemana(usuarioId, fechaInicio);
 }
 
 export async function obtenerPropuestas(
@@ -146,8 +146,9 @@ export async function obtenerPropuestas(
     const propuestas = [];
 
     for (const receta of candidatas) {
-        const id = Number(receta.id);
-        if (usados.has(id)) continue;
+        // El recomendador devuelve recetaId; la despensa devuelve id
+        const id = Number(receta.id ?? receta.recetaId);
+        if (!Number.isInteger(id) || usados.has(id)) continue;
 
         propuestas.push({
             id,
