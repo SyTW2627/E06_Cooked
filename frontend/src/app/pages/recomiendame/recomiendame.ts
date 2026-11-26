@@ -90,11 +90,11 @@ export class Recomiendame {
     const recortar = (lista: Recomendacion[]) =>
       (filtroLocal ? lista.filter(filtroLocal) : lista).slice(0, LIMITE);
 
-    const principal$ = this.recomendacionesService
+    const principal = this.recomendacionesService
       .obtener({ limite: limitePeticion, ...chip?.filtros })
       .pipe(map(recortar));
 
-    const filas$: Observable<FilaCategoria[]> =
+    const filas: Observable<FilaCategoria[]> =
       this.categoriasFavoritas.length === 0
         ? of([] as FilaCategoria[])
         : forkJoin(
@@ -114,7 +114,7 @@ export class Recomiendame {
             )
           );
 
-    this.peticion = forkJoin({ principal: principal$, filas: filas$ }).subscribe({
+    this.peticion = forkJoin({ principal: principal, filas: filas }).subscribe({
       next: ({ principal, filas }) => {
         this.recomendaciones.set(principal);
         this.filas.set(filas.filter((f) => f.recomendaciones.length > 0));
