@@ -758,3 +758,328 @@ async function cambiarEstadoPreparacion(
     client.release();
   }
 }
+
+// Cambia el estado de una preparación pendiente a finalizada o abandonada, cerrando los temporizadores y actualizando la receta guardada según corresponda.
+export function finalizarPreparacion(usuarioId, preparacionId) {
+  return cerrarPreparacion(usuarioId, preparacionId, 'finalizada');
+}
+
+export function abandonarPreparacion(usuarioId, preparacionId) {
+  return cerrarPreparacion(usuarioId, preparacionId, 'abandonada');
+}
+
+async function cerrarPreparacion(usuarioId, preparacionId, destino) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const resultado = await client.query(
+      `SELECT estado, receta_id
+       FROM public.preparaciones
+       WHERE id = $1 AND usuario_id = $2
+       FOR UPDATE`,
+      [preparacionId, usuarioId]
+    );
+
+    const preparacion = resultado.rows[0];
+
+    if (!preparacion) {
+      throw errorOperacion(404, 'Preparación no encontrada.');
+    }
+
+    // Repetir la misma operación no modifica fechas ni la biblioteca.
+    if (preparacion.estado === destino) {
+      const actualizada = await leerPreparacion(
+        client,
+        usuarioId,
+        preparacionId
+      );
+
+      await client.query('COMMIT');
+      return actualizada;
+    }
+
+    if (!['en_curso', 'pausada'].includes(preparacion.estado)) {
+      throw errorOperacion(
+        409,
+        'Esta preparación ya está cerrada.'
+      );
+    }
+
+    if (destino === 'finalizada') {
+      const pasos = await client.query(
+        `SELECT id, completado_en
+         FROM public.preparacion_pasos
+         WHERE preparacion_id = $1
+         ORDER BY numero
+         FOR UPDATE`,
+        [preparacionId]
+      );
+
+      if (
+        pasos.rows.length === 0 ||
+        pasos.rows.some(paso => paso.completado_en === null)
+      ) {
+        throw errorOperacion(
+          409,
+          'Debes completar todos los pasos antes de finalizar.'
+        );
+      }
+    }
+
+    const resultadoTemporizadores = await client.query(
+      `SELECT
+         temporizador.paso_id,
+         temporizador.estado,
+         temporizador.duracion_segundos,
+         temporizador.restantes_segundos,
+         temporizador.termina_en
+       FROM public.preparacion_temporizadores temporizador
+       JOIN public.preparacion_pasos paso
+         ON paso.id = temporizador.paso_id
+       WHERE paso.preparacion_id = $1
+       ORDER BY paso.numero
+       FOR UPDATE OF temporizador`,
+      [preparacionId]
+    );
+
+    if (
+      destino === 'finalizada' &&
+      resultadoTemporizadores.rows.some(
+        temporizador => temporizador.estado !== 'finalizado'
+      )
+    ) {
+      throw errorOperacion(
+        409,
+        'Los temporizadores deben haber terminado antes de finalizar.'
+      );
+    }
+
+    const resultadoHora = await client.query(
+      'SELECT clock_timestamp() AS ahora'
+    );
+
+    const ahora = new Date(resultadoHora.rows[0].ahora);
+
+    if (destino === 'abandonada') {
+      for (const temporizador of resultadoTemporizadores.rows) {
+        if (
+          !['en_marcha', 'pausado'].includes(temporizador.estado)
+        ) {
+          continue;
+        }
+
+        const restantes =
+          temporizador.estado === 'en_marcha'
+            ? Math.min(
+                temporizador.duracion_segundos,
+                Math.max(
+                  0,
+                  Math.ceil(
+                    (
+                      new Date(temporizador.termina_en).getTime() -
+                      ahora.getTime()
+                    ) / 1000
+                  )
+                )
+              )
+            : temporizador.restantes_segundos;
+
+        await client.query(
+          `UPDATE public.preparacion_temporizadores
+           SET estado = $2,
+               restantes_segundos = $3,
+               termina_en = NULL,
+               pausado_por_preparacion = false
+           WHERE paso_id = $1`,
+          [
+            temporizador.paso_id,
+            restantes === 0 ? 'finalizado' : 'pausado',
+            restantes,
+          ]
+        );
+      }
+    }
+
+    await client.query(
+      `UPDATE public.preparaciones
+       SET estado = $1,
+           finalizado_en = $2,
+           abandonado_en = $3
+       WHERE id = $4 AND usuario_id = $5`,
+      [
+        destino,
+        destino === 'finalizada' ? ahora : null,
+        destino === 'abandonada' ? ahora : null,
+        preparacionId,
+        usuarioId,
+      ]
+    );
+
+    if (preparacion.receta_id !== null) {
+      if (destino === 'finalizada') {
+        await client.query(
+          `INSERT INTO public.recetas_guardadas (
+             usuario_id, receta_id, estado
+           )
+           VALUES ($1, $2, 'finalizada')
+           ON CONFLICT (usuario_id, receta_id)
+           DO UPDATE SET
+             estado = EXCLUDED.estado,
+             actualizado_en = CURRENT_TIMESTAMP`,
+          [usuarioId, preparacion.receta_id]
+        );
+      } else {
+        // La receta continúa guardada para poder intentarlo otra vez.
+        // Conserva otros estados que el usuario hubiera elegido.
+        await client.query(
+          `UPDATE public.recetas_guardadas
+           SET estado = 'pendiente',
+               actualizado_en = CURRENT_TIMESTAMP
+           WHERE usuario_id = $1
+             AND receta_id = $2
+             AND estado = 'en_preparacion'`,
+          [usuarioId, preparacion.receta_id]
+        );
+      }
+    }
+
+    const actualizada = await leerPreparacion(
+      client,
+      usuarioId,
+      preparacionId
+    );
+
+    await client.query('COMMIT');
+
+    return actualizada;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+// Registra rutas para pausar o reanudar una preparación pendiente, cambiando su estado y pausando o reanudando los temporizadores según corresponda.
+export async function eliminarPreparacion(usuarioId, preparacionId) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const resultado = await client.query(
+      `SELECT estado
+       FROM public.preparaciones
+       WHERE id = $1 AND usuario_id = $2
+       FOR UPDATE`,
+      [preparacionId, usuarioId]
+    );
+
+    const preparacion = resultado.rows[0];
+
+    if (!preparacion) {
+      throw errorOperacion(404, 'Preparación no encontrada.');
+    }
+
+    if (!['finalizada', 'abandonada'].includes(preparacion.estado)) {
+      throw errorOperacion(
+        409,
+        'Antes de eliminarla, debes finalizar o abandonar la preparación.'
+      );
+    }
+
+    // Las relaciones ON DELETE CASCADE eliminan sus ingredientes,
+    // pasos, imágenes y temporizadores. La receta original se conserva.
+    await client.query(
+      `DELETE FROM public.preparaciones
+       WHERE id = $1 AND usuario_id = $2`,
+      [preparacionId, usuarioId]
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// Lee el historial de preparaciones finalizadas o abandonadas de un usuario, paginando los resultados.
+export async function listarHistorialPreparaciones(
+  usuarioId,
+  pagina = 1
+) {
+  const limite = 10;
+
+  if (
+    !Number.isSafeInteger(pagina) ||
+    pagina < 1 ||
+    pagina > 1000000
+  ) {
+    throw errorOperacion(400, 'La página del historial no es válida.');
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query(
+      'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'
+    );
+
+    const recuento = await client.query(
+      `SELECT COUNT(*)::integer AS total
+       FROM public.preparaciones
+       WHERE usuario_id = $1
+         AND estado IN ('finalizada', 'abandonada')`,
+      [usuarioId]
+    );
+
+    const resultado = await client.query(
+      `SELECT
+         preparacion.id,
+         preparacion.receta_id,
+         preparacion.titulo,
+         preparacion.raciones,
+         preparacion.estado,
+         preparacion.paso_actual,
+         preparacion.actualizado_en,
+         preparacion.finalizado_en,
+         preparacion.abandonado_en,
+         COUNT(paso.id)::integer AS total_pasos,
+         (
+           COUNT(paso.id)
+           FILTER (WHERE paso.completado_en IS NOT NULL)
+         )::integer AS pasos_completados
+       FROM public.preparaciones preparacion
+       LEFT JOIN public.preparacion_pasos paso
+         ON paso.preparacion_id = preparacion.id
+       WHERE preparacion.usuario_id = $1
+         AND preparacion.estado IN ('finalizada', 'abandonada')
+       GROUP BY preparacion.id
+       ORDER BY
+         COALESCE(
+           preparacion.finalizado_en,
+           preparacion.abandonado_en
+         ) DESC,
+         preparacion.id DESC
+       LIMIT $2 OFFSET $3`,
+      [usuarioId, limite, (pagina - 1) * limite]
+    );
+
+    await client.query('COMMIT');
+
+    return {
+      preparaciones: resultado.rows,
+      total: Number(recuento.rows[0].total),
+      pagina,
+      limite,
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
