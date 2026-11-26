@@ -21,7 +21,7 @@ import { Subscription, finalize } from 'rxjs';
 import { RecetasGuardadasService } from '../../services/recetas-guardadas.service';
 import { AuthService } from '../../services/auth.service';
 import { DespensaService } from '../../services/despensa.service';
-import { Disponibilidad } from '../../models/despensa';
+import { Disponibilidad, FaltaIngrediente } from '../../models/despensa';
 
 
 
@@ -127,9 +127,18 @@ export class RecetaDetalle implements OnInit {
       });
   }
 
-  // Insignia "En tu despensa": el ingrediente está, aunque la cantidad no llegue.
-  enDespensa(i: IngredienteReceta): boolean {
-    return this.disponibilidad()?.tiene.includes(i.id) ?? false;
+  // Insignia por ingrediente: "completo" (verde, lo tengo y alcanza), "parcial" (naranja, lo tengo
+  // pero no alcanza: también está en faltan) o "no" (no está en mi despensa, sin insignia).
+  estadoIngrediente(i: IngredienteReceta): 'completo' | 'parcial' | 'no' {
+    const d = this.disponibilidad();
+    if (!d?.tiene.includes(i.id)) return 'no';
+    return d.faltan.some((f) => f.ingredienteId === i.id) ? 'parcial' : 'completo';
+  }
+
+  // Texto de la insignia naranja: "Te faltan 60 g".
+  textoFaltaIngrediente(i: IngredienteReceta): string {
+    const falta = this.disponibilidad()?.faltan.find((f) => f.ingredienteId === i.id);
+    return falta ? `Te faltan ${this.cantidadFalta(falta)}` : '';
   }
 
   // "Te faltan 200 g de setas y 600 ml de caldo" o "Tienes todo".
@@ -138,12 +147,14 @@ export class RecetaDetalle implements OnInit {
     if (!d) return '';
     if (d.tieneTodo) return 'Tienes todo';
 
-    const partes = d.faltan.map((f) => {
-      const cantidad = f.cantidad.toLocaleString('es-ES', { maximumFractionDigits: 2 });
-      return `${cantidad} ${f.unidad} de ${f.nombre}`;
-    });
+    const partes = d.faltan.map((f) => `${this.cantidadFalta(f)} de ${f.nombre}`);
     const ultima = partes.pop();
     return partes.length === 0 ? `Te faltan ${ultima}` : `Te faltan ${partes.join(', ')} y ${ultima}`;
+  }
+
+  // "200 g", "1,5 kg": coma decimal como en el resto de la ficha.
+  private cantidadFalta(f: FaltaIngrediente): string {
+    return `${f.cantidad.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ${f.unidad}`;
   }
 
   cantidad(i: IngredienteReceta, r: Receta): string {

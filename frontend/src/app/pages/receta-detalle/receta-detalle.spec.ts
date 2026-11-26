@@ -166,9 +166,41 @@ describe('RecetaDetalle', () => {
       const componente = crearComponente();
 
       expect(despensa.disponibilidadReceta).toHaveBeenCalledWith(5, 2);
-      expect(componente.enDespensa(arroz)).toBe(true);
-      expect(componente.enDespensa(setas)).toBe(false);
+      expect(componente.estadoIngrediente(arroz)).toBe('completo');
       expect(componente.textoFaltan()).toBe('Te faltan 200 g de setas y 600 ml de caldo');
+    });
+
+    it('"parcial": lo tengo pero no alcanza (60 g de arroz) → insignia naranja con lo que falta, no verde', () => {
+      localStorage.setItem('token', 'token-de-prueba');
+      biblioteca.listar.mockReturnValue(of({ recetas: [] }));
+      despensa.disponibilidadReceta.mockReturnValue(of({
+        recetaId: 5, tieneTodo: false, tiene: [20, 30], cobertura: 0.5,
+        faltan: [
+          { ingredienteId: 20, nombre: 'arroz', cantidad: 60, unidad: 'g' },
+          { ingredienteId: 30, nombre: 'setas', cantidad: 1.5, unidad: 'kg' },
+        ],
+      }));
+
+      const componente = crearComponente();
+
+      expect(componente.estadoIngrediente(arroz)).toBe('parcial');
+      expect(componente.textoFaltaIngrediente(arroz)).toBe('Te faltan 60 g');
+      expect(componente.textoFaltaIngrediente(setas)).toBe('Te faltan 1,5 kg');
+    });
+
+    it('"no": si no está en mi despensa, o no hay disponibilidad, no lleva insignia', () => {
+      localStorage.setItem('token', 'token-de-prueba');
+      biblioteca.listar.mockReturnValue(of({ recetas: [] }));
+      despensa.disponibilidadReceta.mockReturnValue(of({
+        recetaId: 5, tieneTodo: false, tiene: [20], cobertura: 0.5,
+        faltan: [{ ingredienteId: 30, nombre: 'setas', cantidad: 200, unidad: 'g' }],
+      }));
+
+      const componente = crearComponente();
+      expect(componente.estadoIngrediente(setas)).toBe('no');
+
+      componente.disponibilidad.set(null);
+      expect(componente.estadoIngrediente(arroz)).toBe('no');
     });
 
     it('si no falta nada muestra "Tienes todo"', () => {

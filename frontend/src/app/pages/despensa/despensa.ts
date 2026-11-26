@@ -56,7 +56,6 @@ export class Despensa implements OnInit {
   errorRecetas = signal('');
   tienesTodo = computed(() => this.recetas().filter((r) => r.tieneTodo));
   conUnPocoMas = computed(() => this.recetas().filter((r) => !r.tieneTodo));
-  readonly imagenPorDefecto = '/images/receta-sin-imagen.jpg';
 
   constructor() {
     this.busquedaCatalogo.valueChanges
@@ -110,10 +109,6 @@ export class Despensa implements OnInit {
     const resto = total > 3 ? ` y ${total - 3} más` : '';
     const inicio = total === 1 ? 'Te falta 1 ingrediente' : `Te faltan ${total} ingredientes`;
     return `${inicio}: ${nombres}${resto}`;
-  }
-
-  imagenRota(evento: Event): void {
-    (evento.target as HTMLImageElement).src = this.imagenPorDefecto;
   }
 
   textoCantidad(item: IngredienteDespensa): string {
