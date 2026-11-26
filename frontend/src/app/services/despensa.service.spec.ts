@@ -73,4 +73,29 @@ describe('DespensaService', () => {
 
     expect(terminado).toBe(true);
   });
+
+  // SCRUM-55
+  it('disponibilidadReceta pide GET /api/despensa/recetas/:id con las raciones', () => {
+    const disponibilidad = { recetaId: 5, tieneTodo: true, tiene: [20], faltan: [], cobertura: 1 };
+    let resultado: unknown;
+    servicio.disponibilidadReceta(5, 4).subscribe((d) => (resultado = d));
+
+    const peticion = http.expectOne('/api/despensa/recetas/5?raciones=4');
+    expect(peticion.request.method).toBe('GET');
+    expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+    peticion.flush({ disponibilidad });
+
+    expect(resultado).toEqual(disponibilidad);
+  });
+
+  it('recetas pide GET /api/despensa/recetas con las raciones y devuelve los items', () => {
+    let resultado: unknown;
+    servicio.recetas(2).subscribe((items) => (resultado = items));
+
+    const peticion = http.expectOne('/api/despensa/recetas?raciones=2');
+    expect(peticion.request.method).toBe('GET');
+    peticion.flush({ items: [{ id: 1 }] });
+
+    expect(resultado).toEqual([{ id: 1 }]);
+  });
 });

@@ -181,3 +181,102 @@ select {
   font-size: 0.9rem;
   margin: 16px 0 0;
 }
+
+@media (min-width: 900px) {
+  .columnas {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.titulo-cocinar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  .subtitulo {
+    color: $texto-suave;
+    margin: 4px 0 0;
+  }
+}
+
+.raciones {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid $borde;
+  border-radius: 8px;
+  padding: 4px 8px;
+
+  button {
+    background: none;
+    border: none;
+    color: $morado;
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+}
+
+.cocinar h3 {
+  color: $morado;
+  margin: 24px 0 12px;
+}
+
+.recetas {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.receta {
+  display: flex;
+  gap: 12px;
+  border: 1px solid $borde;
+  border-radius: 12px;
+  overflow: hidden;
+
+  img {
+    width: 120px;
+    min-height: 100px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+}
+
+.receta__datos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 12px 0;
+
+  strong {
+    color: $morado;
+  }
+
+  a {
+    color: $morado;
+    font-weight: 600;
+  }
+}
+
+.tiempo {
+  color: $texto-suave;
+}
+
+.estado {
+  align-self: flex-start;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.85rem;
+}
+
+.estado--todo {
+  background-color: $verde-suave;
+  color: $morado;
+}
+
+.estado--falta {
+  background-color: #F6EBD9;
+  color: $morado;
+}

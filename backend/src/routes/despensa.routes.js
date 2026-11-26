@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requerirAutenticacion } from '../middleware/auth.middleware.js';
-import { recetasQueAprovechanDespensa } from '../services/disponibilidad.service.js';
+import { calcularDisponibilidad, recetasQueAprovechanDespensa } from '../services/disponibilidad.service.js';
 import {
   actualizarIngrediente,
   anadirIngrediente,
@@ -13,21 +13,44 @@ const router = Router();
 
 const RACIONES_MAX = 100;
 
-// ?raciones=N (opcional) si no se indica se usan las raciones de cada receta
-router.get('/recetas', requerirAutenticacion, async (req, res, next) => {
-  const texto = req.query.raciones;
-  let raciones;
-
-  if (texto !== undefined) {
-    if (typeof texto !== 'string' || !/^[1-9]\d*$/.test(texto) || Number(texto) > RACIONES_MAX) {
-      return res.status(400).json({ error: 'raciones debe ser un entero entre 1 y 100.' });
-    }
-    raciones = Number(texto);
+// ?raciones=N (opcional, entero de 1 a 100). Devuelve { raciones } (undefined si no llega) o { error }.
+// Si no se indica, cada receta usa sus propias raciones.
+function leerRaciones(texto) {
+  if (texto === undefined) return { raciones: undefined };
+  if (typeof texto !== 'string' || !/^[1-9]\d*$/.test(texto) || Number(texto) > RACIONES_MAX) {
+    return { error: 'raciones debe ser un entero entre 1 y 100.' };
   }
+  return { raciones: Number(texto) };
+}
+
+router.get('/recetas', requerirAutenticacion, async (req, res, next) => {
+  const { raciones, error } = leerRaciones(req.query.raciones);
+  if (error) return res.status(400).json({ error });
 
   try {
     const items = await recetasQueAprovechanDespensa(Number(req.usuario.id), { raciones });
     return res.status(200).json({ items });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// = SCRUM 55, disponibilidad de una receta (ficha) =
+router.get('/recetas/:id', requerirAutenticacion, async (req, res, next) => {
+  // leerIdUrl está más abajo (SCRUM-52): devuelve el id como número o null.
+  const recetaId = leerIdUrl(req.params.id);
+  if (recetaId === null) return res.status(400).json({ error: 'Id de receta inválido.' });
+
+  const { raciones, error } = leerRaciones(req.query.raciones);
+  if (error) return res.status(400).json({ error });
+
+  try {
+    const [disponibilidad] = await calcularDisponibilidad(Number(req.usuario.id), {
+      recetaIds: [recetaId],
+      raciones,
+    });
+    if (!disponibilidad) return res.status(404).json({ error: 'Receta no encontrada.' });
+    return res.status(200).json({ disponibilidad });
   } catch (error) {
     return next(error);
   }

@@ -17,9 +17,11 @@ import { Resenas } from '../../components/resenas/resenas';
 
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { RecetasGuardadasService } from '../../services/recetas-guardadas.service';
 import { AuthService } from '../../services/auth.service';
+import { DespensaService } from '../../services/despensa.service';
+import { Disponibilidad } from '../../models/despensa';
 
 
 
@@ -35,6 +37,7 @@ export class RecetaDetalle implements OnInit {
   private readonly biblioteca = inject(RecetasGuardadasService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly despensa = inject(DespensaService);
   private readonly destruccion = inject(DestroyRef);
 
   private readonly injector = inject(Injector);
@@ -64,6 +67,10 @@ export class RecetaDetalle implements OnInit {
 
   racionesElegidas = signal<number | null>(null);
 
+  // SCRUM-55: qué tengo y qué me falta de mi despensa (solo con sesión).
+  readonly disponibilidad = signal<Disponibilidad | null>(null);
+  private peticionDisponibilidad?: Subscription;
+
   dificultades: Record<string, string> = {
     facil: 'Fácil',
     media: 'Media',
@@ -78,6 +85,7 @@ export class RecetaDetalle implements OnInit {
         this.receta.set(receta);
         this.cargando.set(false);
         this.comprobarBiblioteca(receta.id);
+        this.cargarDisponibilidad(receta);
       },
       error: (err) => {
         this.error.set(err.status === 404 ? 'Receta no encontrada' : 'No se pudo cargar la receta');
@@ -101,6 +109,41 @@ export class RecetaDetalle implements OnInit {
 
   cambiarRaciones(r: Receta, paso: number): void {
     this.racionesElegidas.set(Math.min(100, Math.max(1, this.raciones(r) + paso)));
+    this.cargarDisponibilidad(r);
+  }
+
+  // SCRUM-55. Sin sesión no se pide nada y la ficha queda como estaba.
+  // Si cambian las raciones, se cancela la petición anterior y vale solo la última.
+  cargarDisponibilidad(r: Receta): void {
+    if (!localStorage.getItem('token')) return;
+
+    this.peticionDisponibilidad?.unsubscribe();
+    this.peticionDisponibilidad = this.despensa
+      .disponibilidadReceta(r.id, this.raciones(r))
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: (disponibilidad) => this.disponibilidad.set(disponibilidad),
+        error: () => this.disponibilidad.set(null),
+      });
+  }
+
+  // Insignia "En tu despensa": el ingrediente está, aunque la cantidad no llegue.
+  enDespensa(i: IngredienteReceta): boolean {
+    return this.disponibilidad()?.tiene.includes(i.id) ?? false;
+  }
+
+  // "Te faltan 200 g de setas y 600 ml de caldo" o "Tienes todo".
+  textoFaltan(): string {
+    const d = this.disponibilidad();
+    if (!d) return '';
+    if (d.tieneTodo) return 'Tienes todo';
+
+    const partes = d.faltan.map((f) => {
+      const cantidad = f.cantidad.toLocaleString('es-ES', { maximumFractionDigits: 2 });
+      return `${cantidad} ${f.unidad} de ${f.nombre}`;
+    });
+    const ultima = partes.pop();
+    return partes.length === 0 ? `Te faltan ${ultima}` : `Te faltan ${partes.join(', ')} y ${ultima}`;
   }
 
   cantidad(i: IngredienteReceta, r: Receta): string {

@@ -128,6 +128,61 @@
       <p class="nota">Actualiza las cantidades cuando utilices un ingrediente.</p>
     </section>
 
-    <!-- "¿Qué puedes cocinar?" se añade en SCRUM-55. -->
+    <!-- SCRUM-55 -->
+    <section class="panel cocinar">
+      <div class="titulo-panel titulo-cocinar">
+        <div>
+          <h2>¿Qué puedes cocinar?</h2>
+          <p class="subtitulo">Según los ingredientes y cantidades de tu despensa.</p>
+        </div>
+        <div class="raciones">
+          <button type="button" aria-label="Menos raciones" (click)="cambiarRacionesCocinar(-1)">−</button>
+          <span>{{ racionesCocinar() }} {{ racionesCocinar() === 1 ? 'ración' : 'raciones' }}</span>
+          <button type="button" aria-label="Más raciones" (click)="cambiarRacionesCocinar(1)">+</button>
+        </div>
+      </div>
+
+      @if (errorRecetas()) {
+        <p class="error">{{ errorRecetas() }}</p>
+      } @else if (!cargando() && items().length === 0) {
+        <p class="vacio">Añade ingredientes a tu despensa para ver qué puedes cocinar.</p>
+      } @else if (recetas().length === 0) {
+        <p class="vacio">Ninguna receta usa todavía los ingredientes de tu despensa.</p>
+      } @else {
+        @if (tienesTodo().length > 0) {
+          <h3>Tienes todo</h3>
+          <ul class="recetas">
+            @for (receta of tienesTodo(); track receta.id) {
+              <li class="receta">
+                <img [src]="receta.imagen_url ?? imagenPorDefecto" [alt]="receta.titulo" (error)="imagenRota($event)" />
+                <div class="receta__datos">
+                  <strong>{{ receta.titulo }}</strong>
+                  <span class="tiempo"> {{ receta.tiempo_preparacion_min }} min</span>
+                  <span class="estado estado--todo">Tienes todo</span>
+                  <a [routerLink]="['/recetas', receta.id]">Ver receta</a>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (conUnPocoMas().length > 0) {
+          <h3>Con un poco más</h3>
+          <ul class="recetas">
+            @for (receta of conUnPocoMas(); track receta.id) {
+              <li class="receta">
+                <img [src]="receta.imagen_url ?? imagenPorDefecto" [alt]="receta.titulo" (error)="imagenRota($event)" />
+                <div class="receta__datos">
+                  <strong>{{ receta.titulo }}</strong>
+                  <span class="tiempo"> {{ receta.tiempo_preparacion_min }} min</span>
+                  <span class="estado estado--falta">{{ textoFaltanReceta(receta) }}</span>
+                  <a [routerLink]="['/recetas', receta.id]">Ver receta</a>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </section>
   </div>
 </main>
