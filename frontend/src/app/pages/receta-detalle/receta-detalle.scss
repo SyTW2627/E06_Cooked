@@ -227,27 +227,73 @@
 }
 
 /* ---------- Despensa (SCRUM-55) ---------- */
-.receta__en-despensa {
+// Verde de la insignia "En tu despensa"; naranja igual que "Te faltan N ingredientes" de Mi despensa.
+$verde-suave: #dde5c8;
+$verde-borde: #b9c99a;
+$verde-oscuro: #33411f;
+$naranja: #d9822b;
+$naranja-suave: #fbeedc;
+$naranja-borde: #f0cfa0;
+
+// Insignia centrada en su fila, de la altura de su texto y en una sola línea.
+.receta__insignia {
+  align-self: center;
+  flex-shrink: 0;
   margin-left: auto;
   padding: 2px 10px;
   border-radius: 999px;
-  background-color: #DDE5C8;
   color: #4E2A47;
   font: 500 12px/20px 'Inter', sans-serif;
   white-space: nowrap;
 }
 
+.receta__insignia--completo {
+  background-color: $verde-suave;
+}
+
+.receta__insignia--parcial {
+  background-color: $naranja-suave;
+}
+
+// Recuadro de resumen: naranja con aviso o, si tengo todo, verde con check.
 .receta__faltan {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 16px 0 0;
-  padding: 12px 16px;
+  padding: 14px 18px;
+  border: 1px solid $naranja-borde;
   border-radius: 12px;
-  background-color: #F6EBD9;
+  background-color: $naranja-suave;
   color: #4E2A47;
-  font: 500 14px/20px 'Inter', sans-serif;
+  font: 600 14px/20px 'Inter', sans-serif;
 }
 
 .receta__faltan--completo {
-  background-color: #DDE5C8;
+  border-color: $verde-borde;
+  background-color: $verde-suave;
+  color: $verde-oscuro;
+}
+
+.receta__faltan-icono {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// Círculo naranja relleno con la "!" en blanco, como en Mi despensa.
+.receta__faltan-icono--aviso {
+  fill: $naranja;
+  stroke: none;
+
+  path {
+    stroke: #FFFFFF;
+  }
 }
 
 /* ---------- Preparación ---------- */

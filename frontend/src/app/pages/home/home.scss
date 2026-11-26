@@ -192,6 +192,38 @@ app-search {
   opacity: 1;
 }
 
+/* "+ Añadir ingrediente" es un enlace a /despensa con el mismo aspecto que el campo. */
+a.home__pantry-input {
+  display: block;
+  text-decoration: none;
+}
+
+a.home__pantry-input:focus-visible {
+  outline: 2px solid #4E2A47;
+  outline-offset: 2px;
+}
+
+/* Chip "+N": lleva a Mi despensa. */
+.home__pantry-more {
+  color: #4E2A47;
+  font: 600 15px/24px 'Inter', sans-serif;
+  text-decoration: none;
+}
+
+/* Sin sesión, cargando, despensa vacía o error. */
+.home__pantry-message {
+  margin: 0 0 20px;
+}
+
+.home__pantry-message a {
+  color: #4E2A47;
+  font-weight: 600;
+}
+
+.home__pantry-message--error {
+  color: #B3261E;
+}
+
 .home__content-bottom {
   display: flex;
   flex-direction: row;

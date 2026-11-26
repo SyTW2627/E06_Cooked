@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { switchMap, of, catchError } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
@@ -9,6 +9,8 @@ import { RecetasService } from '../../services/recetas.service';
 import { Receta } from '../../models/receta';
 import { AuthService } from '../../services/auth.service';
 import { RecomendacionesService } from '../../services/recomendaciones.services';
+import { DespensaService } from '../../services/despensa.service';
+import { IngredienteDespensa } from '../../models/despensa';
 
 @Component({
   imports: [RouterLink, Navbar, Search, RecipeCard, ProgressBar],
@@ -21,6 +23,7 @@ export class Home implements OnInit {
   private recetasService = inject(RecetasService);
   private authService = inject(AuthService);
   private recomendacionesService = inject(RecomendacionesService);
+  private despensaService = inject(DespensaService);
 
   nombreUsuario = this.authService.usuarioActual()?.nombre_visible ?? 'Invitado';
 
@@ -29,6 +32,15 @@ export class Home implements OnInit {
 
   currentStep = 3;
   totalSteps = 7;
+
+  // Bloque "De tu despensa a tu plato": solo con sesión, como mucho 6 chips y luego "+N".
+  readonly maxChipsDespensa = 6;
+  conSesion = signal(this.authService.sesionActiva());
+  despensa = signal<IngredienteDespensa[]>([]);
+  cargandoDespensa = signal(false);
+  errorDespensa = signal('');
+  chipsDespensa = computed(() => this.despensa().slice(0, this.maxChipsDespensa));
+  despensaRestantes = computed(() => Math.max(0, this.despensa().length - this.maxChipsDespensa));
 
   buscando = signal(false);
   errorBusqueda = signal('');
@@ -65,6 +77,36 @@ export class Home implements OnInit {
       error: () => {
         this.cargandoRecetaDelDia.set(false);
       },
+    });
+
+    this.cargarDespensa();
+  }
+
+  cargarDespensa(): void {
+    if (!this.conSesion()) return;
+
+    this.cargandoDespensa.set(true);
+    this.despensaService.listar().subscribe({
+      next: (items) => {
+        this.despensa.set(items);
+        this.errorDespensa.set('');
+        this.cargandoDespensa.set(false);
+      },
+      error: () => {
+        this.errorDespensa.set('No se ha podido cargar tu despensa.');
+        this.cargandoDespensa.set(false);
+      },
+    });
+  }
+
+  // Si falla, la lista se queda como estaba.
+  quitarDeDespensa(ingredienteId: number): void {
+    this.despensaService.quitar(ingredienteId).subscribe({
+      next: () => {
+        this.despensa.update((lista) => lista.filter((i) => i.ingredienteId !== ingredienteId));
+        this.errorDespensa.set('');
+      },
+      error: () => this.errorDespensa.set('No se ha podido actualizar tu despensa.'),
     });
   }
 

@@ -151,8 +151,13 @@
                 <li>
                   <span class="receta__cantidad">{{ cantidad(i, r) }}</span>
                   <span>{{ i.nombre }}</span>
-                  @if (enDespensa(i)) {
-                    <span class="receta__en-despensa">En tu despensa</span>
+                  @switch (estadoIngrediente(i)) {
+                    @case ('completo') {
+                      <span class="receta__insignia receta__insignia--completo">En tu despensa</span>
+                    }
+                    @case ('parcial') {
+                      <span class="receta__insignia receta__insignia--parcial">{{ textoFaltaIngrediente(i) }}</span>
+                    }
                   }
                 </li>
               }
@@ -160,7 +165,18 @@
 
             <!-- SCRUM-55: solo con sesión -->
             @if (disponibilidad(); as d) {
-              <p class="receta__faltan" [class.receta__faltan--completo]="d.tieneTodo">{{ textoFaltan() }}</p>
+              <p class="receta__faltan" [class.receta__faltan--completo]="d.tieneTodo">
+                @if (d.tieneTodo) {
+                  <svg class="receta__faltan-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="m5 12 5 5 9-10" />
+                  </svg>
+                } @else {
+                  <svg class="receta__faltan-icono receta__faltan-icono--aviso" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 16.5v.5" />
+                  </svg>
+                }
+                <span>{{ textoFaltan() }}</span>
+              </p>
             }
           </section>
 

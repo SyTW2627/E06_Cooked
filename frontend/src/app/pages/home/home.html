@@ -37,43 +37,53 @@
         </div>
       </div>
 
-      <ul class="home__pantry-list">
-        <li>
-          <button class="home__pantry-item" type="button" aria-label="Eliminar tomates">
-            <span>Tomates</span>
-            <span class="home__pantry-remove" aria-hidden="true">×</span>
-          </button>
-        </li>
+      @if (!conSesion()) {
+        <p class="home__pantry-message">
+          Para ver tu despensa, <a routerLink="/login">inicia sesión</a>.
+        </p>
+      } @else if (cargandoDespensa()) {
+        <p class="home__pantry-message">Cargando tu despensa...</p>
+      } @else {
+        @if (errorDespensa()) {
+          <p class="home__pantry-message home__pantry-message--error" role="alert">{{ errorDespensa() }}</p>
+        }
 
-        <li>
-          <button class="home__pantry-item" type="button" aria-label="Eliminar arroz">
-            <span>Arroz</span>
-            <span class="home__pantry-remove" aria-hidden="true">×</span>
-          </button>
-        </li>
-
-        <li>
-          <button class="home__pantry-item" type="button" aria-label="Eliminar huevos">
-            <span>Huevos</span>
-            <span class="home__pantry-remove" aria-hidden="true">×</span>
-          </button>
-        </li>
-
-        <li>
-          <button class="home__pantry-item" type="button" aria-label="Eliminar leche">
-            <span>Leche</span>
-            <span class="home__pantry-remove" aria-hidden="true">×</span>
-          </button>
-        </li>
-      </ul>
+        @if (despensa().length > 0) {
+          <ul class="home__pantry-list">
+            @for (item of chipsDespensa(); track item.ingredienteId) {
+              <li>
+                <button
+                  class="home__pantry-item"
+                  type="button"
+                  [attr.aria-label]="'Quitar ' + item.nombre"
+                  (click)="quitarDeDespensa(item.ingredienteId)"
+                >
+                  <span>{{ item.nombre }}</span>
+                  <span class="home__pantry-remove" aria-hidden="true">×</span>
+                </button>
+              </li>
+            }
+            @if (despensaRestantes() > 0) {
+              <li>
+                <a
+                  class="home__pantry-item home__pantry-more"
+                  routerLink="/despensa"
+                  [attr.aria-label]="'Ver los ' + despensaRestantes() + ' ingredientes más en Mi despensa'"
+                >
+                  +{{ despensaRestantes() }}
+                </a>
+              </li>
+            }
+          </ul>
+        } @else if (!errorDespensa()) {
+          <p class="home__pantry-message">
+            Tu despensa está vacía. Añade lo que tienes en casa para ver qué puedes cocinar.
+          </p>
+        }
+      }
 
       <div class="home__pantry-form">
-        <input
-          class="home__pantry-input"
-          type="text"
-          placeholder="+ Añadir ingrediente"
-          aria-label="Añadir un ingrediente"
-        />
+        <a class="home__pantry-input" routerLink="/despensa">+ Añadir ingrediente</a>
       </div>
 
       <button class="home__pantry-button" routerLink="/despensa">
