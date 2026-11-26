@@ -1,7 +1,13 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { CantidadDespensa, IngredienteDespensa, NuevoIngredienteDespensa } from '../models/despensa';
+import {
+  CantidadDespensa,
+  Disponibilidad,
+  IngredienteDespensa,
+  NuevoIngredienteDespensa,
+  RecetaDespensa,
+} from '../models/despensa';
 
 @Injectable({ providedIn: 'root' })
 export class DespensaService {
@@ -34,5 +40,25 @@ export class DespensaService {
 
   quitar(ingredienteId: number): Observable<void> {
     return this.http.delete<void>(`/api/despensa/${ingredienteId}`, { headers: this.cabeceras() });
+  }
+
+  // SCRUM-55: recetas que aprovechan mi despensa ("¿Qué puedes cocinar?").
+  recetas(raciones: number): Observable<RecetaDespensa[]> {
+    return this.http
+      .get<{ items: RecetaDespensa[] }>('/api/despensa/recetas', {
+        params: new HttpParams().set('raciones', raciones),
+        headers: this.cabeceras(),
+      })
+      .pipe(map((respuesta) => respuesta.items));
+  }
+
+  // SCRUM-55: qué tengo y qué me falta de una receta (ficha).
+  disponibilidadReceta(recetaId: number, raciones: number): Observable<Disponibilidad> {
+    return this.http
+      .get<{ disponibilidad: Disponibilidad }>(`/api/despensa/recetas/${recetaId}`, {
+        params: new HttpParams().set('raciones', raciones),
+        headers: this.cabeceras(),
+      })
+      .pipe(map((respuesta) => respuesta.disponibilidad));
   }
 }

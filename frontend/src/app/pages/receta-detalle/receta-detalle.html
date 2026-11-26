@@ -151,9 +151,17 @@
                 <li>
                   <span class="receta__cantidad">{{ cantidad(i, r) }}</span>
                   <span>{{ i.nombre }}</span>
+                  @if (enDespensa(i)) {
+                    <span class="receta__en-despensa">En tu despensa</span>
+                  }
                 </li>
               }
             </ul>
+
+            <!-- SCRUM-55: solo con sesión -->
+            @if (disponibilidad(); as d) {
+              <p class="receta__faltan" [class.receta__faltan--completo]="d.tieneTodo">{{ textoFaltan() }}</p>
+            }
           </section>
 
           <section class="receta__tarjeta">

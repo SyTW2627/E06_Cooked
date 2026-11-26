@@ -12,12 +12,13 @@ describe('Despensa: gestionar mis ingredientes', () => {
   const arroz = { ingredienteId: 20, nombre: 'arroz', cantidad: 250, unidad: 'g' };
   const sal = { ingredienteId: 50, nombre: 'sal', cantidad: null, unidad: null };
 
-  const despensa = { listar: vi.fn(), anadir: vi.fn(), actualizar: vi.fn(), quitar: vi.fn() };
+  const despensa = { listar: vi.fn(), anadir: vi.fn(), actualizar: vi.fn(), quitar: vi.fn(), recetas: vi.fn() };
   const ingredientes = { buscar: vi.fn() };
 
   beforeEach(() => {
     vi.resetAllMocks();
     despensa.listar.mockReturnValue(of([arroz, sal]));
+    despensa.recetas.mockReturnValue(of([]));
 
     TestBed.configureTestingModule({
       providers: [
@@ -98,5 +99,51 @@ describe('Despensa: gestionar mis ingredientes', () => {
 
     expect(despensa.quitar).toHaveBeenCalledWith(20);
     expect(componente.items()).toEqual([sal]);
+  });
+
+  // SCRUM-55: ¿Qué puedes cocinar?
+  describe('¿Qué puedes cocinar?', () => {
+    const falta = (nombre: string) => ({ ingredienteId: 1, nombre, cantidad: 1, unidad: 'ud' });
+    const tortilla = { id: 1, titulo: 'Tortilla', tieneTodo: true, faltan: [] };
+    const arrozSetas = { id: 2, titulo: 'Arroz con setas', tieneTodo: false, faltan: [falta('setas'), falta('caldo')] };
+
+    it('pide las recetas con 2 raciones y las separa en "Tienes todo" y "Con un poco más"', () => {
+      despensa.recetas.mockReturnValue(of([tortilla, arrozSetas]));
+      componente.ngOnInit();
+
+      expect(despensa.recetas).toHaveBeenLastCalledWith(2);
+      expect(componente.tienesTodo().map((r) => r.id)).toEqual([1]);
+      expect(componente.conUnPocoMas().map((r) => r.id)).toEqual([2]);
+    });
+
+    it.each([
+      ['un ingrediente, en singular', [falta('setas')], 'Te falta 1 ingrediente: setas'],
+      ['dos ingredientes', [falta('setas'), falta('caldo')], 'Te faltan 2 ingredientes: setas, caldo'],
+      ['más de 3: solo 3 nombres y "y N más"',
+        [falta('setas'), falta('caldo'), falta('nata'), falta('queso'), falta('vino')],
+        'Te faltan 5 ingredientes: setas, caldo, nata y 2 más'],
+    ])('texto de lo que falta con %s', (_caso, faltan, esperado) => {
+      expect(componente.textoFaltanReceta({ faltan } as never)).toBe(esperado);
+    });
+
+    it('cambiar las raciones vuelve a pedir las recetas, entre 1 y 100', () => {
+      componente.cambiarRacionesCocinar(1);
+      expect(despensa.recetas).toHaveBeenLastCalledWith(3);
+
+      componente.cambiarRacionesCocinar(-10);
+      expect(despensa.recetas).toHaveBeenLastCalledWith(1);
+    });
+
+    it('añadir o quitar un ingrediente recarga las recetas', () => {
+      despensa.anadir.mockReturnValue(of({ ingredienteId: 30, nombre: 'setas', cantidad: null, unidad: null }));
+      despensa.quitar.mockReturnValue(of(undefined));
+      despensa.recetas.mockClear();
+
+      componente.elegir({ id: 30, nombre: 'setas' });
+      componente.anadir();
+      componente.quitar(20);
+
+      expect(despensa.recetas).toHaveBeenCalledTimes(2);
+    });
   });
 });

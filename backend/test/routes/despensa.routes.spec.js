@@ -4,6 +4,7 @@ const simulados = vi.hoisted(() => ({
   rutas: new Map(),
   requerirAutenticacion: vi.fn(),
   recetasQueAprovechanDespensa: vi.fn(),
+  calcularDisponibilidad: vi.fn(),
   listarDespensa: vi.fn(),
   anadirIngrediente: vi.fn(),
   actualizarIngrediente: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock('../../src/middleware/auth.middleware.js', () => ({
 
 vi.mock('../../src/services/disponibilidad.service.js', () => ({
   recetasQueAprovechanDespensa: simulados.recetasQueAprovechanDespensa,
+  calcularDisponibilidad: simulados.calcularDisponibilidad,
 }));
 
 vi.mock('../../src/services/despensa.service.js', () => ({
@@ -224,6 +226,73 @@ describe('CRUD de /api/despensa', () => {
     simulados.listarDespensa.mockRejectedValue(error);
 
     await ejecutar('get /');
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
+    expect(res.status).not.toHaveBeenCalled();
+  });
+});
+
+// = SCRUM 55, disponibilidad de una receta =
+describe('GET /api/despensa/recetas/:id', () => {
+  const clave = 'get /recetas/:id';
+  const disponibilidad = {
+    recetaId: 5, tieneTodo: false, tiene: [20],
+    faltan: [{ ingredienteId: 30, nombre: 'setas', cantidad: 200, unidad: 'g' }], cobertura: 0.5,
+  };
+
+  beforeEach(() => {
+    req.params = { id: '5' };
+    simulados.calcularDisponibilidad.mockResolvedValue([disponibilidad]);
+  });
+
+  it('está protegida con el middleware de autenticación', () => {
+    expect(simulados.rutas.get(clave)).toEqual([simulados.requerirAutenticacion, expect.any(Function)]);
+  });
+
+  it('sin raciones: devuelve la disponibilidad; usuario y receta llegan como números', async () => {
+    await ejecutar(clave);
+
+    expect(simulados.calcularDisponibilidad).toHaveBeenCalledExactlyOnceWith(7, { recetaIds: [5], raciones: undefined });
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ disponibilidad });
+  });
+
+  it('con raciones=4: el servicio recibe el número 4', async () => {
+    req.query = { raciones: '4' };
+
+    await ejecutar(clave);
+
+    expect(simulados.calcularDisponibilidad).toHaveBeenCalledExactlyOnceWith(7, { recetaIds: [5], raciones: 4 });
+  });
+
+  it.each([
+    ['id de receta en texto', { id: 'abc' }, {}],
+    ['id de receta 0', { id: '0' }, {}],
+    ['raciones fuera de rango', { id: '5' }, { raciones: '101' }],
+  ])('%s da 400 sin llamar al servicio', async (_caso, params, query) => {
+    req.params = params;
+    req.query = query;
+
+    await ejecutar(clave);
+
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+    expect(simulados.calcularDisponibilidad).not.toHaveBeenCalled();
+  });
+
+  it('si la receta no existe da 404', async () => {
+    simulados.calcularDisponibilidad.mockResolvedValue([]);
+
+    await ejecutar(clave);
+
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(404);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ error: 'Receta no encontrada.' });
+  });
+
+  it('un error del servicio pasa a next', async () => {
+    const error = new Error('BD caída');
+    simulados.calcularDisponibilidad.mockRejectedValue(error);
+
+    await ejecutar(clave);
 
     expect(next).toHaveBeenCalledExactlyOnceWith(error);
     expect(res.status).not.toHaveBeenCalled();

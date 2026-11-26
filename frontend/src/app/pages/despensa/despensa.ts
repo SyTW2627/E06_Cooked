@@ -3,15 +3,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { Navbar } from '../../components/navbar/navbar';
 import { IngredienteBusqueda } from '../../models/ingredientes';
-import { IngredienteDespensa } from '../../models/despensa';
+import { IngredienteDespensa, RecetaDespensa } from '../../models/despensa';
 import { UNIDADES } from '../../models/unidades';
 import { DespensaService } from '../../services/despensa.service';
 import { IngredientesService } from '../../services/ingredientes.service';
 
 @Component({
-  imports: [ReactiveFormsModule, Navbar],
+  imports: [ReactiveFormsModule, RouterLink, Navbar],
   selector: 'app-despensa',
   styleUrl: './despensa.scss',
   templateUrl: './despensa.html',
@@ -49,6 +50,14 @@ export class Despensa implements OnInit {
   edicionCantidad = signal('');
   edicionUnidad = signal('');
 
+  // SCRUM-55: "¿Qué puedes cocinar?". Se piden siempre con las raciones del selector.
+  racionesCocinar = signal(2);
+  recetas = signal<RecetaDespensa[]>([]);
+  errorRecetas = signal('');
+  tienesTodo = computed(() => this.recetas().filter((r) => r.tieneTodo));
+  conUnPocoMas = computed(() => this.recetas().filter((r) => !r.tieneTodo));
+  readonly imagenPorDefecto = '/images/receta-sin-imagen.jpg';
+
   constructor() {
     this.busquedaCatalogo.valueChanges
       .pipe(
@@ -76,6 +85,35 @@ export class Despensa implements OnInit {
         this.cargando.set(false);
       },
     });
+    this.cargarRecetas();
+  }
+
+  cargarRecetas(): void {
+    this.despensaService.recetas(this.racionesCocinar()).subscribe({
+      next: (recetas) => {
+        this.recetas.set(recetas);
+        this.errorRecetas.set('');
+      },
+      error: () => this.errorRecetas.set('No se pudieron cargar las recetas.'),
+    });
+  }
+
+  cambiarRacionesCocinar(paso: number): void {
+    this.racionesCocinar.set(Math.min(100, Math.max(1, this.racionesCocinar() + paso)));
+    this.cargarRecetas();
+  }
+
+  // "Te faltan 5 ingredientes: setas, caldo, nata y 2 más" (como mucho 3 nombres).
+  textoFaltanReceta(receta: RecetaDespensa): string {
+    const total = receta.faltan.length;
+    const nombres = receta.faltan.slice(0, 3).map((f) => f.nombre).join(', ');
+    const resto = total > 3 ? ` y ${total - 3} más` : '';
+    const inicio = total === 1 ? 'Te falta 1 ingrediente' : `Te faltan ${total} ingredientes`;
+    return `${inicio}: ${nombres}${resto}`;
+  }
+
+  imagenRota(evento: Event): void {
+    (evento.target as HTMLImageElement).src = this.imagenPorDefecto;
   }
 
   textoCantidad(item: IngredienteDespensa): string {
@@ -108,6 +146,7 @@ export class Despensa implements OnInit {
         this.elegido.set(null);
         this.nuevaCantidad.set('');
         this.nuevaUnidad.set('');
+        this.cargarRecetas();
       },
       error: (err: HttpErrorResponse) => this.mostrarError(err, 'No se pudo añadir el ingrediente.'),
     });
@@ -135,6 +174,7 @@ export class Despensa implements OnInit {
       next: (actualizado) => {
         this.items.update((lista) => lista.map((i) => (i.ingredienteId === id ? actualizado : i)));
         this.editandoId.set(null);
+        this.cargarRecetas();
       },
       error: (err: HttpErrorResponse) => this.mostrarError(err, 'No se pudo guardar el cambio.'),
     });
@@ -143,7 +183,10 @@ export class Despensa implements OnInit {
   quitar(ingredienteId: number): void {
     this.errorAccion.set('');
     this.despensaService.quitar(ingredienteId).subscribe({
-      next: () => this.items.update((lista) => lista.filter((i) => i.ingredienteId !== ingredienteId)),
+      next: () => {
+        this.items.update((lista) => lista.filter((i) => i.ingredienteId !== ingredienteId));
+        this.cargarRecetas();
+      },
       error: (err: HttpErrorResponse) => this.mostrarError(err, 'No se pudo quitar el ingrediente.'),
     });
   }

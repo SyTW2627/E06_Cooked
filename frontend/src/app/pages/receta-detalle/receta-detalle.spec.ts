@@ -6,6 +6,7 @@ import { RecetaDetalle } from '../../pages/receta-detalle/receta-detalle';
 import { RecetasService } from '../../services/recetas.service';
 import { RecetasGuardadasService } from '../../services/recetas-guardadas.service';
 import { AuthService } from '../../services/auth.service';
+import { DespensaService } from '../../services/despensa.service';
 import { IngredienteReceta, Receta } from '../../models/receta';
 
 describe('RecetaDetalle', () => {
@@ -13,6 +14,7 @@ describe('RecetaDetalle', () => {
   const biblioteca = { guardar: vi.fn(), listar: vi.fn() };
   const auth = { logout: vi.fn() };
   const router = { navigate: vi.fn() };
+  const despensa = { disponibilidadReceta: vi.fn() };
 
   const receta = {
     id: 5,
@@ -28,6 +30,7 @@ describe('RecetaDetalle', () => {
         { provide: RecetasGuardadasService, useValue: biblioteca },
         { provide: AuthService, useValue: auth },
         { provide: Router, useValue: router },
+        { provide: DespensaService, useValue: despensa },
       ],
     });
     const componente = TestBed.runInInjectionContext(() => new RecetaDetalle());
@@ -39,6 +42,7 @@ describe('RecetaDetalle', () => {
     vi.resetAllMocks();
     TestBed.resetTestingModule();
     recetas.obtener.mockReturnValue(of(receta));
+    despensa.disponibilidadReceta.mockReturnValue(of({ recetaId: 5, tieneTodo: true, tiene: [], faltan: [], cobertura: 1 }));
   });
 
   afterEach(() => localStorage.removeItem('token'));
@@ -134,5 +138,54 @@ describe('RecetaDetalle', () => {
     expect(auth.logout).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
     expect(componente.recetaGuardada()).toBe(status === 409);
     expect(componente.errorGuardado() !== '').toBe(status === 500);
+  });
+
+  // SCRUM-55: lo que falta de la despensa
+  describe('disponibilidad en la despensa', () => {
+    const setas = { id: 30 } as IngredienteReceta;
+    const arroz = { id: 20 } as IngredienteReceta;
+
+    it('sin sesión no pide la disponibilidad', () => {
+      const componente = crearComponente();
+
+      expect(despensa.disponibilidadReceta).not.toHaveBeenCalled();
+      expect(componente.disponibilidad()).toBeNull();
+    });
+
+    it('con sesión la pide con las raciones de la receta y muestra insignias y lo que falta', () => {
+      localStorage.setItem('token', 'token-de-prueba');
+      biblioteca.listar.mockReturnValue(of({ recetas: [] }));
+      despensa.disponibilidadReceta.mockReturnValue(of({
+        recetaId: 5, tieneTodo: false, tiene: [20], cobertura: 1 / 3,
+        faltan: [
+          { ingredienteId: 30, nombre: 'setas', cantidad: 200, unidad: 'g' },
+          { ingredienteId: 40, nombre: 'caldo', cantidad: 600, unidad: 'ml' },
+        ],
+      }));
+
+      const componente = crearComponente();
+
+      expect(despensa.disponibilidadReceta).toHaveBeenCalledWith(5, 2);
+      expect(componente.enDespensa(arroz)).toBe(true);
+      expect(componente.enDespensa(setas)).toBe(false);
+      expect(componente.textoFaltan()).toBe('Te faltan 200 g de setas y 600 ml de caldo');
+    });
+
+    it('si no falta nada muestra "Tienes todo"', () => {
+      localStorage.setItem('token', 'token-de-prueba');
+      biblioteca.listar.mockReturnValue(of({ recetas: [] }));
+
+      expect(crearComponente().textoFaltan()).toBe('Tienes todo');
+    });
+
+    it('al cambiar las raciones vuelve a pedirla con el nuevo número', () => {
+      localStorage.setItem('token', 'token-de-prueba');
+      biblioteca.listar.mockReturnValue(of({ recetas: [] }));
+      const componente = crearComponente();
+
+      componente.cambiarRaciones(receta, 2);
+
+      expect(despensa.disponibilidadReceta).toHaveBeenLastCalledWith(5, 4);
+    });
   });
 });
