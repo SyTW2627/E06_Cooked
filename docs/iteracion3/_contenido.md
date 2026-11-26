@@ -1,12 +1,12 @@
 # Introducción y objetivos de la iteración
 
-Cooked es una aplicación web de recetas y planificación alimentaria desarrollada con Angular en el frontend, Node.js y Express en el backend y PostgreSQL para la persistencia de datos.
+Cooked es una aplicación web de recetas y planificación alimentaria desarrollada con Angular en el frontend, Node.js y Express en el backend y PostgreSQL para la persistencia de datos en su correspondiente Base de Datos.
 
-Durante la tercera iteración, del 13 al 20 de noviembre de 2026, el equipo incorporó el sistema recomendador a partir de las funcionalidades de usuarios, recetas, reseñas e interfaz desarrolladas previamente. El objetivo fue ofrecer recetas adaptadas a las preferencias y valoraciones del usuario y disponer de una alternativa cuando no hubiera historial suficiente.
+Durante la tercera iteración, del 13 al 20 de noviembre de 2026, el equipo incorporó tanto el sistema recomendador a partir de las funcionalidades de usuarios, recetas, reseñas e interfaz desarrolladas previamente, como la realización de la colección de test para las diversas funcionalidades ofrecidas por la plataforma. El objetivo fue ofrecer recetas adaptadas a las preferencias y valoraciones del usuario y disponer de una alternativa cuando no hubiera historial suficiente.
 
 Esta iteración corresponde al **SPRINT 4 de Jira**. La numeración del informe sigue la de las iteraciones de la práctica: el informe anterior, Sprint 2, correspondía al SPRINT 3 de Jira.
 
-El alcance también incluyó la edición de recetas y tareas de pruebas unitarias y de extremo a extremo. El informe se limita a este periodo; las funcionalidades de cocina guiada, imágenes por paso y temporizadores corresponden a iteraciones posteriores.
+El alcance también incluyó la edición de recetas y las pruebas unitarias y de extremo a extremo,  El informe se limita a este periodo.
 
 > **Borrador para revisión del equipo.** La planificación y el cierre se documentan con las capturas de Jira facilitadas. Queda pendiente adjuntar las capturas funcionales, las salidas de pruebas de esta iteración y confirmar los detalles internos del algoritmo que se indican en el apartado de verificación.
 
@@ -22,7 +22,7 @@ Para alcanzar este objetivo se dividió el trabajo en tres bloques relacionados:
 - **Cálculo de recomendaciones:** método por contenido, filtrado colaborativo basado en valoraciones, alternativa sin historial y combinación de resultados con orden y motivos.
 - **Integración y verificación:** formulario de preferencias, pantalla «Recomiéndame», espacios de Inicio y pruebas automatizadas.
 
-La edición de recetas se incluyó como una mejora adicional de la gestión de contenidos ya existente.
+La edición de recetas se incluyó como una mejora adicional ya que existian las pruebas y las funciones que recogian las acciones de modificación pero no se habia conectado al front-end de la aplicación.
 
 ## Organización del equipo y sprint backlog
 
@@ -86,6 +86,8 @@ La persistencia de preferencias permite conservar la configuración del usuario 
 | `preferencias_usuario_ingredientes_excluidos` | Registrar los ingredientes que el usuario desea excluir de los resultados. |
 | Usuarios, recetas, categorías, ingredientes y reseñas existentes | Aportar los datos de identidad, contenido y valoraciones necesarios para calcular recomendaciones. |
 
+![Modelo de preferencias y sus relaciones.](imagenes/modelo-preferencias.png){#fig-modelo-preferencias width=100%}
+
 Separar las relaciones de categorías e ingredientes excluidos permite registrar varias elecciones por usuario sin almacenar listas de identificadores dentro de un campo de texto.
 
 Las preferencias de selección y las exclusiones tienen funciones distintas: las primeras orientan la afinidad de los resultados, mientras que las segundas expresan restricciones que deben respetarse al seleccionar las recetas. Estas exclusiones son una configuración de la aplicación y no sustituyen la revisión de ingredientes por parte del usuario.
@@ -100,15 +102,46 @@ La separación entre la configuración persistida y el cálculo de resultados pe
 
 # Desarrollo de funcionalidades y decisiones técnicas
 
-## Preferencias y acceso autenticado
+## API de preferencias y acceso al recomendador
 
-Se implementó la API para consultar y modificar las preferencias personales, junto con el formulario que permite gestionarlas desde Angular. Este flujo conecta las elecciones del usuario con los datos utilizados por el recomendador.
+Las tareas SCRUM-44 y SCRUM-101 incorporaron las operaciones necesarias
+para consultar y modificar las preferencias del usuario y solicitar
+recomendaciones desde la aplicación. Su implementación se apoya en
+el modelo de datos desarrollado en SCRUM-43 y comentado con anterioridad.
 
-También se incorporó un endpoint autenticado para obtener las recomendaciones. La tarea incluye las validaciones de entrada, de modo que el backend comprueba la petición antes de ejecutar el cálculo y devolver los resultados.
+### Endpoints de preferencias
 
-La autenticación se reutiliza de la gestión de sesión existente. La identidad del usuario procede de la sesión validada por el backend, evitando depender de que el cliente indique libremente la cuenta para la que desea operar.
+Se implementaron las siguientes operaciones:
 
-**Evidencia pendiente:** añadir una captura del formulario de preferencias y una petición autenticada de recomendaciones con su respuesta. Confirmar las rutas y parámetros concretos contra la versión del repositorio correspondiente al cierre del sprint.
+| Método | Endpoint | Función |
+|--------|----------|---------|
+| GET | `/api/usuario/me/preferencias` | Consultar las preferencias del usuario autenticado. |
+| PUT | `/api/usuario/me/preferencias` | Actualizar las categorías favoritas y los ingredientes excluidos. |
+| GET | `/api/usuario/me/recomendaciones` | Obtener recomendaciones para el usuario autenticado. |
+
+Los endpoints utilizan el middleware de autenticación existente. La identidad se obtiene de la sesión validada por el backend, por lo
+que cada operación trabaja con la configuración de la cuenta que ha iniciado sesión.
+
+La actualización de preferencias valida que se reciban las dos listas esperadas, con identificadores enteros positivos, sin duplicados ni
+campos adicionales. También comprueba que las categorías y los ingredientes existen en la base de datos. Las listas vacías permiten
+eliminar las elecciones anteriores.
+
+El guardado se realiza mediante una transacción que sustituye las relaciones anteriores y confirma los cambios cuando toda la operación
+termina correctamente. Ante un error se revierte la operación, evitando que se conserve una configuración parcial.
+
+![Actualización de preferencias mediante la API.](imagenes/api-preferencias.png){#fig-api-preferencias width=100%}
+
+### Comunicación entre la API y el algoritmo
+
+El endpoint permite filtrar por tiempo máximo, calorías por ración y categoría. Devuelve seis recomendaciones por defecto, con un máximo
+de cincuenta, y rechaza los parámetros inválidos con un error HTTP 400.
+
+El servicio consulta las recetas, las valoraciones y las preferencias del usuario y pasa estos datos al algoritmo. Después devuelve un JSON
+con las recetas recomendadas, su afinidad y el motivo de la selección, manteniendo el orden calculado.
+
+Las pantallas de Inicio y «Recomiéndame» utilizan esta respuesta para mostrar las recomendaciones.
+
+![Respuesta del endpoint de recomendaciones con afinidad y motivo.](imagenes/api-recomendaciones.png){#fig-api-recomendaciones width=100%}
 
 ## Métodos de recomendación
 
@@ -166,23 +199,70 @@ El backlog recoge siete tareas de pruebas, todas finalizadas. Para separar la im
 | SCRUM-109 | Extremo a extremo | Sesión | Finalizado |
 | SCRUM-110 | Extremo a extremo | «Recomiéndame» | Finalizado |
 
-Las pruebas unitarias se desarrollaron con Vitest y las pruebas de extremo a extremo con Playwright. Las primeras permiten comprobar reglas y respuestas de unidades concretas; las segundas verifican recorridos de usuario desde la interfaz.
+Las pruebas unitarias se desarrollaron con Vitest y las pruebas de extremo a extremo con Playwright. Las primeras comprueban
+el funcionamiento y respuestas de test unitarios a nivel local de la función; las segundas verifican recorridos de usuario desde el navegador.
 
-Las pruebas unitarias de recetas (SCRUM-104) comprueban las reglas del módulo de recetas, y las del algoritmo (SCRUM-112) cubren los tres métodos y su combinación.
+### Pruebas unitarias de usuarios
+
+En SCRUM-105 se incorporaron pruebas de validación del perfil,
+actualización de datos, cambio de contraseña y tratamiento del avatar.
+
+Se comprueba la normalización de los nombres, la modificación de campos individuales, el rechazo de datos inválidos y la respuesta
+cuando el nombre de usuario está ocupado. También se verifica que el cuerpo de la petición no permita modificar la identidad de
+la cuenta.
+
+Las pruebas de contraseña contemplan la verificación de la contraseña actual, las restricciones de la nueva contraseña
+y el control de versión de sesión. Se incluyen casos de error de base de datos y cambios concurrentes en la cuenta.
+
+### Pruebas de preferencias y endpoints
+
+Las pruebas de preferencias comprueban listas vacías, identificadores inválidos, duplicados y referencias a categorías
+o ingredientes inexistentes. Para la persistencia se simulan tanto la confirmación como la reversión de la transacción.
+
+En el servicio de recomendaciones se comprueban la normalización de los datos, la aplicación de filtros, la conservación del orden
+del algoritmo y la respuesta ante un catálogo vacío.
+
+### Pruebas del algoritmo recomendador
+
+Se incorporó pruebas unitarias de los métodos por contenido, popularidad y filtrado colaborativo, junto con su combinación.
+Se comprueba el comportamiento con diferentes valoraciones, preferencias, restricciones y disponibilidad
+de historial.
 
 ![Test unitarios sistema recomendador.](imagenes/test-recomendador.png){#fig-test-recomendador width=90%}
 
-**Evidencia pendiente:** añadir la salida de Vitest y de Playwright correspondiente a esta iteración, indicando el commit, los comandos ejecutados, el navegador o proyecto utilizado y los resultados. No se incluyen cifras de pruebas ejecutadas durante sprints posteriores.
+### Resultado de la comprobación del backend
 
-## Casos funcionales que deben acompañar a la entrega
+El 26 de noviembre de 2026 se realizó una comprobación posterior
+de las pruebas relacionadas con estas funcionalidades.
+La ejecución finalizó con 234 pruebas superadas en siete archivos,
+sin fallos. De ellas, 102 corresponden al algoritmo recomendador.
 
-La siguiente tabla sirve para reunir la verificación funcional del incremento. Los resultados deben completarse con las evidencias del equipo antes de entregar el informe.
+Esta ejecución documenta una comprobación posterior al periodo
+del sprint y no se presenta como una ejecución realizada
+durante su desarrollo.
 
-| Comprobación | Resultado esperado | Evidencia pendiente |
-|---|---|---|
-| Guardar y volver a consultar preferencias | Recuperar la configuración de la misma cuenta. | Captura o test del flujo. |
-| Solicitar el endpoint sin sesión válida | Rechazar el acceso a la operación privada. | Test o respuesta HTTP. |
-| Consultar resultados desde «Recomiéndame» e Inicio | Mostrar las recetas devueltas y permitir abrir sus fichas. | Capturas de ambas pantallas. |
+![Resultado de las 234 pruebas del backend.](imagenes/tests-backend-sprint-3.png){#fig-tests-backend width=100%}
+
+### Pruebas de extremo a extremo de usuarios
+
+Se incorporaron pruebas con Playwright para comprobar los siguientes recorridos:
+
+- Acceso protegido al perfil cuando no existe una sesión.
+- Consulta del perfil, conservación de la sesión al recargar
+  y cierre de sesión.
+- Cancelación y guardado de cambios del perfil.
+- Validación del nombre visible y del nombre de usuario.
+- Rechazo de contraseñas diferentes y de una contraseña
+  actual incorrecta.
+- Cambio de contraseña y acceso posterior con la nueva.
+- Validación del tamaño del avatar y persistencia de una imagen válida.
+- Acceso a las recetas filtradas por el usuario del perfil.
+
+Estos escenarios comprueban la interacción entre la interfaz,
+la API y la persistencia de datos.
+
+![Resultado de las ocho pruebas de usuarios en Chromium.](imagenes/tests-usuarios-playwright.png){#fig-tests-usuarios-playwright width=100%}
+
 
 ## Alcance de los resultados disponibles
 
@@ -215,7 +295,6 @@ La gráfica representa puntos pendientes y momentos de cierre, no el tiempo efec
 
 Ambos sprints cerraron 15 puntos de historia. El número de tareas se redujo de 23 a 18, pero sus contenidos son diferentes. Esta diferencia no permite concluir que hubiera una reducción de productividad: el tamaño y la división de las tareas no son equivalentes entre iteraciones.
 
-El informe anterior documentó incorporaciones, retiradas y ajustes de estimación. Para este sprint se dispone del listado final y de la gráfica, pero no del historial detallado de cambios. La comparación se realiza, por tanto, sobre el alcance final registrado.
 
 ## Dificultades y aspectos a mejorar
 
@@ -237,7 +316,25 @@ Para próximas iteraciones se proponen estas acciones:
 - Reunir capturas y evidencias durante el desarrollo, evitando reconstruirlas con versiones posteriores.
 - Documentar los cambios de alcance y sus motivos cuando se produzcan.
 
-[falta]**Revisión pendiente del equipo:** completar con las incidencias de Joel y Gonzalo en sus tareas, si las hubo. Las propuestas anteriores son mejoras de proceso; no se presentan como incidencias observadas.
+En cuanto a las dificultades en la persistencia y las pruebas:
+
+- **Persistencia de preferencias.** Al guardar categorías e ingredientes
+  excluidos en tablas diferentes, era necesario mantener la coherencia
+  de los datos. Se utilizaron transacciones y validaciones para evitar
+  actualizaciones parciales o referencias inválidas.
+
+- **Pruebas de usuarios.** La variedad de escenarios de perfil,
+  contraseña y avatar complicó la preparación de los datos y las
+  respuestas simuladas. Se revisaron los casos individualmente hasta
+  conseguir una ejecución de las pruebas unitarias sin fallos.
+
+- **Autenticación en Playwright.** Durante las pruebas aparecía un bucle
+  que solicitaba iniciar sesión repetidamente e impedía avanzar.
+  Este bloqueo requirió revisar el inicio y la conservación de la
+  sesión utilizada por las pruebas.
+
+
+[falta]**Revisión pendiente del equipo:** completar con las incidencias de Gonzalo en sus tareas, si las hubo. Las propuestas anteriores son mejoras de proceso; no se presentan como incidencias observadas.
 
 
 # Conclusiones y trabajo pendiente
