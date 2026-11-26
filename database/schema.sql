@@ -25,6 +25,8 @@ SET row_security = off;
 
 CREATE SCHEMA IF NOT EXISTS public;
 
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+
 
 --
 -- TOC entry 3722 (class 0 OID 0)
