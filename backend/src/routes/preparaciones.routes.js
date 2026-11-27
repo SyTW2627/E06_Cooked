@@ -15,10 +15,6 @@ import {
   abandonarPreparacion,
   eliminarPreparacion,
   listarHistorialPreparaciones,
-  finalizarPreparacion,
-  abandonarPreparacion,
-  eliminarPreparacion,
-  listarHistorialPreparaciones,
 } from '../services/preparaciones.service.js';
 
 const router = Router();
