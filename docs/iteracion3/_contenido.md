@@ -385,5 +385,3 @@ La tercera iteración incorporó el sistema recomendador a Cooked, conectando la
 También se completaron tareas de edición de recetas y pruebas automatizadas. El cierre de Jira recoge 18 tareas finalizadas y 15 puntos de historia, repartidos en 5 puntos por integrante.
 
 El siguiente trabajo funcional se orienta a la despensa, la planificación y la cocina guiada. Estas funcionalidades se mencionan como continuación del proyecto y no como resultados de esta iteración. La tarea de notificaciones retirada en el sprint anterior debe revisarse en el backlog, sin considerarla resuelta a partir de estas evidencias.
-
-Antes de entregar este borrador queda completar la documentación del algoritmo, adjuntar las capturas funcionales y las salidas de pruebas de la iteración y validar las incidencias con el equipo.
