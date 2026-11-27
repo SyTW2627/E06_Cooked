@@ -36,6 +36,10 @@ vi.mock('../../src/services/preparaciones.service.js', () => ({
   listarPreparacionesPendientes: vi.fn(),
   pausarPreparacion: simulados.pausar,
   reanudarPreparacion: simulados.reanudar,
+  finalizarPreparacion: simulados.finalizarPreparacion,
+  abandonarPreparacion: simulados.abandonarPreparacion,
+  eliminarPreparacion: simulados.eliminarPreparacion,
+  listarHistorialPreparaciones: simulados.listarHistorialPreparaciones,
 }));
 
 await import('../../src/routes/preparaciones.routes.js');

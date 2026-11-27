@@ -340,3 +340,30 @@
     margin-top: 0;
   }
 }
+
+.cocina__acciones-cierre {
+  margin: 16px 0 24px;
+}
+
+.cocina .cocina__acciones button.cocina__boton-peligro {
+  background: transparent;
+  border: 1px solid #a02339;
+  color: #a02339;
+
+  &:hover:not(:disabled) {
+    background: #fbecef;
+  }
+}
+
+.cocina__historial {
+  margin-top: 24px;
+}
+
+.cocina__paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 20px;
+}

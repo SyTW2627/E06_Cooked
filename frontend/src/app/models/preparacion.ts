@@ -52,3 +52,24 @@ export interface ResumenPreparacion {
   total_pasos: number;
   pasos_completados: number;
 }
+
+export interface ResumenHistorialPreparacion {
+  id: number;
+  receta_id: number | null;
+  titulo: string;
+  raciones: number;
+  estado: 'finalizada' | 'abandonada';
+  paso_actual: number;
+  actualizado_en: string;
+  finalizado_en: string | null;
+  abandonado_en: string | null;
+  total_pasos: number;
+  pasos_completados: number;
+}
+
+export interface RespuestaHistorialPreparaciones {
+  preparaciones: ResumenHistorialPreparacion[];
+  total: number;
+  pagina: number;
+  limite: number;
+}

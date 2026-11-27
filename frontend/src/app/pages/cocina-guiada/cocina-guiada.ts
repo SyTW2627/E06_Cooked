@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Navbar } from '../../components/navbar/navbar';
 import { ImagenPaso } from '../../components/imagen-paso/imagen-paso';
 import { TemporizadorPaso } from '../../components/temporizador-paso/temporizador-paso';
-import { Preparacion, ResumenPreparacion} from '../../models/preparacion';
+import { Preparacion, ResumenPreparacion,  ResumenHistorialPreparacion, RespuestaHistorialPreparaciones,} from '../../models/preparacion';
 import { Receta } from '../../models/receta';
 import { PreparacionesService } from '../../services/preparaciones.service';
 import { RecetasService } from '../../services/recetas.service';
@@ -25,6 +25,7 @@ interface VistaCocina {
   receta: Receta | null;
   preparacion: Preparacion | null;
   pendientes: ResumenPreparacion[];
+  historial?: RespuestaHistorialPreparaciones;
 }
 
 @Component({
@@ -51,6 +52,10 @@ export class CocinaGuiada implements OnInit {
   pendientes = signal<ResumenPreparacion[]>([]);
   temporizadorBloqueado = signal(true);
   revisionTemporizador = signal(0);
+
+  historial = signal<ResumenHistorialPreparacion[]>([]);
+  paginaHistorial = signal(1);
+  totalHistorial = signal(0);
 
   ngOnInit(): void {
     this.route.queryParamMap
@@ -91,16 +96,31 @@ export class CocinaGuiada implements OnInit {
           let peticion: Observable<VistaCocina>;
 
           if (identificador === null) {
-            // Entrada directa: muestra todas las preparaciones pendientes.
-            peticion = this.preparacionesService
-              .listarPendientes()
-              .pipe(
-                map(({ preparaciones }) => ({
-                  receta: null,
-                  preparacion: null,
-                  pendientes: preparaciones,
-                }))
-              );
+            const textoPagina =
+              parametros.get('pagina_historial') ?? '1';
+
+            const pagina = Number(textoPagina);
+
+            if (
+              !/^[1-9]\d*$/.test(textoPagina) ||
+              !Number.isSafeInteger(pagina) ||
+              pagina > 1000000
+            ) {
+              this.error.set('La página del historial no es válida.');
+              return of(null);
+            }
+
+            peticion = forkJoin({
+              pendientes: this.preparacionesService.listarPendientes(),
+              historial: this.preparacionesService.listarHistorial(pagina),
+            }).pipe(
+              map(({ pendientes, historial }) => ({
+                receta: null,
+                preparacion: null,
+                pendientes: pendientes.preparaciones,
+                historial,
+              }))
+            );
           } else if (preparacionId !== null) {
             peticion = this.preparacionesService
               .obtener(Number(preparacionId))
@@ -158,7 +178,11 @@ export class CocinaGuiada implements OnInit {
         this.receta.set(vista.receta);
         this.preparacion.set(vista.preparacion);
         this.pendientes.set(vista.pendientes);
-
+        if (vista.historial) {
+          this.historial.set(vista.historial.preparaciones);
+          this.paginaHistorial.set(vista.historial.pagina);
+          this.totalHistorial.set(vista.historial.total);
+        }
         if (vista.preparacion !== null) {
           this.raciones.set(String(vista.preparacion.raciones));
         } else if (vista.receta !== null) {
@@ -446,4 +470,149 @@ export class CocinaGuiada implements OnInit {
         },
       });
   }
+
+  // Devuelve el número total de páginas del historial, considerando 10 preparaciones por página.
+  totalPaginasHistorial(): number {
+    return Math.max(1, Math.ceil(this.totalHistorial() / 10));
+  }
+
+  mostrarFecha(fecha: string | null): string {
+    if (!fecha) return '';
+
+    return new Intl.DateTimeFormat('es-ES', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(fecha));
+  }
+
+  finalizarPreparacion(): void {
+    if (!this.pasosTerminados()) return;
+
+    this.cerrarPreparacion('finalizar');
+  }
+
+  abandonarPreparacion(): void {
+    if (this.guardando()) return;
+
+    const aceptado = window.confirm(
+      '¿Quieres abandonar esta preparación? ' +
+      'Se detendrán sus temporizadores y se conservará en el historial. ' +
+      'No podrás reanudarla, pero podrás empezar otra.'
+    );
+
+    if (aceptado) {
+      this.cerrarPreparacion('abandonar');
+    }
+  }
+
+  private cerrarPreparacion(
+    accion: 'finalizar' | 'abandonar'
+  ): void {
+    const preparacion = this.preparacion();
+
+    if (
+      !preparacion ||
+      this.guardando() ||
+      !['en_curso', 'pausada'].includes(preparacion.estado)
+    ) {
+      return;
+    }
+
+    this.error.set('');
+    this.aviso.set('');
+    this.guardando.set(true);
+
+    const peticion =
+      accion === 'finalizar'
+        ? this.preparacionesService.finalizar(preparacion.id)
+        : this.preparacionesService.abandonar(preparacion.id);
+
+    peticion
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: ({ preparacion: actualizada }) => {
+          this.preparacion.set(actualizada);
+          this.receta.set(null);
+          this.guardando.set(false);
+          this.revisionTemporizador.update(valor => valor + 1);
+
+          this.aviso.set(
+            accion === 'finalizar'
+              ? 'Preparación finalizada y guardada en el historial.'
+              : 'Preparación abandonada. Puedes comenzar otra.'
+          );
+
+          // Permite recargar la preparación cerrada aunque se hubiera
+          // accedido inicialmente con el parámetro de receta.
+          void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { preparacion: actualizada.id },
+            replaceUrl: true,
+          });
+        },
+
+        error: (err: HttpErrorResponse) => {
+          this.guardando.set(false);
+
+          this.error.set(
+            err.status === 401
+              ? 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
+              : err.error?.error ??
+                'No se pudo cerrar la preparación.'
+          );
+        },
+      });
+  }
+
+  eliminarPreparacion(): void {
+    const preparacion = this.preparacion();
+
+    if (
+      !preparacion ||
+      this.guardando() ||
+      !['finalizada', 'abandonada'].includes(preparacion.estado)
+    ) {
+      return;
+    }
+
+    const aceptado = window.confirm(
+      `¿Eliminar definitivamente la preparación «${preparacion.titulo}»? ` +
+      'Se borrarán su progreso y sus imágenes guardadas. ' +
+      'La receta original se conservará.'
+    );
+
+    if (!aceptado) return;
+
+    this.error.set('');
+    this.aviso.set('');
+    this.guardando.set(true);
+
+    this.preparacionesService.eliminar(preparacion.id)
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: () => {
+          this.guardando.set(false);
+          this.preparacion.set(null);
+          this.receta.set(null);
+
+          void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: {},
+            replaceUrl: true,
+          });
+        },
+
+        error: (err: HttpErrorResponse) => {
+          this.guardando.set(false);
+
+          this.error.set(
+            err.status === 401
+              ? 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
+              : err.error?.error ??
+                'No se pudo eliminar la preparación.'
+          );
+        },
+      });
+  }
+
 }

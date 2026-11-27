@@ -11,6 +11,10 @@ import {
   listarPreparacionesPendientes,
   pausarPreparacion,
   reanudarPreparacion,
+  finalizarPreparacion,
+  abandonarPreparacion,
+  eliminarPreparacion,
+  listarHistorialPreparaciones,
 } from '../services/preparaciones.service.js';
 
 const router = Router();
@@ -117,6 +121,44 @@ router.get(
 
       return res.status(200).json({ preparaciones });
     } catch (error) {
+      return next(error);
+    }
+  }
+);
+
+// Obtiene el historial de preparaciones finalizadas o abandonadas de un usuario concreto, paginando los resultados.
+
+router.get(
+  '/historial',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+
+    const textoPagina = req.query.pagina ?? '1';
+
+    if (
+      typeof textoPagina !== 'string' ||
+      !/^[1-9]\d*$/.test(textoPagina) ||
+      !Number.isSafeInteger(Number(textoPagina)) ||
+      Number(textoPagina) > 1000000
+    ) {
+      return res.status(400).json({
+        error: 'La página del historial no es válida.',
+      });
+    }
+
+    try {
+      const resultado = await listarHistorialPreparaciones(
+        req.usuario.id,
+        Number(textoPagina)
+      );
+
+      return res.status(200).json(resultado);
+    } catch (error) {
+      if (error.status === 400) {
+        return res.status(400).json({ error: error.message });
+      }
+
       return next(error);
     }
   }
@@ -369,6 +411,49 @@ registrarCambioEstado(
   '/:id/reanudar',
   reanudarPreparacion,
   'Preparación reanudada.'
+);
+
+// Registra rutas para finalizar o abandonar una preparación pendiente, cambiando su estado y cerrando los temporizadores según corresponda.
+
+registrarCambioEstado(
+  '/:id/finalizar',
+  finalizarPreparacion,
+  'Preparación finalizada y registrada en el historial.'
+);
+
+registrarCambioEstado(
+  '/:id/abandonar',
+  abandonarPreparacion,
+  'Preparación abandonada. Puedes comenzar otra cuando quieras.'
+);
+
+router.delete(
+  '/:id',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    if (!identificadorValido(req.params.id)) {
+      return res.status(400).json({
+        error: 'El identificador de la preparación no es válido.',
+      });
+    }
+
+    try {
+      await eliminarPreparacion(
+        req.usuario.id,
+        Number(req.params.id)
+      );
+
+      return res.status(204).send();
+    } catch (error) {
+      if ([404, 409].includes(error.status)) {
+        return res.status(error.status).json({
+          error: error.message,
+        });
+      }
+
+      return next(error);
+    }
+  }
 );
 
 export default router;

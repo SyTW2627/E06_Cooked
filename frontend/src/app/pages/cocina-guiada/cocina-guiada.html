@@ -55,44 +55,83 @@
         </a>
       }
     </header>
+
+    <!-- Controles de la preparación -->
     @if (p.estado === 'en_curso' || p.estado === 'pausada') {
       <section
         class="cocina__tarjeta cocina__control-preparacion"
-        aria-label="Guardar y recuperar el progreso"
+        aria-label="Gestionar preparación"
       >
-        @if (p.estado === 'en_curso') {
-          <p class="cocina__ayuda">
-            El progreso se guarda al completar cada paso.
-            Puedes pausar la preparación para continuar después.
-          </p>
+        <p class="cocina__ayuda">
+          {{
+            p.estado === 'pausada'
+              ? 'Tu preparación está pausada y el progreso está guardado.'
+              : 'El progreso se guarda al completar cada paso.'
+          }}
+        </p>
 
-          <div class="cocina__acciones">
+        <div class="cocina__acciones">
+          @if (p.estado === 'en_curso') {
             <button
               type="button"
               [disabled]="guardando()"
               (click)="pausarPreparacion()"
             >
-              {{ guardando() ? 'Guardando…' : 'Pausar preparación' }}
+              Pausar preparación
             </button>
-          </div>
-        } @else {
-          <p class="cocina__ayuda">
-            Tu preparación está pausada y el progreso está guardado.
-            Al continuar se reanudarán las cuentas que estaban en marcha.
-          </p>
-
-          <div class="cocina__acciones">
+          } @else {
             <button
               type="button"
               [disabled]="guardando()"
               (click)="reanudarPreparacion()"
             >
-              {{ guardando() ? 'Guardando…' : 'Continuar preparación' }}
+              Continuar preparación
             </button>
-          </div>
-        }
+          }
+
+          @if (pasosTerminados()) {
+            <button
+              type="button"
+              [disabled]="guardando()"
+              (click)="finalizarPreparacion()"
+            >
+              Finalizar preparación
+            </button>
+          }
+
+          <button
+            type="button"
+            class="cocina__boton-peligro"
+            [disabled]="guardando()"
+            (click)="abandonarPreparacion()"
+          >
+            Abandonar preparación
+          </button>
+        </div>
       </section>
+    } @else {
+      <div class="cocina__acciones cocina__acciones-cierre">
+        <button
+          type="button"
+          class="cocina__boton-peligro"
+          [disabled]="guardando()"
+          (click)="eliminarPreparacion()"
+        >
+          Eliminar del historial
+        </button>
+
+        @if (p.receta_id !== null) {
+          <a
+            [routerLink]="[]"
+            [queryParams]="{ receta: p.receta_id }"
+          >
+            Cocinar esta receta de nuevo
+          </a>
+        }
+      </div>
     }
+
+    <!-- Ajustar raciones -->
     @if (p.estado === 'en_curso' || p.estado === 'pausada') {
       <form
         class="cocina__raciones"
@@ -127,7 +166,7 @@
     }
 
     <div class="cocina__columnas">
-      <!-- Izquierda: ingredientes y navegación -->
+      <!-- Ingredientes y navegación entre pasos -->
       <div class="cocina__lateral">
         <section class="cocina__tarjeta">
           <h2>Ingredientes</h2>
@@ -181,6 +220,11 @@
                       Paso {{ paso.numero }} ·
                       @if (paso.completado_en !== null) {
                         ✓ Completado
+                      } @else if (
+                        p.estado === 'finalizada' ||
+                        p.estado === 'abandonada'
+                      ) {
+                        No completado
                       } @else if (paso.numero === p.paso_actual) {
                         Actual
                       } @else {
@@ -195,15 +239,28 @@
         </section>
       </div>
 
-      <!-- Derecha: un único paso seleccionado -->
+      <!-- Paso seleccionado -->
       <section class="cocina__tarjeta">
         @if (pasoSeleccionado(); as seleccionado) {
           <h2>Paso {{ seleccionado.numero }}</h2>
 
           @if (seleccionado.completado_en !== null) {
             <p class="cocina__etiqueta">✓ Paso completado</p>
+          } @else if (
+            p.estado === 'finalizada' ||
+            p.estado === 'abandonada'
+          ) {
+            <p class="cocina__ayuda">
+              Paso no completado en esta preparación.
+            </p>
           } @else if (seleccionado.numero === p.paso_actual) {
-            <p class="cocina__etiqueta">Estás realizando este paso</p>
+            <p class="cocina__etiqueta">
+              {{
+                p.estado === 'pausada'
+                  ? 'La preparación está pausada en este paso'
+                  : 'Estás realizando este paso'
+              }}
+            </p>
           } @else {
             <p class="cocina__ayuda">
               Vista previa. Para realizar este paso,
@@ -237,7 +294,6 @@
             />
           }
 
-
           <div class="cocina__acciones">
             @if (
               seleccionado.numero === p.paso_actual &&
@@ -262,7 +318,10 @@
               </button>
             }
 
-            @if (seleccionado.numero !== p.paso_actual) {
+            @if (
+              seleccionado.numero !== p.paso_actual &&
+              (p.estado === 'en_curso' || p.estado === 'pausada')
+            ) {
               <button
                 type="button"
                 [disabled]="guardando()"
@@ -282,6 +341,7 @@
       </section>
     </div>
   } @else if (receta(); as r) {
+    <!-- Antes de iniciar una preparación -->
     <section class="cocina__tarjeta">
       <p class="cocina__etiqueta">Antes de comenzar</p>
       <h2>{{ r.titulo }}</h2>
@@ -345,6 +405,7 @@
       </div>
     </section>
   } @else if (!error()) {
+    <!-- Preparaciones pendientes -->
     <section class="cocina__tarjeta">
       <h2>Mis preparaciones pendientes</h2>
 
@@ -399,6 +460,96 @@
           Explorar recetas para cocinar
         </a>
       </p>
+    </section>
+
+    <!-- Historial de preparaciones -->
+    <section class="cocina__tarjeta cocina__historial">
+      <h2>Historial de preparaciones</h2>
+
+      @if (historial().length > 0) {
+        <ul class="cocina__pendientes">
+          @for (registro of historial(); track registro.id) {
+            <li>
+              <div>
+                <h3>{{ registro.titulo }}</h3>
+
+                <p>
+                  {{
+                    registro.estado === 'finalizada'
+                      ? 'Finalizada'
+                      : 'Abandonada'
+                  }}
+                  · {{ registro.raciones }}
+                  {{ registro.raciones === 1 ? 'ración' : 'raciones' }}
+                </p>
+
+                <p class="cocina__ayuda">
+                  {{ registro.pasos_completados }} de
+                  {{ registro.total_pasos }} pasos completados
+                </p>
+
+                <p class="cocina__ayuda">
+                  {{
+                    mostrarFecha(
+                      registro.finalizado_en ?? registro.abandonado_en
+                    )
+                  }}
+                </p>
+              </div>
+
+              <a
+                class="cocina__continuar"
+                [routerLink]="[]"
+                [queryParams]="{ preparacion: registro.id }"
+              >
+                Ver preparación
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        @if (totalHistorial() === 0) {
+          <p>
+            Aquí aparecerán las preparaciones que finalices o abandones.
+          </p>
+        } @else {
+          <p>No hay preparaciones en esta página del historial.</p>
+        }
+      }
+
+      @if (totalHistorial() > 0) {
+        <nav
+          class="cocina__paginacion"
+          aria-label="Páginas del historial"
+        >
+          @if (paginaHistorial() > 1) {
+            <a
+              [routerLink]="[]"
+              [queryParams]="{
+                pagina_historial: paginaHistorial() - 1
+              }"
+            >
+              ← Anterior
+            </a>
+          }
+
+          <span>
+            Página {{ paginaHistorial() }} de
+            {{ totalPaginasHistorial() }}
+          </span>
+
+          @if (paginaHistorial() < totalPaginasHistorial()) {
+            <a
+              [routerLink]="[]"
+              [queryParams]="{
+                pagina_historial: paginaHistorial() + 1
+              }"
+            >
+              Siguiente →
+            </a>
+          }
+        </nav>
+      }
     </section>
   }
 </main>

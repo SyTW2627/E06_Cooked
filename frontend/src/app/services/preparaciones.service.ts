@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   RespuestaPreparacion,
   ResumenPreparacion,
+  RespuestaHistorialPreparaciones,
 } from '../models/preparacion';
 
 @Injectable({ providedIn: 'root' })
@@ -116,4 +117,41 @@ export class PreparacionesService {
       this.opciones()
     );
   }
+
+  // Finaliza una preparación.
+  finalizar(id: number): Observable<RespuestaPreparacion> {
+    return this.http.patch<RespuestaPreparacion>(
+      `/api/preparaciones/${id}/finalizar`,
+      {},
+      this.opciones()
+    );
+  }
+
+  abandonar(id: number): Observable<RespuestaPreparacion> {
+    return this.http.patch<RespuestaPreparacion>(
+      `/api/preparaciones/${id}/abandonar`,
+      {},
+      this.opciones()
+    );
+  }
+
+  eliminar(id: number): Observable<void> {
+    return this.http.delete<void>(
+      `/api/preparaciones/${id}`,
+      this.opciones()
+    );
+  }
+
+  listarHistorial(
+    pagina = 1
+  ): Observable<RespuestaHistorialPreparaciones> {
+    return this.http.get<RespuestaHistorialPreparaciones>(
+      '/api/preparaciones/historial',
+      {
+        ...this.opciones(),
+        params: { pagina },
+      }
+    );
+  }
+
 }
