@@ -38,3 +38,18 @@ export interface MenuGuardar {
 export interface Propuesta extends RecetaPlato {
   aprovecha_despensa: boolean;
 }
+
+// Una línea de la lista de la compra
+export interface ItemLista {
+  id: number;
+  ingrediente_id: number;
+  nombre: string;
+  cantidad: number | null;
+  unidad: string | null;
+  comprado: boolean;
+}
+
+export interface ListaCompra {
+  fecha_inicio: string;
+  items: ItemLista[];
+}

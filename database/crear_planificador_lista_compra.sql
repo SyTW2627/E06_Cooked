@@ -30,4 +30,10 @@ CREATE TABLE public.lista_compra(
     UNIQUE (menu_id, ingrediente_id, unidad)
 );
 
+ALTER TABLE public.lista_compra
+    ALTER COLUMN cantidad DROP NOT NULL,
+    ALTER COLUMN unidad DROP NOT NULL,
+    ADD CONSTRAINT ck_lista_compra_cantidad CHECK (cantidad > 0),
+    ADD CONSTRAINT ck_lista_compra_cantidad_unidad CHECK ((cantidad IS NULL) = (unidad IS NULL));
+
 COMMIT;

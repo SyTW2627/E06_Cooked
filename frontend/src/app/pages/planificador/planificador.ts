@@ -2,7 +2,7 @@ import { Component, HostListener, OnInit, computed, inject, signal } from '@angu
 import { Navbar } from '../../components/navbar/navbar';
 import { SelectorReceta } from '../../components/selector-receta/selector-receta';
 import { RecetaResumen } from '../../models/catalogo';
-import { Franja, Menu, PlatoMenu, Propuesta, RecetaPlato } from '../../models/planificador';
+import { Franja, Menu, PlatoMenu, Propuesta, RecetaPlato, ItemLista } from '../../models/planificador';
 import { PlanificadorService } from '../../services/planificador.service';
 
 @Component({
@@ -40,6 +40,16 @@ export class Planificador implements OnInit {
   cargandoPropuestas = signal(false);
   private peticionPropuestas = 0;
 
+  // Lista de la compra
+  lista = signal<ItemLista[]>([]);
+  usarDespensa = signal(true);
+  generandoLista = signal(false);
+  listaGenerada = signal(false);
+  listaDesactualizada = signal(false);
+  errorLista = signal('');
+  verTodo = signal(false);
+  private peticionLista = 0;
+
   // El índice + 1 coincide con el número de día que guardamos (1 = lunes)
   dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   franjas: Franja[] = ['comida', 'cena'];
@@ -73,6 +83,11 @@ export class Planificador implements OnInit {
     return libres;
   });
 
+  // La vista previa enseña los primeros ingredientes; «Ver lista completa» los muestra todos
+  itemsVisibles = computed(() =>
+    this.verTodo() ? this.lista() : this.lista().slice(0, 6)
+  );
+
   ngOnInit(): void {
     this.fechaInicio.set(this.lunesDe(new Date()));
     this.cargarMenu();
@@ -103,7 +118,8 @@ export class Planificador implements OnInit {
     });
   }
 
-  guardar(): void {
+    // `despues` se ejecuta solo si el guardado ha ido bien
+  guardar(despues?: () => void): void {
     const fecha = this.fechaInicio();
 
     this.guardando.set(true);
@@ -121,11 +137,12 @@ export class Planificador implements OnInit {
       })
       .subscribe({
         next: (menu) => {
-          if (fecha === this.fechaInicio()) {
-            this.aplicarMenu(menu);
-            this.mensaje.set('Menú guardado');
-          }
           this.guardando.set(false);
+          if (fecha !== this.fechaInicio()) return;
+
+          this.aplicarMenu(menu);
+          this.mensaje.set('Menú guardado');
+          despues?.();
         },
         error: () => {
           this.errorGuardado.set('No se pudo guardar el menú');
@@ -349,6 +366,74 @@ export class Planificador implements OnInit {
     this.ponerPlato(libre.dia, libre.franja, propuesta);
     this.marcarCambio();
     this.refrescarPropuestas();
+  }
+  
+  // ---------- Lista de la compra ----------
+
+  // Lee la lista ya guardada de la semana
+  cargarLista(): void {
+    const fecha = this.fechaInicio();
+    const peticion = ++this.peticionLista;
+
+    this.planificadorService.obtenerLista(fecha).subscribe({
+      next: (lista) => {
+        if (peticion !== this.peticionLista || fecha !== this.fechaInicio()) return;
+
+        this.lista.set(lista.items);
+        if (lista.items.length > 0) this.listaGenerada.set(true);
+      },
+      error: () => {
+        if (peticion !== this.peticionLista || fecha !== this.fechaInicio()) return;
+        this.lista.set([]);
+      },
+    });
+  }
+
+  // «Generar lista de la compra»: la lista sale del menú guardado,
+  // así que si hay cambios sin guardar se guardan antes
+  generarLista(): void {
+    if (this.totalPlatos() === 0 || this.generandoLista()) return;
+
+    if (this.hayCambios()) {
+      this.guardar(() => this.pedirLista());
+      return;
+    }
+
+    this.pedirLista();
+  }
+
+  private pedirLista(): void {
+    const fecha = this.fechaInicio();
+    const peticion = ++this.peticionLista;
+
+    this.generandoLista.set(true);
+    this.errorLista.set('');
+
+    this.planificadorService.generarLista(fecha, this.usarDespensa()).subscribe({
+      next: (lista) => {
+        this.generandoLista.set(false);
+        if (peticion !== this.peticionLista || fecha !== this.fechaInicio()) return;
+
+        this.lista.set(lista.items);
+        this.listaGenerada.set(true);
+        this.listaDesactualizada.set(false);
+        this.verTodo.set(false);
+      },
+      error: () => {
+        this.generandoLista.set(false);
+        this.errorLista.set('No se pudo generar la lista de la compra');
+      },
+    });
+  }
+
+  // «200 g», «2 lomos»... y «Al gusto» cuando la receta no indica cantidad
+  textoCantidad(item: ItemLista): string {
+    if (item.cantidad === null) return 'Al gusto';
+
+    const numero = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(
+      item.cantidad
+    );
+    return item.unidad ? `${numero} ${item.unidad}` : numero;
   }
 
   // ---------- Fechas (siempre en hora local, formato 'AAAA-MM-DD') ----------

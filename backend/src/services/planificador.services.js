@@ -1,6 +1,7 @@
 import { pool } from '../db.js';
-import { recetasQueAprovechanDespensa } from '../services/disponibilidad.service.js';
+import { recetasQueAprovechanDespensa, cargarDespensa, cargarRecetas } from '../services/disponibilidad.service.js';
 import { obtenerRecomendaciones } from './recomendaciones.service.js';
+import { sumar, cantidadQueFalta } from './unidades.service.js';
 
 // Comprueba que el texto sea una fecha real y caiga en Lunes.
 export function validarFechaInicio(texto) {
@@ -163,4 +164,161 @@ export async function obtenerPropuestas(
     }
 
   return propuestas;
+}
+
+const aDosDecimales = (numero) => Math.round(numero * 100) / 100;
+
+// Calcula la lista de la compra de un menú ya guardado (sin escribir nada)
+async function calcularListaCompra(usuarioId, fechaInicio, usarDespensa) {
+    const menuResultado = await pool.query(
+        `SELECT id, num_personas
+         FROM public.menu
+         WHERE usuario_id = $1 AND fecha_inicio = $2`,
+        [usuarioId, fechaInicio]
+    );
+
+    const menu = menuResultado.rows[0];
+    if (!menu) return null;
+
+    const platos = await pool.query(
+        `SELECT receta_id FROM public.menu_plato WHERE menu_id = $1`,
+        [menu.id]
+    );
+
+    if (platos.rows.length === 0) return { menuId: menu.id, items: [] };
+
+    const idsRecetas = [...new Set(platos.rows.map((fila) => Number(fila.receta_id)))];
+    const recetas = await cargarRecetas(idsRecetas);
+    const recetaPorId = new Map(recetas.map((receta) => [receta.id, receta]));
+
+    // 1. Sumar los ingredientes de todos los platos.
+    //    Una receta repetida en la semana cuenta cada vez que aparece.
+    const porIngrediente = new Map();
+
+    for (const fila of platos.rows) {
+        const receta = recetaPorId.get(Number(fila.receta_id));
+        if (!receta) continue;
+
+        // Ajuste a las personas del menú: 2 personas con una receta de 4 raciones = la mitad
+        const factor = receta.raciones > 0 ? menu.num_personas / receta.raciones : 1;
+
+        for (const ing of receta.ingredientes) {
+            let entrada = porIngrediente.get(ing.ingredienteId);
+            if (!entrada) {
+                entrada = { nombre: ing.nombre, lineas: [], sinCantidad: false };
+                porIngrediente.set(ing.ingredienteId, entrada);
+            }
+
+            if (ing.cantidad === null) {
+                entrada.sinCantidad = true;
+                continue;
+            }
+
+            const necesario = { cantidad: ing.cantidad * factor, unidad: ing.unidad };
+
+            // Se suma a una línea con unidad compatible (g con kg...).
+            // Si no la hay (g con unidades), queda como línea aparte.
+            let sumada = false;
+            for (let i = 0; i < entrada.lineas.length; i++) {
+                const total = sumar(entrada.lineas[i], necesario);
+                if (total !== null) {
+                    entrada.lineas[i] = total;
+                    sumada = true;
+                    break;
+                }
+            }
+            if (!sumada) entrada.lineas.push(necesario);
+        }
+    }
+
+    // 2. Descontar la despensa una sola vez, sobre el total de cada ingrediente
+    const despensa = usarDespensa ? await cargarDespensa(usuarioId) : new Map();
+    const items = [];
+
+    for (const [ingredienteId, entrada] of porIngrediente) {
+        const enDespensa = usarDespensa ? despensa.get(ingredienteId) : undefined;
+
+        for (const linea of entrada.lineas) {
+            const falta = cantidadQueFalta(linea, enDespensa);
+            if (falta === null || !(falta.cantidad > 0)) continue; // la despensa lo cubre
+
+            items.push({
+                ingredienteId,
+                nombre: entrada.nombre,
+                cantidad: aDosDecimales(falta.cantidad),
+                unidad: falta.unidad,
+            });
+        }
+
+        // Ingredientes sin cantidad conocida: una sola línea, y solo si no hay otras
+        // y la despensa no lo tiene
+        if (
+            entrada.lineas.length === 0 &&
+            entrada.sinCantidad &&
+            enDespensa === undefined
+        ) {
+            items.push({ ingredienteId, nombre: entrada.nombre, cantidad: null, unidad: null });
+        }
+    }
+
+    return { menuId: menu.id, items };
+}
+
+// Calcula la lista, la guarda (sustituye a la anterior) y la devuelve
+export async function generarListaCompra(usuarioId, fechaInicio, usarDespensa) {
+    const calculo = await calcularListaCompra(usuarioId, fechaInicio, usarDespensa);
+    if (calculo === null) return null;
+
+    const client = await pool.connect();
+
+    try {
+        await client.query('BEGIN');
+
+        await client.query(
+            `DELETE FROM public.lista_compra WHERE menu_id = $1`,
+            [calculo.menuId]
+        );
+
+        for (const item of calculo.items) {
+            await client.query(
+                `INSERT INTO public.lista_compra (menu_id, ingrediente_id, cantidad, unidad)
+                 VALUES ($1, $2, $3, $4)`,
+                [calculo.menuId, item.ingredienteId, item.cantidad, item.unidad]
+            );
+        }
+
+        await client.query('COMMIT');
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+
+    return obtenerListaCompra(usuarioId, fechaInicio);
+}
+
+// Lee la lista guardada de una semana
+export async function obtenerListaCompra(usuarioId, fechaInicio) {
+    const resultado = await pool.query(
+        `SELECT lc.id, lc.ingrediente_id, i.nombre, lc.cantidad, lc.unidad, lc.comprado
+         FROM public.lista_compra lc
+         JOIN public.menu m ON m.id = lc.menu_id
+         JOIN public.ingredientes i ON i.id = lc.ingrediente_id
+         WHERE m.usuario_id = $1 AND m.fecha_inicio = $2
+         ORDER BY lc.comprado, i.nombre`,
+        [usuarioId, fechaInicio]
+    );
+
+    return {
+        fecha_inicio: fechaInicio,
+        items: resultado.rows.map((fila) => ({
+            id: fila.id,
+            ingrediente_id: Number(fila.ingrediente_id),
+            nombre: fila.nombre,
+            cantidad: fila.cantidad === null ? null : Number(fila.cantidad),
+            unidad: fila.unidad,
+            comprado: fila.comprado,
+        })),
+    };
 }
