@@ -2,7 +2,7 @@ import { Component, HostListener, OnInit, computed, inject, signal } from '@angu
 import { Navbar } from '../../components/navbar/navbar';
 import { SelectorReceta } from '../../components/selector-receta/selector-receta';
 import { RecetaResumen } from '../../models/catalogo';
-import { Franja, Menu, PlatoMenu, Propuesta, RecetaPlato } from '../../models/planificador';
+import { Franja, Menu, PlatoMenu, Propuesta, RecetaPlato, ItemLista } from '../../models/planificador';
 import { PlanificadorService } from '../../services/planificador.service';
 
 @Component({
@@ -40,6 +40,17 @@ export class Planificador implements OnInit {
   cargandoPropuestas = signal(false);
   private peticionPropuestas = 0;
 
+  // Lista de la compra
+  lista = signal<ItemLista[]>([]);
+  usarDespensa = signal(true);
+  generandoLista = signal(false);
+  listaGenerada = signal(false);
+  listaDesactualizada = signal(false);
+  errorLista = signal('');
+  verTodo = signal(false);
+  private peticionLista = 0;
+  editandoId = signal<number | null>(null);
+
   // El índice + 1 coincide con el número de día que guardamos (1 = lunes)
   dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   franjas: Franja[] = ['comida', 'cena'];
@@ -73,6 +84,11 @@ export class Planificador implements OnInit {
     return libres;
   });
 
+  // La vista previa enseña los primeros ingredientes; «Ver lista completa» los muestra todos
+  itemsVisibles = computed(() =>
+    this.verTodo() ? this.lista() : this.lista().slice(0, 6)
+  );
+
   ngOnInit(): void {
     this.fechaInicio.set(this.lunesDe(new Date()));
     this.cargarMenu();
@@ -103,7 +119,8 @@ export class Planificador implements OnInit {
     });
   }
 
-  guardar(): void {
+    // `despues` se ejecuta solo si el guardado ha ido bien
+  guardar(despues?: () => void): void {
     const fecha = this.fechaInicio();
 
     this.guardando.set(true);
@@ -121,11 +138,12 @@ export class Planificador implements OnInit {
       })
       .subscribe({
         next: (menu) => {
-          if (fecha === this.fechaInicio()) {
-            this.aplicarMenu(menu);
-            this.mensaje.set('Menú guardado');
-          }
           this.guardando.set(false);
+          if (fecha !== this.fechaInicio()) return;
+
+          this.aplicarMenu(menu);
+          this.mensaje.set('Menú guardado');
+          despues?.();
         },
         error: () => {
           this.errorGuardado.set('No se pudo guardar el menú');
@@ -349,6 +367,173 @@ export class Planificador implements OnInit {
     this.ponerPlato(libre.dia, libre.franja, propuesta);
     this.marcarCambio();
     this.refrescarPropuestas();
+  }
+  
+  // ---------- Lista de la compra ----------
+
+  // Lee la lista ya guardada de la semana
+  cargarLista(): void {
+    const fecha = this.fechaInicio();
+    const peticion = ++this.peticionLista;
+
+    this.planificadorService.obtenerLista(fecha).subscribe({
+      next: (lista) => {
+        if (peticion !== this.peticionLista || fecha !== this.fechaInicio()) return;
+
+        this.lista.set(lista.items);
+        if (lista.items.length > 0) this.listaGenerada.set(true);
+      },
+      error: () => {
+        if (peticion !== this.peticionLista || fecha !== this.fechaInicio()) return;
+        this.lista.set([]);
+      },
+    });
+  }
+
+  // «Generar lista de la compra»: la lista sale del menú guardado,
+  // así que si hay cambios sin guardar se guardan antes
+  generarLista(): void {
+    if (this.totalPlatos() === 0 || this.generandoLista()) return;
+
+    if (
+      this.lista().some((item) => item.comprado) &&
+      !window.confirm('Al generar la lista de nuevo se perderán las marcas de «comprado». ¿Continuar?')
+    ) {
+      return;
+    }
+    
+    if (this.hayCambios()) {
+      this.guardar(() => this.pedirLista());
+      return;
+    }
+
+    this.pedirLista();
+  }
+
+  private pedirLista(): void {
+    const fecha = this.fechaInicio();
+    const peticion = ++this.peticionLista;
+
+    this.generandoLista.set(true);
+    this.errorLista.set('');
+
+    this.planificadorService.generarLista(fecha, this.usarDespensa()).subscribe({
+      next: (lista) => {
+        this.generandoLista.set(false);
+        if (peticion !== this.peticionLista || fecha !== this.fechaInicio()) return;
+
+        this.lista.set(lista.items);
+        this.listaGenerada.set(true);
+        this.listaDesactualizada.set(false);
+        this.verTodo.set(false);
+      },
+      error: () => {
+        this.generandoLista.set(false);
+        this.errorLista.set('No se pudo generar la lista de la compra');
+      },
+    });
+  }
+
+  // «200 g», «2 lomos»... y «Al gusto» cuando la receta no indica cantidad
+  textoCantidad(item: ItemLista): string {
+    if (item.cantidad === null) return 'Al gusto';
+
+    const numero = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(
+      item.cantidad
+    );
+    return item.unidad ? `${numero} ${item.unidad}` : numero;
+  }
+
+  // Marca o desmarca como comprado. Se actualiza al instante y se revierte si falla
+  alternarComprado(item: ItemLista): void {
+    const fecha = this.fechaInicio();
+    const nuevo = !item.comprado;
+
+    this.errorLista.set('');
+    this.cambiarItemLocal(item.id, { comprado: nuevo });
+
+    this.planificadorService.actualizarItem(fecha, item.id, { comprado: nuevo }).subscribe({
+      next: (lista) => {
+        if (fecha !== this.fechaInicio()) return;
+        this.lista.set(lista.items); // el servidor manda los comprados al final
+      },
+      error: () => {
+        if (fecha !== this.fechaInicio()) return;
+        this.cambiarItemLocal(item.id, { comprado: !nuevo });
+        this.errorLista.set('No se pudo actualizar el producto');
+      },
+    });
+  }
+
+  private cambiarItemLocal(id: number, cambios: Partial<ItemLista>): void {
+    this.lista.update((items) =>
+      items.map((item) => (item.id === id ? { ...item, ...cambios } : item))
+    );
+  }
+
+  editarCantidad(item: ItemLista): void {
+    if (item.cantidad !== null) this.editandoId.set(item.id);
+  }
+
+  guardarCantidad(item: ItemLista, texto: string): void {
+    // Enter y la pérdida de foco pueden llegar seguidos: solo vale la primera
+    if (this.editandoId() !== item.id) return;
+    this.editandoId.set(null);
+
+    const cantidad = Number(texto.replace(',', '.'));
+    if (!Number.isFinite(cantidad) || cantidad <= 0 || cantidad > 99999999) return;
+    if (cantidad === item.cantidad) return;
+
+    const fecha = this.fechaInicio();
+    this.errorLista.set('');
+
+    this.planificadorService.actualizarItem(fecha, item.id, { cantidad }).subscribe({
+      next: (lista) => {
+        if (fecha !== this.fechaInicio()) return;
+        this.lista.set(lista.items);
+      },
+      error: () => this.errorLista.set('No se pudo cambiar la cantidad'),
+    });
+  }
+
+  quitarItem(item: ItemLista): void {
+    const fecha = this.fechaInicio();
+    this.errorLista.set('');
+
+    this.planificadorService.quitarItem(fecha, item.id).subscribe({
+      next: (lista) => {
+        if (fecha !== this.fechaInicio()) return;
+        this.lista.set(lista.items);
+      },
+      error: () => this.errorLista.set('No se pudo quitar el producto'),
+    });
+  }
+
+  // Descarga la lista de la semana como archivo de texto
+  descargarLista(): void {
+    const items = this.lista();
+    if (items.length === 0) return;
+
+    const lineas = items.map((item) => {
+      const marca = item.comprado ? '[x]' : '[ ]';
+      return `${marca} ${item.nombre} - ${this.textoCantidad(item)}`;
+    });
+
+    const texto = [
+      `Lista de la compra - semana del ${this.rangoSemana()}`,
+      '',
+      ...lineas,
+    ].join('\n');
+
+    const blob = new Blob([texto], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `lista-compra-${this.fechaInicio()}.txt`;
+    enlace.click();
+
+    URL.revokeObjectURL(url);
   }
 
   // ---------- Fechas (siempre en hora local, formato 'AAAA-MM-DD') ----------

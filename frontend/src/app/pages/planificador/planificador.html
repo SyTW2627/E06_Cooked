@@ -40,122 +40,238 @@
     <p class="pendiente">Tienes cambios sin guardar.</p>
   }
 
-  <section class="tarjeta-semana">
-    <div class="controles">
-      <h2 class="titulo-tarjeta">Menú semanal</h2>
+  <div class="contenido">
+    <div class="principal">
+      <section class="tarjeta-semana">
+        <div class="controles">
+          <h2 class="titulo-tarjeta">Menú semanal</h2>
 
-      <div class="semana-nav">
-        <button type="button" class="redondo" aria-label="Semana anterior" (click)="cambiarSemana(-7)">‹</button>
-        <span class="rango" [title]="rangoSemana()">
-          {{ esSemanaActual() ? 'Esta semana' : rangoSemana() }}
-        </span>
-        <button type="button" class="redondo" aria-label="Semana siguiente" (click)="cambiarSemana(7)">›</button>
-        @if (!esSemanaActual()) {
-          <button type="button" class="enlace" (click)="irAEstaSemana()">Volver a esta semana</button>
+          <div class="semana-nav">
+            <button type="button" class="redondo" aria-label="Semana anterior" (click)="cambiarSemana(-7)">‹</button>
+            <span class="rango" [title]="rangoSemana()">
+              {{ esSemanaActual() ? 'Esta semana' : rangoSemana() }}
+            </span>
+            <button type="button" class="redondo" aria-label="Semana siguiente" (click)="cambiarSemana(7)">›</button>
+            @if (!esSemanaActual()) {
+              <button type="button" class="enlace" (click)="irAEstaSemana()">Volver a esta semana</button>
+            }
+          </div>
+
+          <label class="despensa">
+            <input type="checkbox" [checked]="priorizarDespensa()" (change)="cambiarDespensa()" />
+            <span class="interruptor" aria-hidden="true"></span>
+            Priorizar mi despensa
+          </label>
+
+          <div class="personas">
+            <button
+              type="button"
+              class="redondo"
+              aria-label="Una persona menos"
+              [disabled]="numPersonas() <= 1"
+              (click)="cambiarPersonas(-1)"
+            >
+              −
+            </button>
+            <span>{{ numPersonas() }} {{ numPersonas() === 1 ? 'persona' : 'personas' }}</span>
+            <button
+              type="button"
+              class="redondo"
+              aria-label="Una persona más"
+              [disabled]="numPersonas() >= 20"
+              (click)="cambiarPersonas(1)"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        @if (cargando()) {
+          <p class="estado">Cargando...</p>
+        } @else if (error()) {
+          <p class="error">{{ error() }}</p>
+        } @else {
+          <div class="rejilla-envoltorio">
+            <div class="rejilla">
+              <!-- Fila de cabecera: hueco para la columna de iconos + los 7 días -->
+              <div></div>
+              @for (nombre of dias; track nombre) {
+                <div class="nombre-dia">{{ nombre }}</div>
+              }
+
+              @for (franja of franjas; track franja) {
+                <div class="etiqueta-franja">
+                    <span class="icono" aria-hidden="true">{{ franja === 'comida' ? '🍽️' : '🌙' }}</span>
+                    <span>{{ franja === 'comida' ? 'Comida' : 'Cena' }}</span>
+                </div>
+
+                @for (nombre of dias; track nombre; let i = $index) {
+                  @if (platoEn(i + 1, franja); as plato) {
+                    <div class="celda tarjeta">
+                      @if (plato.receta.imagen_url) {
+                        <img class="foto" [src]="plato.receta.imagen_url" [alt]="plato.receta.titulo" />
+                      } @else {
+                        <div class="foto sin-foto"></div>
+                      }
+
+                      <strong class="nombre-receta">{{ plato.receta.titulo }}</strong>
+
+                      <div class="pie">
+                        <span class="tiempo">
+                            <span aria-hidden="true">🕒</span>
+                            {{ plato.receta.tiempo_preparacion_min }} min
+                        </span>
+
+                        <button
+                          type="button"
+                          class="mas"
+                          aria-label="Opciones del plato"
+                          (click)="alternarMenu(i + 1, franja); $event.stopPropagation()"
+                        >
+                          ⋯
+                        </button>
+                      </div>
+
+                      @if (esMenuAbierto(i + 1, franja)) {
+                        <div class="opciones">
+                          <button type="button" (click)="abrirSelector(i + 1, franja)">Cambiar receta</button>
+                          <button type="button" (click)="quitarPlato(i + 1, franja)">Quitar</button>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <button type="button" class="celda vacio" (click)="abrirSelector(i + 1, franja)">
+                      <span class="mas-redondo">+</span>
+                      <small>Añadir {{ franja }}</small>
+                    </button>
+                  }
+                }
+              }
+            </div>
+          </div>
+
+          <footer class="pie-tarjeta">
+            <span>Usa «⋯» para cambiar o quitar un plato.</span>
+            <strong>
+              {{ totalPlatos() }} {{ totalPlatos() === 1 ? 'plato planificado' : 'platos planificados' }}
+            </strong>
+          </footer>
         }
-      </div>
-
-      <label class="despensa">
-        <input type="checkbox" [checked]="priorizarDespensa()" (change)="cambiarDespensa()" />
-        <span class="interruptor" aria-hidden="true"></span>
-        Priorizar mi despensa
-      </label>
-
-      <div class="personas">
-        <button
-          type="button"
-          class="redondo"
-          aria-label="Una persona menos"
-          [disabled]="numPersonas() <= 1"
-          (click)="cambiarPersonas(-1)"
-        >
-          −
-        </button>
-        <span>{{ numPersonas() }} {{ numPersonas() === 1 ? 'persona' : 'personas' }}</span>
-        <button
-          type="button"
-          class="redondo"
-          aria-label="Una persona más"
-          [disabled]="numPersonas() >= 20"
-          (click)="cambiarPersonas(1)"
-        >
-          +
-        </button>
-      </div>
+      </section>
     </div>
 
-    @if (cargando()) {
-      <p class="estado">Cargando...</p>
-    } @else if (error()) {
-      <p class="error">{{ error() }}</p>
-    } @else {
-      <div class="rejilla-envoltorio">
-        <div class="rejilla">
-          <!-- Fila de cabecera: hueco para la columna de iconos + los 7 días -->
-          <div></div>
-          @for (nombre of dias; track nombre) {
-            <div class="nombre-dia">{{ nombre }}</div>
-          }
+    <aside class="lista-compra">
+      <h2><span aria-hidden="true">🛒</span> Lista de la compra</h2>
+      <p class="ayuda">Ingredientes que faltan para tu menú.</p>
 
-          @for (franja of franjas; track franja) {
-            <div class="etiqueta-franja">
-                <span class="icono" aria-hidden="true">{{ franja === 'comida' ? '🍽️' : '🌙' }}</span>
-                <span>{{ franja === 'comida' ? 'Comida' : 'Cena' }}</span>
-            </div>
+      <label class="despensa">
+        <input
+          type="checkbox"
+          [checked]="usarDespensa()"
+          (change)="usarDespensa.set(!usarDespensa())"
+        />
+        <span class="interruptor" aria-hidden="true"></span>
+        Usar mi despensa
+      </label>
 
-            @for (nombre of dias; track nombre; let i = $index) {
-              @if (platoEn(i + 1, franja); as plato) {
-                <div class="celda tarjeta">
-                  @if (plato.receta.imagen_url) {
-                    <img class="foto" [src]="plato.receta.imagen_url" [alt]="plato.receta.titulo" />
-                  } @else {
-                    <div class="foto sin-foto"></div>
-                  }
+      @if (errorLista()) {
+        <p class="error">{{ errorLista() }}</p>
+      }
 
-                  <strong class="nombre-receta">{{ plato.receta.titulo }}</strong>
+      @if (lista().length === 0) {
+        <p class="estado">
+          {{ listaGenerada()
+            ? 'Tu despensa cubre todo: no falta nada. 🎉'
+            : 'Aún no has generado la lista de esta semana.' }}
+        </p>
+      } @else {
+        <ul class="items">
+          @for (item of itemsVisibles(); track item.id) {
+            <li [class.comprado]="item.comprado">
+              <input
+                type="checkbox"
+                [checked]="item.comprado"
+                (change)="alternarComprado(item)"
+                [attr.aria-label]="'Marcar ' + item.nombre + ' como comprado'"
+              />
+              <span class="nombre">{{ item.nombre }}</span>
 
-                  <div class="pie">
-                    <span class="tiempo">
-                        <span aria-hidden="true">🕒</span>
-                        {{ plato.receta.tiempo_preparacion_min }} min
-                    </span>
-
-                    <button
-                      type="button"
-                      class="mas"
-                      aria-label="Opciones del plato"
-                      (click)="alternarMenu(i + 1, franja); $event.stopPropagation()"
-                    >
-                      ⋯
-                    </button>
-                  </div>
-
-                  @if (esMenuAbierto(i + 1, franja)) {
-                    <div class="opciones">
-                      <button type="button" (click)="abrirSelector(i + 1, franja)">Cambiar receta</button>
-                      <button type="button" (click)="quitarPlato(i + 1, franja)">Quitar</button>
-                    </div>
-                  }
-                </div>
+              @if (editandoId() === item.id) {
+                <input
+                  #campo
+                  class="campo-cantidad"
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  [value]="item.cantidad"
+                  (keyup.enter)="guardarCantidad(item, campo.value)"
+                  (keyup.escape)="editandoId.set(null)"
+                  (blur)="guardarCantidad(item, campo.value)"
+                />
+                <span class="unidad">{{ item.unidad }}</span>
               } @else {
-                <button type="button" class="celda vacio" (click)="abrirSelector(i + 1, franja)">
-                  <span class="mas-redondo">+</span>
-                  <small>Añadir {{ franja }}</small>
-                </button>
-              }
-            }
-          }
-        </div>
-      </div>
+                <span class="cantidad">{{ textoCantidad(item) }}</span>
 
-      <footer class="pie-tarjeta">
-        <span>Usa «⋯» para cambiar o quitar un plato.</span>
-        <strong>
-          {{ totalPlatos() }} {{ totalPlatos() === 1 ? 'plato planificado' : 'platos planificados' }}
-        </strong>
-      </footer>
-    }
-  </section>
+                @if (item.cantidad !== null) {
+                  <button
+                    type="button"
+                    class="icono-boton"
+                    [attr.aria-label]="'Editar cantidad de ' + item.nombre"
+                    (click)="editarCantidad(item)"
+                  >
+                    ✏️
+                  </button>
+                }
+              }
+
+              <button
+                type="button"
+                class="icono-boton"
+                [attr.aria-label]="'Quitar ' + item.nombre"
+                (click)="quitarItem(item)"
+              >
+                🗑️
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (lista().length > 6) {
+          <button type="button" class="enlace" (click)="verTodo.set(!verTodo())">
+            {{ verTodo() ? 'Ver menos' : 'Ver lista completa →' }}
+          </button>
+        }
+
+        @if (listaDesactualizada()) {
+          <p class="pendiente">Has cambiado el menú: genera la lista de nuevo.</p>
+        }
+      }
+
+      @if (usarDespensa()) {
+        <div class="nota-despensa">
+          <strong>Aprovecha lo que ya tienes</strong>
+          <span>Se agrupan los ingredientes y se descuentan tus existencias.</span>
+        </div>
+      }
+      <button type="button" class="generar" (click)="descargarLista()">
+        ⬇️ Descargar lista
+      </button>
+
+      <button
+        type="button"
+        class="generar"
+        [disabled]="totalPlatos() === 0 || generandoLista() || guardando() || cargando()"
+        (click)="generarLista()"
+      >
+        <span aria-hidden="true">🛒</span>
+        {{ generandoLista() ? 'Generando...' : 'Generar lista de la compra' }}
+      </button>
+
+      @if (hayCambios()) {
+        <small class="aviso-guardar">Se guardará el menú antes de generar la lista.</small>
+      }
+    </aside>
+  </div>
 
     @if (!cargando() && !error()) {
     <section class="completar">

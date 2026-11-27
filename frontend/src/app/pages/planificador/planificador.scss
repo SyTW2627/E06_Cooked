@@ -1,5 +1,5 @@
 .planificador {
-  max-width: 1280px;
+  max-width: 1500px;
   margin: 0 auto;
   padding: 2rem 1.5rem 3rem;
 }
@@ -14,7 +14,7 @@
 
   h1 {
     font-family: 'Playfair Display', Georgia, serif;
-    font-size: clamp(2rem, 4vw, 2.75rem);
+    font-size: clamp(1.75rem, 4vw, 2.75rem);
     color: var(--morado);
     margin: 0;
   }
@@ -125,6 +125,7 @@
 
 .rejilla-envoltorio {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .rejilla {
@@ -144,7 +145,11 @@
   padding: 0.4rem 0;
 }
 
+// La columna de Comida/Cena se queda fija al desplazar la rejilla
 .etiqueta-franja {
+  position: sticky;
+  left: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -191,6 +196,7 @@
   font-size: 0.95rem;
   line-height: 1.2;
   color: var(--morado);
+  overflow-wrap: anywhere;
 }
 
 .pie {
@@ -350,6 +356,7 @@
 
   .interruptor {
     position: relative;
+    flex-shrink: 0;
     width: 38px;
     height: 22px;
     border-radius: 999px;
@@ -405,7 +412,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 0.75rem;
 }
 
@@ -439,11 +446,288 @@
       font-family: 'Playfair Display', Georgia, serif;
       color: var(--morado);
       line-height: 1.2;
+      overflow-wrap: anywhere;
     }
 
     span {
       font-size: 0.8rem;
       color: var(--texto-suave);
     }
+  }
+}
+
+// ---------- Disposición: semana a la izquierda, lista de la compra a la derecha ----------
+
+.contenido {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.principal {
+  min-width: 0;
+}
+
+// ---------- Lista de la compra ----------
+
+.lista-compra {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  background: var(--crema);
+  border: 1px solid var(--borde);
+  border-radius: 20px;
+  padding: 1.25rem;
+
+  h2 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 1.4rem;
+    color: var(--morado);
+    margin: 0;
+  }
+
+  .ayuda {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--texto-suave);
+  }
+}
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--borde);
+
+    .nombre {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .cantidad {
+      font-size: 0.9rem;
+      white-space: nowrap;
+      color: var(--texto-suave);
+    }
+
+    &.comprado .nombre {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+  }
+}
+
+.nota-despensa {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--verde-borde);
+  background: color-mix(in srgb, var(--verde) 35%, var(--blanco));
+  color: var(--verde-oscuro);
+  font-size: 0.85rem;
+}
+
+.generar {
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  border: none;
+  background: var(--morado);
+  color: var(--blanco);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--morado-claro);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.aviso-guardar {
+  color: var(--texto-suave);
+}
+
+.acciones-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+
+  .enlace {
+    padding: 0;
+  }
+}
+
+.icono-boton {
+  border: none;
+  background: none;
+  padding: 0.1rem 0.2rem;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.6;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.campo-cantidad {
+  width: 70px;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: var(--blanco);
+}
+
+.items .unidad {
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+// =====================================================
+// Responsive
+// =====================================================
+
+// Tablet y portátil pequeño: la lista de la compra pasa debajo de la semana
+@media (max-width: 1200px) {
+  .contenido {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Tablet vertical: la columna fija de Comida/Cena gana una sombra al desplazar
+@media (max-width: 900px) {
+  .planificador {
+    padding: 1.5rem 1rem 2.5rem;
+  }
+
+  .etiqueta-franja {
+    box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.2);
+  }
+}
+
+// Móvil
+@media (max-width: 600px) {
+  .planificador {
+    padding: 1rem 0.75rem 2rem;
+  }
+
+  // Botones de la cabecera a todo el ancho, uno al lado del otro
+  .acciones-cabecera {
+    width: 100%;
+  }
+
+  .sugerir,
+  .guardar {
+    flex: 1;
+    justify-content: center;
+    padding: 0.7rem 0.75rem;
+  }
+
+  .tarjeta-semana,
+  .completar,
+  .lista-compra {
+    padding: 1rem;
+    border-radius: 16px;
+  }
+
+  // Controles: el título ocupa su propia línea y el resto se reparte debajo
+  .controles {
+    gap: 0.75rem 1rem;
+  }
+
+  .titulo-tarjeta {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  .semana-nav {
+    flex-wrap: wrap;
+  }
+
+  .rango {
+    min-width: 0;
+  }
+
+  // Rejilla más compacta: columnas de ancho fijo y desplazamiento horizontal
+  .rejilla {
+    grid-template-columns: 60px repeat(7, 112px);
+    min-width: 0;
+    width: max-content;
+  }
+
+  .celda {
+    min-height: 170px;
+  }
+
+  .foto {
+    height: 80px;
+  }
+
+  .nombre-receta {
+    font-size: 0.88rem;
+  }
+
+  .pie-tarjeta {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+// Pantallas táctiles: zonas de pulsación más grandes
+@media (pointer: coarse) {
+  .redondo {
+    width: 40px;
+    height: 40px;
+  }
+
+  .mas {
+    width: 38px;
+    height: 30px;
+  }
+
+  .icono-boton {
+    padding: 0.45rem 0.5rem;
+    font-size: 1rem;
+  }
+
+  .items li {
+    padding: 0.6rem 0;
+  }
+
+  .items input[type='checkbox'] {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .enlace {
+    padding: 0.4rem 0;
+  }
+
+  .opciones button {
+    padding: 0.75rem 0.9rem;
+  }
+}
+
+// Respeta a quien tiene desactivadas las animaciones
+@media (prefers-reduced-motion: reduce) {
+  .despensa .interruptor,
+  .despensa .interruptor::after {
+    transition: none;
   }
 }
