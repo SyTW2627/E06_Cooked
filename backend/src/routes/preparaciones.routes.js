@@ -15,6 +15,10 @@ import {
   abandonarPreparacion,
   eliminarPreparacion,
   listarHistorialPreparaciones,
+  finalizarPreparacion: vi.fn(),
+  abandonarPreparacion: vi.fn(),
+  eliminarPreparacion: vi.fn(),
+  listarHistorialPreparaciones: vi.fn(),
 } from '../services/preparaciones.service.js';
 
 const router = Router();
