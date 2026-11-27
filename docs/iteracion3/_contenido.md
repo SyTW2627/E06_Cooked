@@ -6,7 +6,7 @@ Durante la tercera iteración, del 13 al 20 de noviembre de 2026, el equipo inco
 
 Esta iteración corresponde al **SPRINT 4 de Jira**. La numeración del informe sigue la de las iteraciones de la práctica: el informe anterior, Sprint 2, correspondía al SPRINT 3 de Jira.
 
-El alcance también incluyó la edición de recetas y las pruebas unitarias y de extremo a extremo,  El informe se limita a este periodo.
+El alcance también incluyó la edición de recetas y las pruebas unitarias y de extremo a extremo. El informe se limita a este periodo.
 
 # Análisis, diseño y planificación
 
@@ -20,7 +20,7 @@ Para alcanzar este objetivo se dividió el trabajo en tres bloques relacionados:
 - **Cálculo de recomendaciones:** método por contenido, filtrado colaborativo basado en valoraciones, alternativa sin historial y combinación de resultados con orden y motivos.
 - **Integración y verificación:** formulario de preferencias, pantalla «Recomiéndame», espacios de Inicio y pruebas automatizadas.
 
-La edición de recetas se incluyó como una mejora adicional ya que existian las pruebas y las funciones que recogian las acciones de modificación pero no se habia conectado al front-end de la aplicación.
+La edición de recetas se incluyó como una mejora adicional ya que existían las pruebas y las funciones que recogían las acciones de modificación pero no se había conectado al front-end de la aplicación.
 
 ## Organización del equipo y sprint backlog
 
@@ -68,8 +68,6 @@ El cierre de Jira recoge **18 tareas finalizadas y 15 puntos de historia**, con 
 Todas las tareas de estas tablas figuran como finalizadas en la captura de cierre.
 
 ![Actividades finalizadas del SPRINT 4 de Jira, correspondiente al Sprint 3 de la práctica.](imagenes/actividades-sprint-3.png){#fig-actividades width=100%}
-
-Las capturas aportadas muestran el alcance final. Para afirmar que no hubo cambios durante el sprint sería necesario consultar también el historial de incorporaciones, retiradas y modificaciones de estimaciones de Jira.
 
 # Evolución del modelo de datos
 
@@ -165,7 +163,7 @@ El sistema incorpora tres métodos independientes, que calculan una puntuación 
 
 ## Integración en la interfaz
 
-Se desarrolló la pantalla «Recomiéndame» y se conectó con la API. También se integraron recomendaciones en los espacios acordados de Inicio, reutilizando el resultado calculado por el backend. Al usuario cuando entra a la pantalla principal le aparece una receta del día en base a asus gustos.
+Se desarrolló la pantalla «Recomiéndame» y se conectó con la API. También se integraron recomendaciones en los espacios acordados de Inicio, reutilizando el resultado calculado por el backend. Al usuario cuando entra a la pantalla principal le aparece una receta del día en base a sus gustos.
 
 ![Receta del día.](imagenes/recetadeldia.png){#fig-receta-del-día width=100%}
 
@@ -177,7 +175,6 @@ Dentro del formulario puede elegir categorías de recetas y excluir ingredientes
 
 ![Formulario de recomendaciones.](imagenes/formulario.png){#fig-formulario width=100%}
 
-La integración debe contemplar tanto la respuesta con recetas como los estados de carga, error y ausencia de resultados. La evidencia final de estas situaciones se incorporará con las capturas y pruebas de interfaz correspondientes.
 
 En la pantalla recomíendame el usuario ve unos filtros para buscar categorías que le apetezca, así como el buscador para mirar recetas en concreto. 
 
@@ -192,7 +189,6 @@ La tarea SCRUM-107 incorporó la edición de recetas, ampliando la gestión de c
 
 ![Formulario para editar receta.](imagenes/editar-receta.PNG){#fig-editar-receta width=90%}
 
-**Evidencia pendiente:** incorporar una captura del formulario en modo edición y comprobar qué campos y controles de autorización estaban disponibles en la versión del cierre.
 
 # Verificación y resultados
 
@@ -309,9 +305,6 @@ la API y la persistencia de datos.
 
 ![Resultado de las pruebas de recomiéndame.](imagenes/test_recomiendame.png){#fig-tests-recomiendame width=100%}
 
-## Alcance de los resultados disponibles
-
-Las evidencias de Jira permiten confirmar el cierre de las tareas planificadas según su estado final. Por sí solas no acreditan un número concreto de tests superados ni permiten reconstruir todas las condiciones de ejecución. La versión final del informe debe adjuntar esas salidas antes de presentar la verificación como completa.
 
 # Análisis del rendimiento y comparación con el sprint anterior
 
@@ -384,4 +377,4 @@ La tercera iteración incorporó el sistema recomendador a Cooked, conectando la
 
 También se completaron tareas de edición de recetas y pruebas automatizadas. El cierre de Jira recoge 18 tareas finalizadas y 15 puntos de historia, repartidos en 5 puntos por integrante.
 
-El siguiente trabajo funcional se orienta a la despensa, la planificación y la cocina guiada. Estas funcionalidades se mencionan como continuación del proyecto y no como resultados de esta iteración. La tarea de notificaciones retirada en el sprint anterior debe revisarse en el backlog, sin considerarla resuelta a partir de estas evidencias.
+El siguiente trabajo funcional se orienta a la despensa, la planificación y la cocina guiada. Estas funcionalidades se mencionan como continuación del proyecto y no como resultados de esta iteración. La tarea de notificaciones retirada en el sprint anterior debe revisarse en el backlog.
