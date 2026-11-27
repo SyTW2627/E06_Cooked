@@ -8,8 +8,6 @@ Esta iteración corresponde al **SPRINT 4 de Jira**. La numeración del informe 
 
 El alcance también incluyó la edición de recetas y las pruebas unitarias y de extremo a extremo,  El informe se limita a este periodo.
 
-> **Borrador para revisión del equipo.** La planificación y el cierre se documentan con las capturas de Jira facilitadas. Queda pendiente adjuntar las capturas funcionales, las salidas de pruebas de esta iteración y confirmar los detalles internos del algoritmo que se indican en el apartado de verificación.
-
 # Análisis, diseño y planificación
 
 ## Funcionalidades seleccionadas y objetivo del sprint
@@ -167,13 +165,26 @@ El sistema incorpora tres métodos independientes, que calculan una puntuación 
 
 ## Integración en la interfaz
 
-Se desarrolló la pantalla «Recomiéndame» y se conectó con la API. También se integraron recomendaciones en los espacios acordados de Inicio, reutilizando el resultado calculado por el backend.
+Se desarrolló la pantalla «Recomiéndame» y se conectó con la API. También se integraron recomendaciones en los espacios acordados de Inicio, reutilizando el resultado calculado por el backend. Al usuario cuando entra a la pantalla principal le aparece una receta del día en base a asus gustos.
 
-El formulario de preferencias completa este recorrido: el usuario configura sus elecciones y posteriormente consulta propuestas adaptadas a esa configuración. Las tarjetas permiten continuar hacia la ficha de la receta y consultar sus ingredientes, pasos y reseñas.
+![Receta del día.](imagenes/recetadeldia.png){#fig-receta-del-día width=100%}
+
+El formulario de preferencias completa este recorrido: el usuario configura sus elecciones y posteriormente consulta propuestas adaptadas a esa configuración. Las tarjetas permiten continuar hacia la ficha de la receta y consultar sus ingredientes, pasos y reseñas. 
+
+Aparece en dos ocasiones distintas, la primera es al registrarse, así puede configurar sus gustos antes de entrar a la aplicación por primera vez, y también puede acceder desde el perfil, para modificar lo que eligió.
+
+Dentro del formulario puede elegir categorías de recetas y excluir ingredientes que no quiere encontrarse, ya sea por gustos o alergias.
+
+![Formulario de recomendaciones.](imagenes/formulario.png){#fig-formulario width=100%}
 
 La integración debe contemplar tanto la respuesta con recetas como los estados de carga, error y ausencia de resultados. La evidencia final de estas situaciones se incorporará con las capturas y pruebas de interfaz correspondientes.
 
-**Evidencia pendiente:** añadir capturas de «Recomiéndame» y de los espacios de recomendaciones en Inicio, preferiblemente con ejemplos de una cuenta con historial y otra sin historial suficiente.
+En la pantalla recomíendame el usuario ve unos filtros para buscar categorías que le apetezca, así como el buscador para mirar recetas en concreto. 
+
+Aparece una primera fila de recetas recomendadas sin categoría, es decir recetas que en general por sus gustos le pueden interesar, y más abajo aparecen diferentes filas que sí están agrupadas por categorías.
+
+![Pantalla recomiéndame.](imagenes/recomiendame.png){#fig-recomiendame width=100%}
+ 
 
 ## Edición de recetas
 
@@ -213,6 +224,10 @@ la cuenta.
 
 Las pruebas de contraseña contemplan la verificación de la contraseña actual, las restricciones de la nueva contraseña
 y el control de versión de sesión. Se incluyen casos de error de base de datos y cambios concurrentes en la cuenta.
+
+### Pruebas unitarias de sesión
+
+En SCRUM-106 se incorporan test unitarios que prueban que los usuarios puedan iniciar sesión, ya sea por correo y contraseña como por la cuenta de Google. También los registros, la recuperación ed contraseña y el servicio de correo, que le manda al usuario el enlace para introducir una nueva.
 
 ### Pruebas de preferencias y endpoints
 
@@ -263,6 +278,36 @@ la API y la persistencia de datos.
 
 ![Resultado de las ocho pruebas de usuarios en Chromium.](imagenes/tests-usuarios-playwright.png){#fig-tests-usuarios-playwright width=100%}
 
+### Pruebas de extremo a extremo de sesión
+
+Se incorporaron pruebas con Playwright para comprobar los siguientes recorridos:
+
+- Inicio de sesión.
+- Inicio de sesión con credenciales incorrectas.
+- Inicio de sesión con Google, aquí solo se puede comprobar que se abre el popup de Google.
+- Ir a la pantalla de recuperar contraseña desde login.
+- Ir a la pantalla de registro desde login.
+- Registrarse desde la pantalla de registro.
+- El usuario no se registra correctamente, para comprobar que al introducir datos mal no deja hacer el registro.
+- Al registrarse lleva al usuario al formulario de preferencias de forma automática.
+- El usuario puede recuperar su contraseña.
+
+Estos escenarios comprueban la interacción entre la interfaz,
+la API y la persistencia de datos.
+
+![Resultado de las pruebas de sesión.](imagenes/test_sesion.png){#fig-tests-sesion width=100%}
+
+### Pruebas de extremo a extremo recomiéndame
+
+Se incorporaron pruebas con Playwright para comprobar los siguientes recorridos:
+
+- El usuario navega en recomiendame, comprueba que ve las categosrías y filtros, y además puede usarlos.
+- Puede buscar recetas por su nombre.
+
+Estos escenarios comprueban la interacción entre la interfaz,
+la API y la persistencia de datos.
+
+![Resultado de las pruebas de recomiéndame.](imagenes/test_recomiendame.png){#fig-tests-recomiendame width=100%}
 
 ## Alcance de los resultados disponibles
 
@@ -332,10 +377,6 @@ En cuanto a las dificultades en la persistencia y las pruebas:
   que solicitaba iniciar sesión repetidamente e impedía avanzar.
   Este bloqueo requirió revisar el inicio y la conservación de la
   sesión utilizada por las pruebas.
-
-
-[falta]**Revisión pendiente del equipo:** completar con las incidencias de Gonzalo en sus tareas, si las hubo. Las propuestas anteriores son mejoras de proceso; no se presentan como incidencias observadas.
-
 
 # Conclusiones y trabajo pendiente
 
