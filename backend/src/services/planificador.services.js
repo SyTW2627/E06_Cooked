@@ -322,3 +322,45 @@ export async function obtenerListaCompra(usuarioId, fechaInicio) {
         })),
     };
 }
+
+// Marca como comprado y/o cambia la cantidad de una línea de la lista
+export async function actualizarItemLista(
+    usuarioId,
+    fechaInicio,
+    itemId,
+    { comprado, cantidad }
+) {
+    const resultado = await pool.query(
+        `UPDATE public.lista_compra lc
+         SET comprado = COALESCE($1::boolean, lc.comprado),
+             cantidad = COALESCE($2::numeric, lc.cantidad)
+         FROM public.menu m
+         WHERE lc.id = $3
+           AND m.id = lc.menu_id
+           AND m.usuario_id = $4
+           AND m.fecha_inicio = $5
+         RETURNING lc.id`,
+        [comprado ?? null, cantidad ?? null, itemId, usuarioId, fechaInicio]
+    );
+
+    if (resultado.rowCount === 0) return null;
+
+    return obtenerListaCompra(usuarioId, fechaInicio);
+}
+
+// Quita una línea de la lista
+export async function eliminarItemLista(usuarioId, fechaInicio, itemId) {
+    const resultado = await pool.query(
+        `DELETE FROM public.lista_compra lc
+         USING public.menu m
+         WHERE lc.id = $1
+           AND m.id = lc.menu_id
+           AND m.usuario_id = $2
+           AND m.fecha_inicio = $3`,
+        [itemId, usuarioId, fechaInicio]
+    );
+
+    if (resultado.rowCount === 0) return null;
+
+    return obtenerListaCompra(usuarioId, fechaInicio);
+}

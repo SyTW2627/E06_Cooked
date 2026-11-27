@@ -58,6 +58,29 @@ export class PlanificadorService {
         .pipe(map((respuesta) => respuesta.lista));
     }
 
+      actualizarItem(
+        fechaInicio: string,
+        itemId: number,
+        cambios: { comprado?: boolean; cantidad?: number }
+    ): Observable<ListaCompra> {
+        return this.http
+        .patch<{ lista: ListaCompra }>(
+            `/api/planificador/${fechaInicio}/lista/${itemId}`,
+            cambios,
+            this.opciones()
+        )
+        .pipe(map((respuesta) => respuesta.lista));
+    }
+
+    quitarItem(fechaInicio: string, itemId: number): Observable<ListaCompra> {
+        return this.http
+        .delete<{ lista: ListaCompra }>(
+            `/api/planificador/${fechaInicio}/lista/${itemId}`,
+            this.opciones()
+        )
+        .pipe(map((respuesta) => respuesta.lista));
+    }
+
     private opciones() {
         const token = localStorage.getItem('token');
         let headers = new HttpHeaders();

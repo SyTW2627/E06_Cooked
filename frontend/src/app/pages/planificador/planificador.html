@@ -188,9 +188,50 @@
         <ul class="items">
           @for (item of itemsVisibles(); track item.id) {
             <li [class.comprado]="item.comprado">
-              <input type="checkbox" [checked]="item.comprado" disabled [attr.aria-label]="item.nombre" />
+              <input
+                type="checkbox"
+                [checked]="item.comprado"
+                (change)="alternarComprado(item)"
+                [attr.aria-label]="'Marcar ' + item.nombre + ' como comprado'"
+              />
               <span class="nombre">{{ item.nombre }}</span>
-              <span class="cantidad">{{ textoCantidad(item) }}</span>
+
+              @if (editandoId() === item.id) {
+                <input
+                  #campo
+                  class="campo-cantidad"
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  [value]="item.cantidad"
+                  (keyup.enter)="guardarCantidad(item, campo.value)"
+                  (keyup.escape)="editandoId.set(null)"
+                  (blur)="guardarCantidad(item, campo.value)"
+                />
+                <span class="unidad">{{ item.unidad }}</span>
+              } @else {
+                <span class="cantidad">{{ textoCantidad(item) }}</span>
+
+                @if (item.cantidad !== null) {
+                  <button
+                    type="button"
+                    class="icono-boton"
+                    [attr.aria-label]="'Editar cantidad de ' + item.nombre"
+                    (click)="editarCantidad(item)"
+                  >
+                    ✏️
+                  </button>
+                }
+              }
+
+              <button
+                type="button"
+                class="icono-boton"
+                [attr.aria-label]="'Quitar ' + item.nombre"
+                (click)="quitarItem(item)"
+              >
+                🗑️
+              </button>
             </li>
           }
         </ul>
@@ -212,6 +253,9 @@
           <span>Se agrupan los ingredientes y se descuentan tus existencias.</span>
         </div>
       }
+      <button type="button" class="generar" (click)="descargarLista()">
+        ⬇️ Descargar lista
+      </button>
 
       <button
         type="button"

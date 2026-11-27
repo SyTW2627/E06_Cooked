@@ -49,6 +49,7 @@ export class Planificador implements OnInit {
   errorLista = signal('');
   verTodo = signal(false);
   private peticionLista = 0;
+  editandoId = signal<number | null>(null);
 
   // El índice + 1 coincide con el número de día que guardamos (1 = lunes)
   dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -394,6 +395,13 @@ export class Planificador implements OnInit {
   generarLista(): void {
     if (this.totalPlatos() === 0 || this.generandoLista()) return;
 
+    if (
+      this.lista().some((item) => item.comprado) &&
+      !window.confirm('Al generar la lista de nuevo se perderán las marcas de «comprado». ¿Continuar?')
+    ) {
+      return;
+    }
+    
     if (this.hayCambios()) {
       this.guardar(() => this.pedirLista());
       return;
@@ -434,6 +442,98 @@ export class Planificador implements OnInit {
       item.cantidad
     );
     return item.unidad ? `${numero} ${item.unidad}` : numero;
+  }
+
+  // Marca o desmarca como comprado. Se actualiza al instante y se revierte si falla
+  alternarComprado(item: ItemLista): void {
+    const fecha = this.fechaInicio();
+    const nuevo = !item.comprado;
+
+    this.errorLista.set('');
+    this.cambiarItemLocal(item.id, { comprado: nuevo });
+
+    this.planificadorService.actualizarItem(fecha, item.id, { comprado: nuevo }).subscribe({
+      next: (lista) => {
+        if (fecha !== this.fechaInicio()) return;
+        this.lista.set(lista.items); // el servidor manda los comprados al final
+      },
+      error: () => {
+        if (fecha !== this.fechaInicio()) return;
+        this.cambiarItemLocal(item.id, { comprado: !nuevo });
+        this.errorLista.set('No se pudo actualizar el producto');
+      },
+    });
+  }
+
+  private cambiarItemLocal(id: number, cambios: Partial<ItemLista>): void {
+    this.lista.update((items) =>
+      items.map((item) => (item.id === id ? { ...item, ...cambios } : item))
+    );
+  }
+
+  editarCantidad(item: ItemLista): void {
+    if (item.cantidad !== null) this.editandoId.set(item.id);
+  }
+
+  guardarCantidad(item: ItemLista, texto: string): void {
+    // Enter y la pérdida de foco pueden llegar seguidos: solo vale la primera
+    if (this.editandoId() !== item.id) return;
+    this.editandoId.set(null);
+
+    const cantidad = Number(texto.replace(',', '.'));
+    if (!Number.isFinite(cantidad) || cantidad <= 0 || cantidad > 99999999) return;
+    if (cantidad === item.cantidad) return;
+
+    const fecha = this.fechaInicio();
+    this.errorLista.set('');
+
+    this.planificadorService.actualizarItem(fecha, item.id, { cantidad }).subscribe({
+      next: (lista) => {
+        if (fecha !== this.fechaInicio()) return;
+        this.lista.set(lista.items);
+      },
+      error: () => this.errorLista.set('No se pudo cambiar la cantidad'),
+    });
+  }
+
+  quitarItem(item: ItemLista): void {
+    const fecha = this.fechaInicio();
+    this.errorLista.set('');
+
+    this.planificadorService.quitarItem(fecha, item.id).subscribe({
+      next: (lista) => {
+        if (fecha !== this.fechaInicio()) return;
+        this.lista.set(lista.items);
+      },
+      error: () => this.errorLista.set('No se pudo quitar el producto'),
+    });
+  }
+
+  // Descarga la lista de la semana como archivo de texto
+  descargarLista(): void {
+    const items = this.lista();
+    if (items.length === 0) return;
+
+    const lineas = items.map((item) => {
+      const marca = item.comprado ? '[x]' : '[ ]';
+      return `${marca} ${item.nombre} - ${this.textoCantidad(item)}`;
+    });
+
+    const texto = [
+      `Lista de la compra - semana del ${this.rangoSemana()}`,
+      '',
+      ...lineas,
+    ].join('\n');
+
+    const blob = new Blob([texto], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `lista-compra-${this.fechaInicio()}.txt`;
+    enlace.click();
+
+    URL.revokeObjectURL(url);
   }
 
   // ---------- Fechas (siempre en hora local, formato 'AAAA-MM-DD') ----------
