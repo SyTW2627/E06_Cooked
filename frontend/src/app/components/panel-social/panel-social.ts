@@ -33,6 +33,9 @@ export class PanelSocial implements OnInit {
   readonly recibidas = signal<Solicitud[]>([]);
   readonly enviadas = signal<Solicitud[]>([]);
   readonly recetas = signal<RecetaCompartida[]>([]);
+  readonly paginaRecetas = signal(1);
+  readonly totalRecetas = signal(0);
+  readonly totalPaginasRecetas = signal(1);
 
   readonly cargando = signal(false);
   readonly procesando = signal(false);
@@ -54,7 +57,7 @@ export class PanelSocial implements OnInit {
     this.vista.set(vista);
   }
 
-  actualizar(): void {
+  actualizar(pagina = this.paginaRecetas()): void {
     if (this.cargando() || this.procesando() || this.buscando()) {
       return;
     }
@@ -65,7 +68,7 @@ export class PanelSocial implements OnInit {
     forkJoin({
       amigos: this.social.listarAmigos(),
       solicitudes: this.social.listarSolicitudes(),
-      recetas: this.social.listarRecetasRecibidas(),
+      recetas: this.social.listarRecetasRecibidas(pagina),
     })
       .pipe(
         takeUntilDestroyed(this.destruccion),
@@ -77,6 +80,9 @@ export class PanelSocial implements OnInit {
           this.recibidas.set(datos.solicitudes.recibidas);
           this.enviadas.set(datos.solicitudes.enviadas);
           this.recetas.set(datos.recetas.recibidas);
+          this.paginaRecetas.set(datos.recetas.pagina);
+          this.totalRecetas.set(datos.recetas.total);
+          this.totalPaginasRecetas.set(datos.recetas.total_paginas);
           this.amistadesActualizadas.emit();
         },
         error: (error: HttpErrorResponse) => {
@@ -167,6 +173,25 @@ export class PanelSocial implements OnInit {
     this.ejecutarAccion(
       this.social.eliminarAmistad(amigo.amistad_id),
       'Amistad eliminada.'
+    );
+  }
+
+  cambiarPaginaRecetas(pagina: number): void {
+    if (
+      !Number.isSafeInteger(pagina) ||
+      pagina < 1 ||
+      pagina > this.totalPaginasRecetas()
+    ) {
+      return;
+    }
+
+    this.actualizar(pagina);
+  }
+
+  quitarRecetaRecibida(receta: RecetaCompartida): void {
+    this.ejecutarAccion(
+      this.social.eliminarRecetaRecibida(receta.id),
+      'Receta retirada de recibidas.'
     );
   }
 

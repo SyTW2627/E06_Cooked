@@ -1,0 +1,35 @@
+@if (mostrarAviso() || caducada()) {
+  <aside class="sesion" aria-labelledby="aviso-sesion-titulo">
+    @if (caducada()) {
+      <h2 id="aviso-sesion-titulo">Tu sesión ha caducado</h2>
+
+      <p role="status">
+        Tu preparación y los pasos guardados se conservarán.
+        Inicia sesión para continuar.
+      </p>
+
+      <button type="button" (click)="iniciarSesion()">
+        Iniciar sesión
+      </button>
+    } @else {
+      <h2 id="aviso-sesion-titulo">¿Quieres continuar?</h2>
+
+      <p role="status">
+        Tu sesión está a punto de caducar.
+        Confirma para seguir utilizando Cooked.
+      </p>
+
+      <button
+        type="button"
+        [disabled]="renovando()"
+        (click)="continuar()"
+      >
+        {{ renovando() ? 'Renovando…' : 'Continuar sesión' }}
+      </button>
+    }
+
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+  </aside>
+}

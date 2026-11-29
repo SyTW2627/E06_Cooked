@@ -41,3 +41,10 @@ export interface RecetaCompartida {
   emisor_nombre_visible: string;
   emisor_avatar_url: string | null;
 }
+
+export interface RecetasRecibidasRespuesta {
+  recibidas: RecetaCompartida[];
+  total: number;
+  pagina: number;
+  total_paginas: number;
+}

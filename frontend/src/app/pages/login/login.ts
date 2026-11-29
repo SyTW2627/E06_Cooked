@@ -121,7 +121,15 @@ export class Login implements AfterViewInit {
 
     this.auth.loginGoogle(credential).subscribe({
       next: () => {
-        this.router.navigate(['/']);
+        const destino = this.route.snapshot.queryParamMap.get('returnUrl');
+
+        const destinoValido =
+          !!destino &&
+          destino.startsWith('/') &&
+          !destino.startsWith('//') &&
+          !destino.includes('\\');
+
+        void this.router.navigateByUrl(destinoValido ? destino : '/');
       },
       error: (err: HttpErrorResponse) => {
         this.cargando.set(false);

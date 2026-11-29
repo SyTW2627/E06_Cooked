@@ -9,7 +9,8 @@ import {
     eliminarSolicitudPendiente,
     eliminarAmistad,
     compartirReceta,
-    listarRecetasCompartidas
+    listarRecetasCompartidas,
+    eliminarRecetaCompartida,
 } from '../services/social.service.js';
 
 const router = Router();
@@ -247,9 +248,56 @@ router.post('/recetas-compartidas', async (req, res, next) => {
 });
 
 router.get('/recetas-compartidas', async (req, res, next) => {
+    const textoPagina = req.query.pagina ?? '1';
+    const pagina = Number(textoPagina);
+
+    if (
+        typeof textoPagina !== 'string' ||
+        !/^[1-9]\d*$/.test(textoPagina) ||
+        !Number.isSafeInteger(pagina)
+    ) {
+        return res.status(400).json({
+            error: 'La página debe ser un entero positivo.'
+        });
+    }
+
     try {
-        const recibidas = await listarRecetasCompartidas(req.usuario.id);
-        return res.json({ recibidas });
+        const resultado = await listarRecetasCompartidas(
+            req.usuario.id,
+            pagina
+        );
+
+        return res.json(resultado);
+    } catch (error) {
+        return next(error);
+    }
+});
+
+router.delete('/recetas-compartidas/:id', async (req, res, next) => {
+    const envioId = Number(req.params.id);
+
+    if (
+        !/^[1-9]\d*$/.test(req.params.id) ||
+        !Number.isSafeInteger(envioId)
+    ) {
+        return res.status(400).json({
+            error: 'El identificador del envío no es válido.'
+        });
+    }
+
+    try {
+        const eliminado = await eliminarRecetaCompartida(
+            envioId,
+            req.usuario.id
+        );
+
+        if (!eliminado) {
+            return res.status(404).json({
+                error: 'No se ha encontrado ese envío en tus recibidas.'
+            });
+        }
+
+        return res.status(204).send();
     } catch (error) {
         return next(error);
     }

@@ -47,7 +47,7 @@ function firmarToken(cambios = {}, opciones = {}) {
       algorithm: 'HS256',
       issuer: 'cooked',
       audience: 'cooked-api',
-      expiresIn: 900,
+      expiresIn: 3600,
       ...opciones,
     }
   );
@@ -65,8 +65,8 @@ describe('Tokens de acceso', () => {
     expect(datos.aud).toBe('cooked-api');
     expect(datos.jti).toEqual(expect.any(String));
     expect(datos.jti.length).toBeGreaterThan(0);
-    expect(datos.exp - datos.iat).toBe(900);
-    expect(duracionTokenSegundos).toBe(900);
+    expect(datos.exp - datos.iat).toBe(3600);
+    expect(duracionTokenSegundos).toBe(3600);
   });
 
   it('genera un identificador diferente para cada token', () => {
@@ -88,7 +88,7 @@ describe('Tokens de acceso', () => {
   it('rechaza un token cuando alcanza su caducidad', () => {
     const token = crearTokenAcceso(1, 0);
 
-    vi.setSystemTime(new Date('2026-11-15T12:15:00Z'));
+    vi.setSystemTime(new Date('2026-11-15T13:00:00Z'));
 
     expect(() => verificarTokenAcceso(token))
       .toThrow(jwt.TokenExpiredError);

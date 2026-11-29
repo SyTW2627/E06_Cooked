@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import {
   Amigo,
-  RecetaCompartida,
+  RecetasRecibidasRespuesta,
   SolicitudesRespuesta,
   UsuarioBusqueda,
 } from '../models/social';
@@ -77,9 +77,19 @@ export class SocialService {
     );
   }
 
-  listarRecetasRecibidas() {
-    return this.http.get<{ recibidas: RecetaCompartida[] }>(
+  listarRecetasRecibidas(pagina = 1) {
+    return this.http.get<RecetasRecibidasRespuesta>(
       `${this.apiUrl}/recetas-compartidas`,
+      {
+        headers: this.obtenerCabeceras(),
+        params: { pagina: String(pagina) },
+      }
+    );
+  }
+
+  eliminarRecetaRecibida(envioId: number) {
+    return this.http.delete<void>(
+      `${this.apiUrl}/recetas-compartidas/${envioId}`,
       { headers: this.obtenerCabeceras() }
     );
   }

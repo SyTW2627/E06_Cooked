@@ -196,3 +196,11 @@ a:focus-visible {
     flex-direction: column;
   }
 }
+
+.social__paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}

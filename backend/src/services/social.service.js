@@ -160,7 +160,21 @@ export async function compartirReceta(emisorId, receptorId, recetaId) {
     return resultado.rows[0];
 }
 
-export async function listarRecetasCompartidas(usuarioId) {
+export async function listarRecetasCompartidas(usuarioId, pagina = 1) {
+    const porPagina = 10;
+
+    const conteo = await pool.query(
+        `SELECT COUNT(*) AS total
+         FROM public.recetas_compartidas
+         WHERE receptor_id = $1`,
+        [usuarioId]
+    );
+
+    const total = Number(conteo.rows[0].total);
+    const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
+    const paginaActual = Math.min(pagina, totalPaginas);
+    const desplazamiento = (paginaActual - 1) * porPagina;
+
     const resultado = await pool.query(
         `SELECT rc.id, rc.receta_id, rc.emisor_id, rc.creado_en,
                 r.titulo, r.imagen_url,
@@ -172,9 +186,26 @@ export async function listarRecetasCompartidas(usuarioId) {
          JOIN public.usuarios u ON u.id = rc.emisor_id
          WHERE rc.receptor_id = $1
          ORDER BY rc.creado_en DESC, rc.id DESC
-         LIMIT 50`,
-        [usuarioId]
+         LIMIT $2 OFFSET $3`,
+        [usuarioId, porPagina, desplazamiento]
     );
 
-    return resultado.rows;
+    return {
+        recibidas: resultado.rows,
+        total,
+        pagina: paginaActual,
+        total_paginas: totalPaginas,
+    };
+}
+
+export async function eliminarRecetaCompartida(envioId, usuarioId) {
+    const resultado = await pool.query(
+        `DELETE FROM public.recetas_compartidas
+         WHERE id = $1
+           AND receptor_id = $2
+         RETURNING id`,
+        [envioId, usuarioId]
+    );
+
+    return resultado.rows[0];
 }
