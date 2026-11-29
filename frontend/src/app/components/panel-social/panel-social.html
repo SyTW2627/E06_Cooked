@@ -49,7 +49,7 @@
       [attr.aria-pressed]="vista() === 'recetas'"
       (click)="cambiarVista('recetas')"
     >
-      Recetas recibidas · {{ recetas().length }}
+      Recetas recibidas · {{ totalRecetas() }}
     </button>
   </nav>
 
@@ -288,6 +288,16 @@
                 </a>
                 <p>De {{ receta.emisor_nombre_visible }}</p>
               </div>
+
+              <button
+                type="button"
+                class="social__boton social__boton--secundario"
+                [disabled]="cargando() || procesando() || buscando()"
+                [attr.aria-label]="'Quitar ' + receta.titulo + ' de recibidas'"
+                (click)="quitarRecetaRecibida(receta)"
+              >
+                Quitar de recibidas
+              </button>
             </li>
           } @empty {
             <li class="social__vacio">
@@ -295,6 +305,45 @@
             </li>
           }
         </ul>
+
+        @if (totalPaginasRecetas() > 1) {
+          <nav
+            class="social__paginacion"
+            aria-label="Páginas de recetas recibidas"
+          >
+            <button
+              type="button"
+              class="social__boton social__boton--secundario"
+              [disabled]="
+                paginaRecetas() === 1 ||
+                cargando() ||
+                procesando() ||
+                buscando()
+              "
+              (click)="cambiarPaginaRecetas(paginaRecetas() - 1)"
+            >
+              Anterior
+            </button>
+
+            <span aria-live="polite">
+              Página {{ paginaRecetas() }} de {{ totalPaginasRecetas() }}
+            </span>
+
+            <button
+              type="button"
+              class="social__boton"
+              [disabled]="
+                paginaRecetas() === totalPaginasRecetas() ||
+                cargando() ||
+                procesando() ||
+                buscando()
+              "
+              (click)="cambiarPaginaRecetas(paginaRecetas() + 1)"
+            >
+              Siguiente
+            </button>
+          </nav>
+        }
       }
     }
   }

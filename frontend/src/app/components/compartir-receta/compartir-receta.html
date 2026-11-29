@@ -1,0 +1,81 @@
+<button
+  type="button"
+  class="compartir__abrir"
+  [attr.aria-expanded]="abierto()"
+  [attr.aria-controls]="'compartir-receta-' + recetaId()"
+  [disabled]="enviando()"
+  (click)="alternar()"
+>
+  Compartir con un amigo
+</button>
+
+@if (abierto()) {
+  <section
+    class="compartir__panel"
+    [id]="'compartir-receta-' + recetaId()"
+    [attr.aria-labelledby]="'compartir-titulo-' + recetaId()"
+  >
+    <h2 [id]="'compartir-titulo-' + recetaId()">
+      Compartir receta
+    </h2>
+
+    @if (cargando()) {
+      <p role="status">Cargando tus amigos…</p>
+    } @else if (amigos().length > 0) {
+      <label [for]="'compartir-amigo-' + recetaId()">
+        Elige un amigo
+      </label>
+
+      <select
+        [id]="'compartir-amigo-' + recetaId()"
+        [value]="receptor()"
+        [disabled]="enviando()"
+        (change)="receptor.set($any($event.target).value)"
+      >
+        <option value="">Selecciona un amigo</option>
+
+        @for (amigo of amigos(); track amigo.id) {
+          <option [value]="amigo.id">
+            {{ amigo.nombre_visible }} ({{ amigo.nombre_usuario }})
+          </option>
+        }
+      </select>
+
+      <p>La encontrará en su perfil, en «Recetas recibidas».</p>
+
+      <button
+        type="button"
+        [disabled]="enviando() || !receptor()"
+        (click)="compartir()"
+      >
+        {{ enviando() ? 'Enviando…' : 'Enviar receta' }}
+      </button>
+    } @else if (!error()) {
+      <p>Añade amigos desde tu perfil para compartir recetas.</p>
+      <a routerLink="/perfil">Ir a mi perfil</a>
+    }
+
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+
+      @if (amigos().length === 0 && !cargando()) {
+        <button type="button" (click)="cargarAmigos()">
+          Reintentar
+        </button>
+      }
+    }
+
+    <button
+      type="button"
+      class="compartir__cerrar"
+      [disabled]="enviando()"
+      (click)="abierto.set(false)"
+    >
+      Cerrar
+    </button>
+  </section>
+}
+
+@if (mensaje()) {
+  <p class="compartir__mensaje" role="status">{{ mensaje() }}</p>
+}

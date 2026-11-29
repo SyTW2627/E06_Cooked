@@ -15,6 +15,7 @@ import imagenesPasosRoutes from './routes/imagenes-pasos.routes.js';
 import despensaRoutes from './routes/despensa.routes.js';
 import planificadorRoutes from './routes/planificador.routes.js';
 import temporizadoresRoutes from './routes/temporizadores.routes.js';
+import sesionRoutes from './routes/sesion.routes.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -60,6 +61,7 @@ app.use('/api/recetas', recetasRoutes);
 app.use('/api/recetas', resenasRoutes);
 
 app.use('/api/auth', authRoutes);
+app.use('/api/auth', sesionRoutes);
 app.use('/api/auth', recuperacionRoutes);
 
 

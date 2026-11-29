@@ -22,12 +22,13 @@ import { RecetasGuardadasService } from '../../services/recetas-guardadas.servic
 import { AuthService } from '../../services/auth.service';
 import { DespensaService } from '../../services/despensa.service';
 import { Disponibilidad, FaltaIngrediente } from '../../models/despensa';
+import { CompartirReceta } from '../../components/compartir-receta/compartir-receta';
 
 
 
 @Component({
   selector: 'app-receta-detalle',
-  imports: [RouterLink, Navbar, Resenas],
+  imports: [RouterLink, Navbar, Resenas, CompartirReceta],
   templateUrl: './receta-detalle.html',
   styleUrl: './receta-detalle.scss',
 })
@@ -230,7 +231,7 @@ export class RecetaDetalle implements OnInit {
         },
       });
   }
-  
+
   esAutor(): boolean {
     const usuario = this.auth.usuarioActual();
     const receta = this.receta();

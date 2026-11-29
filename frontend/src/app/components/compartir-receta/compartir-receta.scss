@@ -1,0 +1,102 @@
+:host {
+  position: relative;
+  display: block;
+  color: #512d4c;
+}
+
+button,
+select {
+  padding: 12px 16px;
+  border: 1px solid #886981;
+  border-radius: 10px;
+  font: inherit;
+}
+
+button {
+  background: #512d4c;
+  color: white;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.compartir__abrir {
+  background: #512d4c;
+  border-color: #512d4c;
+  color: white;
+}
+
+.compartir__cerrar {
+  background: transparent;
+  color: #512d4c;
+}
+
+.compartir__panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid #d7cfd2;
+  border-radius: 16px;
+  background: #faf7ef;
+  box-shadow: 0 8px 25px #512d4c22;
+}
+
+h2 {
+  margin: 0 0 16px;
+  font-size: 1.2rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 8px;
+}
+
+select {
+  width: 100%;
+  background: white;
+  color: inherit;
+}
+
+p {
+  line-height: 1.5;
+}
+
+a {
+  color: inherit;
+}
+
+.compartir__cerrar {
+  margin-left: 8px;
+}
+
+.compartir__mensaje {
+  max-width: 320px;
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}
+
+button:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid #809e51;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  :host {
+    width: 100%;
+  }
+
+  .compartir__panel {
+    position: static;
+    width: 100%;
+    margin-top: 12px;
+  }
+}
