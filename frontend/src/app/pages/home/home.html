@@ -167,29 +167,87 @@
       </div>
     </div>
 
+    <!-- Bloque "Cocina guiada" -->
     <div class="home__cooking">
       <div class="home__cooking-icon">
-        <img src="../../images/Icono_Reloj.svg" alt="Logo de icono de reloj para receta en curso"/>
+        <img src="/images/Icono_Reloj.svg" alt="" />
       </div>
 
-      <span class="home__cooking-text">
-        <h2>Continúa cocinando</h2>
-        <p>Retoma la receta donde lo dejaste.</p>
-      </span>
+      <div class="home__cooking-text">
+        <h2>
+          {{ preparacionVisible() ? 'Continúa cocinando' : 'Cocina guiada' }}
+        </h2>
+        <p>Tu receta, paso a paso.</p>
+      </div>
 
-      <div class="home__cooking-recipe">
-        <img src="IMAGEN DE RECETA" alt="Imagen de receta en curso"/>
+      <div class="home__cooking-content">
+        @if (conSesion() && cargandoPreparacion()) {
+          <p role="status">Buscando tu última preparación…</p>
+        } @else if (conSesion() && errorPreparacion()) {
+          <p role="alert">{{ errorPreparacion() }}</p>
 
-        <div class="home__cooking-info">
-          <h3>Nombre de receta</h3>
-          <p>Paso {{ currentStep }} de {{ totalSteps }}</p>
-          <app-progressbar [actual]="currentStep" [total]="totalSteps" />
-        </div>
+          <button
+            type="button"
+            class="home__cooking-button"
+            (click)="cargarPreparacionPendiente()"
+          >
+            Reintentar
+          </button>
+        } @else if (preparacionVisible(); as p) {
+          <div class="home__cooking-recipe">
+            <img
+              [src]="
+                imagenPreparacionFallida()
+                  ? '/images/paso-sin-imagen.png'
+                  : p.imagen_url || '/images/paso-sin-imagen.png'
+              "
+              alt=""
+              (error)="imagenPreparacionFallida.set(true)"
+            />
 
-        <button class="home__cooking-button" routerLink="/cocina-guiada">
-          Retomar
-          <span class="home__arrow-icon" aria-hidden="true">➜</span>
-        </button>
+            <div class="home__cooking-info">
+              <h3>{{ p.titulo }}</h3>
+
+              <p>
+                {{ p.estado === 'pausada' ? 'Pausada' : 'En curso' }}
+                · {{ p.raciones }} raciones
+              </p>
+
+              <p>
+                {{ p.pasos_completados }} de {{ p.total_pasos }}
+                pasos completados
+              </p>
+
+              <app-progressbar
+                [actual]="p.pasos_completados"
+                [total]="p.total_pasos"
+              />
+            </div>
+
+            <a
+              class="home__cooking-button"
+              routerLink="/cocina-guiada"
+              [queryParams]="{ preparacion: p.id }"
+            >
+              Retomar
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        } @else {
+          <div class="home__cooking-empty">
+            <h3>¿Cocinamos paso a paso?</h3>
+
+            <p>
+              Elige una receta y pulsa «Cocinar esta receta».
+              Te acompañamos durante la preparación.
+            </p>
+
+            <a class="home__cooking-button" routerLink="/recetas">
+              Let's cook
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        }
       </div>
     </div>
   </section>

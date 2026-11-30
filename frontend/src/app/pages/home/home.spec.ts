@@ -7,6 +7,7 @@ import { RecetasService } from '../../services/recetas.service';
 import { AuthService } from '../../services/auth.service';
 import { RecomendacionesService } from '../../services/recomendaciones.services';
 import { DespensaService } from '../../services/despensa.service';
+import { PreparacionesService } from '../../services/preparaciones.service';
 
 // Solo el bloque "De tu despensa a tu plato". Todos los servicios están simulados.
 describe('Home: De tu despensa a tu plato', () => {
@@ -14,6 +15,7 @@ describe('Home: De tu despensa a tu plato', () => {
   const recomendaciones = { obtener: vi.fn() };
   const auth = { sesionActiva: vi.fn(), usuarioActual: vi.fn() };
   const despensa = { listar: vi.fn(), quitar: vi.fn() };
+  const preparaciones = { listarPendientes: vi.fn() };
 
   const ingrediente = (id: number) => ({ ingredienteId: id, nombre: `ingrediente ${id}`, cantidad: null, unidad: null });
 
@@ -25,6 +27,7 @@ describe('Home: De tu despensa a tu plato', () => {
         { provide: AuthService, useValue: auth },
         { provide: DespensaService, useValue: despensa },
         { provide: Router, useValue: { navigate: vi.fn() } },
+        { provide: PreparacionesService, useValue: preparaciones },
       ],
     });
     const componente = TestBed.runInInjectionContext(() => new Home());
@@ -39,6 +42,7 @@ describe('Home: De tu despensa a tu plato', () => {
     recetas.listar.mockReturnValue(of({ items: [], total: 0 }));
     recomendaciones.obtener.mockReturnValue(of([]));
     auth.sesionActiva.mockReturnValue(true);
+    preparaciones.listarPendientes.mockReturnValue(of({ preparaciones: [] }));
   });
 
   it('sin sesión no pide la despensa', () => {
