@@ -1,6 +1,6 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap, of, catchError } from 'rxjs';
+import { switchMap, of, catchError, finalize } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { Search } from '../../components/search/search';
 import { RecipeCard } from '../../components/recipecard/recipecard';
@@ -11,6 +11,9 @@ import { AuthService } from '../../services/auth.service';
 import { RecomendacionesService } from '../../services/recomendaciones.services';
 import { DespensaService } from '../../services/despensa.service';
 import { IngredienteDespensa } from '../../models/despensa';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PreparacionesService } from '../../services/preparaciones.service';
+import { ResumenPreparacion } from '../../models/preparacion';
 
 @Component({
   imports: [RouterLink, Navbar, Search, RecipeCard, ProgressBar],
@@ -24,18 +27,26 @@ export class Home implements OnInit {
   private authService = inject(AuthService);
   private recomendacionesService = inject(RecomendacionesService);
   private despensaService = inject(DespensaService);
+  private preparacionesService = inject(PreparacionesService);
+  private destruccion = inject(DestroyRef);
 
   nombreUsuario = this.authService.usuarioActual()?.nombre_visible ?? 'Invitado';
 
   recetaDelDia = signal<Receta | null>(null);
   cargandoRecetaDelDia = signal(true);
 
-  currentStep = 3;
-  totalSteps = 7;
+  readonly preparacionPendiente = signal<ResumenPreparacion | null>(null);
+  readonly cargandoPreparacion = signal(false);
+  readonly errorPreparacion = signal('');
+  readonly imagenPreparacionFallida = signal(false);
 
   // Bloque "De tu despensa a tu plato": solo con sesión, como mucho 6 chips y luego "+N".
   readonly maxChipsDespensa = 6;
-  conSesion = signal(this.authService.sesionActiva());
+  conSesion = computed(() => this.authService.sesionActiva());
+
+  readonly preparacionVisible = computed(() =>
+    this.conSesion() ? this.preparacionPendiente() : null
+  );
   despensa = signal<IngredienteDespensa[]>([]);
   cargandoDespensa = signal(false);
   errorDespensa = signal('');
@@ -80,6 +91,43 @@ export class Home implements OnInit {
     });
 
     this.cargarDespensa();
+    this.cargarPreparacionPendiente();
+  }
+
+  // Carga la preparación pendiente del usuario, si existe. Si no hay sesión activa, no hace nada.
+  cargarPreparacionPendiente(): void {
+    if (this.cargandoPreparacion()) return;
+
+    this.preparacionPendiente.set(null);
+    this.errorPreparacion.set('');
+    this.imagenPreparacionFallida.set(false);
+
+    if (!this.authService.sesionActiva()) return;
+
+    this.cargandoPreparacion.set(true);
+
+    this.preparacionesService.listarPendientes().pipe(
+      takeUntilDestroyed(this.destruccion),
+      finalize(() => this.cargandoPreparacion.set(false)),
+    ).subscribe({
+      next: respuesta => {
+        if (this.authService.sesionActiva()) {
+          this.preparacionPendiente.set(
+            respuesta.preparaciones[0] ?? null
+          );
+        }
+      },
+      error: err => {
+        if (err.status === 401) {
+          this.authService.logout();
+          return;
+        }
+
+        this.errorPreparacion.set(
+          'No se pudo cargar tu preparación pendiente.'
+        );
+      },
+    });
   }
 
   cargarDespensa(): void {

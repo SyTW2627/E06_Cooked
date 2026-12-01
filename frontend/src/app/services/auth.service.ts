@@ -8,6 +8,11 @@ export class AuthService {
   private http = inject(HttpClient);
   private readonly apiUrl = '/api/auth';
   private readonly tokenActual = signal(localStorage.getItem('token'));
+  constructor() {
+    if (!this.sesionActiva()) {
+      this.logout();
+    }
+  }
 
   segundosRestantesSesion(): number | null {
     if (!this.tokenActual()) return null;

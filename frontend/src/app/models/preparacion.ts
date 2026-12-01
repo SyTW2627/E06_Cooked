@@ -45,6 +45,7 @@ export interface ResumenPreparacion {
   id: number;
   receta_id: number | null;
   titulo: string;
+  imagen_url: string | null;
   raciones: number;
   estado: 'en_curso' | 'pausada';
   paso_actual: number;

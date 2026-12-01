@@ -564,6 +564,7 @@ export async function listarPreparacionesPendientes(usuarioId) {
        preparacion.id,
        preparacion.receta_id,
        preparacion.titulo,
+       receta.imagen_url,
        preparacion.raciones,
        preparacion.estado,
        preparacion.paso_actual,
@@ -574,11 +575,13 @@ export async function listarPreparacionesPendientes(usuarioId) {
          FILTER (WHERE paso.completado_en IS NOT NULL)
        )::integer AS pasos_completados
      FROM public.preparaciones preparacion
+     LEFT JOIN public.recetas receta
+       ON receta.id = preparacion.receta_id
      LEFT JOIN public.preparacion_pasos paso
        ON paso.preparacion_id = preparacion.id
      WHERE preparacion.usuario_id = $1
        AND preparacion.estado IN ('en_curso', 'pausada')
-     GROUP BY preparacion.id
+     GROUP BY preparacion.id, receta.id
      ORDER BY preparacion.actualizado_en DESC, preparacion.id DESC`,
     [usuarioId]
   );
