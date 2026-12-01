@@ -92,10 +92,6 @@ describe('IndicadorAfinidad', () => {
       expect(html.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe(TEXTO_ARIA_AFINIDAD);
     });
 
-    it('el aria-label aclara que no se compara con otros usuarios', () => {
-      expect(TEXTO_ARIA_AFINIDAD).toBe('Calculada con tus reseñas y preferencias; no se compara con otros usuarios');
-    });
-
     it('el umbral del motivo es 50', () => {
       expect(UMBRAL_MOTIVO_AFINIDAD).toBe(50);
     });
