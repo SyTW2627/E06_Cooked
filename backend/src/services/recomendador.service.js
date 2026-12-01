@@ -338,3 +338,41 @@ export function recomendar({ limite = 6, ...datos }) {
       motivo,
     }));
 } // = SCRUM 100, combinación de métodos =
+
+
+
+export function afinidadReceta({ usuarioId, recetaId, recetas, resenas, preferencias = {} }) {
+  const receta = recetas.find(r => r.id === recetaId);
+  if (!receta) return null;
+  if (receta.autor_id === usuarioId) return { estado: 'propia' };
+
+  const suya = resenas.find(r => r.usuario_id === usuarioId && r.receta_id === recetaId);
+  if (suya) return { estado: 'resenada', puntuacion: suya.puntuacion };
+
+  const excluidos = preferencias.ingredientes_excluidos ?? [];
+  if (receta.ingredientes.some(id => excluidos.includes(id))) return { estado: 'excluida' };
+
+  const elemento = desglosarRecomendaciones({ usuarioId, recetas, resenas, preferencias })
+    .find(e => e.receta.id === recetaId);
+
+  const personalizada =
+    elemento.metodos.contenido != null ||
+    elemento.metodos.colaborativo != null ||
+    (preferencias.categorias_favoritas ?? []).length > 0;
+
+  const desglose = {};
+  for (const nombre of ['contenido', 'popularidad', 'colaborativo']) {
+    const metodo = elemento.metodos[nombre];
+    desglose[nombre] = metodo == null
+      ? null
+      : { puntuacion: Math.round(metodo.puntuacion * 100), peso: PESOS[nombre] };
+  }
+
+  return {
+    estado: 'calculada',
+    afinidad: Math.round(elemento.puntuacion * 100),
+    motivo: elemento.motivo,
+    personalizada,
+    desglose,
+  };
+} 

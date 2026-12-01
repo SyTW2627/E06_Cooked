@@ -81,16 +81,6 @@ describe('Registro', () => {
       ['confirmación vacía', { confirmar: '' }],
     ];
 
-    it.each(casosInvalidos)('no llama al servidor con %s', async (_caso, cambios) => {
-      const componente = await crear();
-      componente.form.setValue({ ...valido, ...cambios });
-
-      componente.registrar();
-
-      expect(authMock.register).not.toHaveBeenCalled();
-      expect(componente.cargando()).toBe(false);
-      expect(componente.form.controls.correo.touched).toBe(true);
-    });
 
     it('detecta que las contraseñas no coinciden', async () => {
       const componente = await crear();

@@ -2,10 +2,11 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { NutritionChart, SegmentoNutricional } from '../nutritionchart/nutritionchart';
 import { Receta } from '../../models/receta';
 import { ETIQUETA_DIFICULTAD } from '../../models/catalogo';
+import { IndicadorAfinidad } from '../indicador-afinidad/indicador-afinidad';
 
 @Component({
   selector: 'app-recipecard',
-  imports: [NutritionChart],
+  imports: [NutritionChart, IndicadorAfinidad],
   templateUrl: './recipecard.html',
   styleUrl: './recipecard.scss',
 })

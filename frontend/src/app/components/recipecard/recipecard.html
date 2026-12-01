@@ -36,6 +36,7 @@
           <span class="card__reviews">({{ receta.num_resenas }})</span>
         }
       </span>
+      <app-indicador-afinidad [receta]="receta" formato="chip" />
     </div>
 
     @if (segmentosNutricion.length > 0) {

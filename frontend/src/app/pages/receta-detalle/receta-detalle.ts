@@ -23,12 +23,13 @@ import { AuthService } from '../../services/auth.service';
 import { DespensaService } from '../../services/despensa.service';
 import { Disponibilidad, FaltaIngrediente } from '../../models/despensa';
 import { CompartirReceta } from '../../components/compartir-receta/compartir-receta';
+import { IndicadorAfinidad } from '../../components/indicador-afinidad/indicador-afinidad';
 
 
 
 @Component({
   selector: 'app-receta-detalle',
-  imports: [RouterLink, Navbar, Resenas, CompartirReceta],
+  imports: [RouterLink, Navbar, Resenas, CompartirReceta, IndicadorAfinidad],
   templateUrl: './receta-detalle.html',
   styleUrl: './receta-detalle.scss',
 })

@@ -16,6 +16,7 @@ import despensaRoutes from './routes/despensa.routes.js';
 import planificadorRoutes from './routes/planificador.routes.js';
 import temporizadoresRoutes from './routes/temporizadores.routes.js';
 import sesionRoutes from './routes/sesion.routes.js';
+import afinidadRoutes from './routes/afinidad.routes.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -59,6 +60,7 @@ app.get('/cook', async (req, res) => {
 
 app.use('/api/recetas', recetasRoutes);
 app.use('/api/recetas', resenasRoutes);
+app.use('/api/recetas', afinidadRoutes);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/auth', sesionRoutes);
