@@ -1,0 +1,61 @@
+@if (vista; as v) {
+  @if (v.tipo === 'porcentaje') {
+    @if (formato === 'chip') {
+      <span
+        class="afinidad-chip"
+        [attr.aria-label]="v.valor + ' % de afinidad. ' + textoAria"
+        [title]="textoAria"
+      >{{ v.valor }} % de afinidad</span>
+    } @else {
+      <section class="afinidad afinidad--anillo" role="group" [attr.aria-label]="textoAria">
+        <div class="afinidad__resumen" [title]="textoAria">
+          <div class="afinidad__anillo" [style.background]="fondoAnillo(v.valor)">
+            <span>{{ v.valor }} %</span>
+          </div>
+          <div>
+            <p class="afinidad__titulo">de afinidad</p>
+            <p class="afinidad__subtitulo">Estimación para ti</p>
+            @if (v.motivo) {
+              <p class="afinidad__motivo">{{ v.motivo }}</p>
+            }
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="afinidad__ver"
+          [attr.aria-expanded]="abierto()"
+          [attr.aria-controls]="idDesglose"
+          (click)="alternarDesglose()"
+        >Ver cómo se calcula</button>
+
+        @if (abierto()) {
+          <div class="desglose" [id]="idDesglose">
+            <ul>
+              @for (fila of v.filas; track fila.nombre) {
+                <li>
+                  <span class="desglose__nombre">{{ fila.nombre }}</span>
+                  @if (fila.metodo; as m) {
+                    <span class="desglose__barra" aria-hidden="true">
+                      <span class="desglose__relleno" [style.width.%]="m.puntuacion"></span>
+                    </span>
+                    <span class="desglose__valor">{{ m.puntuacion }}</span>
+                    <span class="desglose__peso">peso {{ porcentajePeso(m.peso) }} %</span>
+                  } @else {
+                    <span class="desglose__valor">—</span>
+                    <span class="desglose__sin-datos">{{ fila.sinDatos }}</span>
+                  }
+                </li>
+              }
+            </ul>
+            <p class="desglose__nota">
+              Cada método puntúa de 0 a 100.
+            </p>
+          </div>
+        }
+      </section>
+    }
+  } @else {
+    <p class="afinidad afinidad--texto">{{ v.texto }}</p>
+  }
+}

@@ -6,6 +6,7 @@ import {
   MINIMO_VOTOS,
   PESOS,
   UMBRAL_MOTIVO_PERSONAL,
+  afinidadReceta,
   calcularIdf,
   desglosarRecomendaciones,
   elegirMotivo,
@@ -698,5 +699,99 @@ describe('recomendar combinado: filtros y rangos', () => {
     expect(fila.aportes.contenido).toBeCloseTo(0.5 * fila.metodos.contenido.puntuacion);
     expect(fila.aportes.popularidad).toBeCloseTo(0.3 * 0.7);
     expect(fila.puntuacion).toBeCloseTo((fila.aportes.contenido + fila.aportes.popularidad) / 0.8);
+  });
+});
+
+// = SCRUM-116, afinidad de una receta concreta =
+describe('afinidadReceta', () => {
+  const datos = (extra = {}) => ({
+    usuarioId: USUARIO,
+    recetas: CATALOGO_COMBINADO,
+    resenas: [resena(1, 5)],
+    ...extra,
+  });
+
+  it('devuelve null si la receta no está en el catálogo', () => {
+    expect(afinidadReceta({ ...datos(), recetaId: 999 })).toBeNull();
+  });
+
+  it('una receta propia no se puntúa', () => {
+    const recetas = [...CATALOGO_COMBINADO, receta(5, { autor_id: USUARIO })];
+    expect(afinidadReceta({ ...datos({ recetas }), recetaId: 5 })).toEqual({ estado: 'propia' });
+  });
+
+  it('una receta ya reseñada devuelve la nota que le puso el usuario', () => {
+    expect(afinidadReceta({ ...datos(), recetaId: 1 })).toEqual({ estado: 'resenada', puntuacion: 5 });
+  });
+
+  it('una receta con un ingrediente excluido no se puntúa', () => {
+    const preferencias = { ingredientes_excluidos: [R2.ingredientes[0]] };
+    expect(afinidadReceta({ ...datos({ preferencias }), recetaId: 2 })).toEqual({ estado: 'excluida' });
+  });
+
+  it.each([2, 3, 4])('la receta %i tiene la misma afinidad y motivo que en recomendar', (recetaId) => {
+    const enRecomendar = combinado().find(r => r.recetaId === recetaId);
+
+    expect(afinidadReceta({ ...datos(), recetaId })).toMatchObject({
+      estado: 'calculada',
+      afinidad: enRecomendar.afinidad,
+      motivo: enRecomendar.motivo,
+      personalizada: true,
+    });
+  });
+
+  it.each([2, 3, 4])('el desglose de la receta %i es el de desglosarRecomendaciones, de 0 a 100', (recetaId) => {
+    const { metodos } = desglosarRecomendaciones(datos()).find(e => e.receta.id === recetaId);
+
+    expect(afinidadReceta({ ...datos(), recetaId }).desglose).toEqual({
+      contenido: { puntuacion: Math.round(metodos.contenido.puntuacion * 100), peso: PESOS.contenido },
+      popularidad: { puntuacion: Math.round(metodos.popularidad.puntuacion * 100), peso: PESOS.popularidad },
+      colaborativo: null,
+    });
+  });
+
+  it('el desglose explica la cifra: media de los métodos con datos, ponderada por su peso', () => {
+    const { afinidad, desglose } = afinidadReceta({ ...datos(), recetaId: 2 });
+    const metodos = Object.values(desglose).filter(m => m !== null);
+    const media = metodos.reduce((suma, m) => suma + m.peso * m.puntuacion, 0)
+      / metodos.reduce((suma, m) => suma + m.peso, 0);
+
+    expect(Math.abs(media - afinidad)).toBeLessThanOrEqual(1); // solo difiere por el redondeo
+  });
+
+  it('sin reseñas positivas ni vecinos, contenido y colaborativo son null en el desglose', () => {
+    const { desglose } = afinidadReceta({ ...datos({ resenas: [] }), recetaId: 3 });
+
+    expect(desglose.contenido).toBeNull();
+    expect(desglose.colaborativo).toBeNull();
+    expect(desglose.popularidad.peso).toBe(PESOS.popularidad);
+  });
+
+  it('con solo el colaborativo, el desglose tiene colaborativo y no contenido', () => {
+    const resenas = [...DE_U, ...DE_V, ...DE_W, ...DE_X, ...DE_Y];
+    const { desglose } = afinidadReceta({ usuarioId: USUARIO, recetas: CATALOGO_COLAB, resenas, recetaId: 4 });
+
+    expect(desglose.contenido).toBeNull();
+    expect(desglose.colaborativo).toEqual({ puntuacion: expect.any(Number), peso: PESOS.colaborativo });
+    expect(desglose.colaborativo.puntuacion).toBeGreaterThan(0);
+  });
+
+  it('con solo el colaborativo también es personalizada y coincide con recomendar', () => {
+    const resenas = [...DE_U, ...DE_V, ...DE_W, ...DE_X, ...DE_Y];
+    const enRecomendar = colaborativoCombinado().find(r => r.recetaId === 4);
+
+    expect(afinidadReceta({ usuarioId: USUARIO, recetas: CATALOGO_COLAB, resenas, recetaId: 4 }))
+      .toMatchObject({ estado: 'calculada', afinidad: enRecomendar.afinidad, personalizada: true });
+  });
+
+  it('sin reseñas, sin vecinos y sin categorías favoritas no es personalizada', () => {
+    expect(afinidadReceta({ ...datos({ resenas: [] }), recetaId: 3 }))
+      .toMatchObject({ estado: 'calculada', personalizada: false });
+  });
+
+  it('con categorías favoritas es personalizada aunque no tenga reseñas', () => {
+    const preferencias = { categorias_favoritas: [99] };
+    expect(afinidadReceta({ ...datos({ resenas: [], preferencias }), recetaId: 3 }))
+      .toMatchObject({ estado: 'calculada', personalizada: true });
   });
 });
