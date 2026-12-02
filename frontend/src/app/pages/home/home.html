@@ -102,71 +102,67 @@
         <h2>Tu semana, a tu gusto</h2>
         <p>Planifica tus comidas y come mejor cada día.</p>
       </span>
-      <button class="home__planning-button" routerLink="/planificador">
-        Organizar menú
-        <span class="home__arrow-icon" aria-hidden="true">➜</span>
-      </button>
+
+      <div class="home__planning-actions">
+        <button
+          type="button"
+          class="home__planning-toggle"
+          [attr.aria-label]="'Cambiar a ' + (franjaSemana() === 'comida' ? 'cenas' : 'comidas')"
+          (click)="alternarFranja()"
+        >
+          <span aria-hidden="true">{{ franjaSemana() === 'comida' ? '🍽️' : '🌙' }}</span>
+          {{ etiquetaFranja() }}
+          <span aria-hidden="true">{{ franjaSemana() === 'comida' ? '›' : '‹' }}</span>
+        </button>
+
+        <button class="home__planning-button" routerLink="/planificador">
+          Organizar menú
+          <span class="home__arrow-icon" aria-hidden="true">➜</span>
+        </button>
+      </div>
 
       <div class="home__planning-recipes">
-        <div class="home__planning-day">
-          <h3 class="home__planning-day-name">LUN</h3>
-          <div class="home__planning-day-content">
-            <img src="RUTA/receta1.jpg" alt="Pasta al pesto"/>
-            <span class="home__planning-day-meal">Pasta al pesto</span>
-          </div>
-        </div>
+        @if (!conSesion()) {
+          <p class="home__planning-message">
+            Para ver tu semana, <a routerLink="/login">inicia sesión</a>.
+          </p>
+        } @else if (cargandoSemana()) {
+          <p class="home__planning-message" role="status">Cargando tu semana…</p>
+        } @else if (errorSemana()) {
+          <p class="home__planning-message" role="alert">
+            {{ errorSemana() }}
+            <button type="button" (click)="cargarSemana()">Reintentar</button>
+          </p>
+        } @else {
+          @for (dia of diasMenu(); track dia.numero) {
+            <div class="home__planning-day" [class.home__planning-day--hoy]="dia.numero === diaActual">
+              <h3 class="home__planning-day-name">{{ dia.nombre }}</h3>
 
-        <div class="home__planning-day">
-          <h3 class="home__planning-day-name">MAR</h3>
-          <div class="home__planning-day-content">
-            <img src="RUTA/receta2.jpg" alt="Crema de calabaza"/>
-            <span class="home__planning-day-meal">Crema de calabaza</span>
-          </div>
-        </div>
-
-        <div class="home__planning-day">
-          <h3 class="home__planning-day-name">MIÉ</h3>
-          <div class="home__planning-day-content">
-            <img src="RUTA/receta3.jpg" alt="Tortilla de espinacas"/>
-            <span class="home__planning-day-meal">Tortilla de espinacas</span>
-          </div>
-        </div>
-
-        <div class="home__planning-day">
-          <h3 class="home__planning-day-name">JUE</h3>
-          <div class="home__planning-day-content">
-            <img src="RUTA/receta4.jpg" alt="Salmón al horno"/>
-            <span class="home__planning-day-meal">Salmón al horno</span>
-          </div>
-        </div>
-
-        <div class="home__planning-day">
-          <h3 class="home__planning-day-name">VIE</h3>
-          <div class="home__planning-day-content">
-            <img src="RUTA/receta5.jpg" alt="Tacos de garbanzos"/>
-            <span class="home__planning-day-meal">Tacos de garbanzos</span>
-          </div>
-        </div>
-
-        <!-- Días vacíos para añadir comidas -->
-        <div class="home__planning-day">
-          <h3 class="home__planning-day-name">SAB</h3>
-          <div class="home__planning-day-content">
-            <button class="home__planning-add" type="button" aria-label="Añadir comida el sábado">+</button>
-            <span class="home__planning-day-meal">Añadir comida</span>
-          </div>
-        </div>
-
-        <div class="home__planning-day">
-          <h3 class="home__planning-day-name">DOM</h3>
-          <div class="home__planning-day-content">
-            <button class="home__planning-add" type="button" aria-label="Añadir comida el domingo">+</button>
-            <span class="home__planning-day-meal">Añadir comida</span>
-          </div>
-        </div>
+              @if (dia.plato; as plato) {
+                <a class="home__planning-day-content" routerLink="/planificador">
+                  @if (plato.receta.imagen_url) {
+                    <img [src]="plato.receta.imagen_url" alt="" />
+                  } @else {
+                    <span class="home__planning-day-photo" aria-hidden="true"></span>
+                  }
+                  <span class="home__planning-day-meal">{{ plato.receta.titulo }}</span>
+                </a>
+              } @else {
+                <a
+                  class="home__planning-day-content"
+                  routerLink="/planificador"
+                  [attr.aria-label]="'Añadir ' + franjaSemana() + ' el ' + dia.nombre"
+                >
+                  <span class="home__planning-add" aria-hidden="true">+</span>
+                  <span class="home__planning-day-meal">Añadir {{ franjaSemana() }}</span>
+                </a>
+              }
+            </div>
+          }
+        }
       </div>
     </div>
-
+        
     <!-- Bloque "Cocina guiada" -->
     <div class="home__cooking">
       <div class="home__cooking-icon">
