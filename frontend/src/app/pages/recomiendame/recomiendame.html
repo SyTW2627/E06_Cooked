@@ -30,6 +30,69 @@
     </div>
   </section>
 
+  <section class="nutricion" aria-labelledby="nutricion-titulo">
+    <h2 id="nutricion-titulo" class="nutricion__titulo">Filtros nutricionales</h2>
+
+    <div class="chips" role="group" aria-label="Filtros nutricionales por ración">
+      @for (filtro of filtrosNutricionales; track filtro.id) {
+        <button
+          type="button"
+          class="chip"
+          [class.chip--activo]="nutricionalActivo(filtro.id)"
+          [attr.aria-pressed]="nutricionalActivo(filtro.id)"
+          (click)="alternarNutricional(filtro.id)"
+        >
+          {{ filtro.texto }}
+        </button>
+      }
+    </div>
+
+    <div class="kcal">
+      <label for="kcal-max" class="kcal__etiqueta">Calorías máximas por ración</label>
+
+      <div class="kcal__fila">
+        <input
+          #campoKcal
+          id="kcal-max"
+          class="kcal__campo"
+          type="number"
+          inputmode="numeric"
+          step="1"
+          [min]="KCAL_LIMITES.min"
+          [max]="KCAL_LIMITES.max"
+          [attr.aria-invalid]="errorKcal() ? true : null"
+          [attr.aria-describedby]="errorKcal() ? 'kcal-error' : null"
+          (input)="escribirKcal($event)"
+          (keydown.enter)="aplicarKcalEscrita()"
+        />
+        <button type="button" class="boton-secundario" (click)="aplicarKcalEscrita()">Aplicar</button>
+        @if (kcalMax() !== null || kcalTexto() !== '' || errorKcal()) {
+          <button type="button" class="kcal__quitar" (click)="quitarKcal()">Quitar</button>
+        }
+
+        <div class="chips" role="group" aria-label="Cantidades rápidas de calorías por ración">
+          @for (kcal of kcalRapidas; track kcal) {
+            <button
+              type="button"
+              class="chip"
+              [class.chip--activo]="kcalMax() === kcal"
+              [attr.aria-pressed]="kcalMax() === kcal"
+              (click)="elegirKcalRapida(kcal)"
+            >
+              ≤ {{ kcal }} kcal
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (errorKcal()) {
+        <p id="kcal-error" class="kcal__error" role="alert">{{ errorKcal() }}</p>
+      }
+
+      <p class="kcal__estado">Límite de calorías: <strong>{{ textoKcal() }}</strong></p>
+    </div>
+  </section>
+
   @if (cargando()) {
     <p class="estado" role="status">Buscando recetas para ti…</p>
   } @else if (error()) {

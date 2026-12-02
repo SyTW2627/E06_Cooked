@@ -27,13 +27,16 @@ function mediaGlobal(recetas) {
 // Filtros previos. Un dato desconocido (null) nunca cumple un filtro.
 function esCandidata(receta, usuarioId, resenadas, preferencias, filtros) {
   const excluidos = preferencias.ingredientes_excluidos ?? [];
-  const { tiempoMax, kcalMax, categoria } = filtros;
+  const { tiempoMax, kcalMax, categoria, proteinasMin, hidratosMax, grasasMax } = filtros;
 
   if (receta.autor_id === usuarioId) return false;
   if (resenadas.has(receta.id)) return false;
   if (receta.ingredientes.some(id => excluidos.includes(id))) return false;
   if (tiempoMax != null && (receta.tiempo_preparacion_min == null || receta.tiempo_preparacion_min > tiempoMax)) return false;
   if (kcalMax != null && (receta.kcal_racion == null || receta.kcal_racion > kcalMax)) return false;
+  if (proteinasMin != null && (receta.proteinas_racion == null || receta.proteinas_racion < proteinasMin)) return false;
+  if (hidratosMax != null && (receta.hidratos_racion == null || receta.hidratos_racion > hidratosMax)) return false;
+  if (grasasMax != null && (receta.grasas_racion == null || receta.grasas_racion > grasasMax)) return false;
   if (categoria != null && !receta.categorias.includes(categoria)) return false;
   return true;
 }

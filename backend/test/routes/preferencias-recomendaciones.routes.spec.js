@@ -379,7 +379,7 @@ describe('GET /api/usuario/me/recomendaciones', () => {
       expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
       expect(res.json).toHaveBeenCalledExactlyOnceWith({
         error:
-          'Los parámetros permitidos son limite, tiempo_max, kcal_max y categoria.',
+          'Los parámetros permitidos son limite, tiempo_max, kcal_max, categoria, proteinas_min, hidratos_max y grasas_max.',
       });
       expect(simulados.obtenerRecomendaciones)
         .not.toHaveBeenCalled();
