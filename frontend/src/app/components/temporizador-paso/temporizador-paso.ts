@@ -91,6 +91,16 @@ export class TemporizadorPaso {
     });
   }
 
+
+  porcentajeRestante(): number {
+    const duracion = this.temporizador()?.duracion_segundos ?? 0;
+
+    if (duracion <= 0) return 0;
+
+    const porcentaje = (this.restantes() / duracion) * 100;
+    return Math.min(100, Math.max(0, porcentaje));
+  }
+
   textoCuenta(): string {
     const total = this.restantes();
     const horas = Math.floor(total / 3600);

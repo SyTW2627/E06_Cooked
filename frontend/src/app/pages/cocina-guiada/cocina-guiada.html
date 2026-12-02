@@ -131,70 +131,13 @@
       </div>
     }
 
-    <!-- Ajustar raciones -->
-    @if (p.estado === 'en_curso' || p.estado === 'pausada') {
-      <form
-        class="cocina__raciones"
-        (submit)="guardarRaciones($event)"
-        novalidate
-      >
-        <label for="raciones">Número de raciones</label>
 
-        <div class="cocina__controles">
-          <input
-            #campoRaciones
-            id="raciones"
-            type="number"
-            min="1"
-            max="100"
-            step="1"
-            [value]="raciones()"
-            [disabled]="guardando()"
-            (input)="raciones.set(campoRaciones.value)"
-          />
-
-          <button type="submit" [disabled]="guardando()">
-            {{ guardando() ? 'Guardando…' : 'Actualizar raciones' }}
-          </button>
-        </div>
-
-        <p class="cocina__ayuda">
-          Las cantidades se actualizarán al guardar.
-          Los tiempos no cambian automáticamente.
-        </p>
-      </form>
-    }
 
     <div class="cocina__columnas">
       <!-- Ingredientes y navegación entre pasos -->
       <div class="cocina__lateral">
         <section class="cocina__tarjeta">
-          <h2>Ingredientes</h2>
-
-          <p class="cocina__ayuda">
-            Cantidades orientativas para
-            {{ p.raciones }}
-            {{ p.raciones === 1 ? 'ración' : 'raciones' }}.
-          </p>
-
-          <ul class="cocina__ingredientes">
-            @for (ingrediente of p.ingredientes; track ingrediente.id) {
-              <li>
-                <span>{{ ingrediente.nombre }}</span>
-
-                <strong>
-                  {{ mostrarCantidad(ingrediente.cantidad) }}
-                  @if (ingrediente.cantidad !== null) {
-                    {{ ingrediente.unidad }}
-                  }
-                </strong>
-              </li>
-            }
-          </ul>
-        </section>
-
-        <section class="cocina__tarjeta">
-          <h2>Pasos</h2>
+          <h2>Tu preparación</h2>
 
           <nav aria-label="Consultar pasos de la receta">
             <ol class="cocina__pasos">
@@ -212,37 +155,104 @@
                     [disabled]="guardando()"
                     (click)="seleccionarPaso(paso.numero)"
                   >
-                    <span class="cocina__numero">
-                      {{ paso.numero }}
+                  <span class="cocina__numero" aria-hidden="true">
+                    {{ paso.numero }}
+                  </span>
+
+                  <span class="cocina__resumen-paso">
+                    <span class="cocina__nombre-paso">
+                      {{ paso.instruccion }}
                     </span>
 
-                    <span>
+                    <span class="cocina__estado-paso">
                       Paso {{ paso.numero }} ·
                       @if (paso.completado_en !== null) {
                         ✓ Completado
-                      } @else if (
-                        p.estado === 'finalizada' ||
-                        p.estado === 'abandonada'
-                      ) {
-                        No completado
+                      } @else if (p.estado === 'finalizada' || p.estado === 'abandonada') {
+                        Sin completar
                       } @else if (paso.numero === p.paso_actual) {
                         Actual
                       } @else {
                         Pendiente
                       }
                     </span>
+                  </span>
                   </button>
                 </li>
               }
             </ol>
           </nav>
         </section>
+
+
+        <section class="cocina__tarjeta">
+          <h2>Ingredientes</h2>
+
+          <p class="cocina__ayuda">
+            Cantidades orientativas para
+            {{ p.raciones }}
+            {{ p.raciones === 1 ? 'ración' : 'raciones' }}.
+          </p>
+          @if (p.estado === 'en_curso' || p.estado === 'pausada') {
+            <details class="cocina__ajuste-raciones">
+              <summary>Ajustar raciones</summary>
+              <form
+                class="cocina__raciones"
+                (submit)="guardarRaciones($event)"
+                novalidate
+              >
+                <label for="raciones">Número de raciones</label>
+
+                <div class="cocina__controles">
+                  <input
+                    #campoRaciones
+                    id="raciones"
+                    type="number"
+                    min="1"
+                    max="100"
+                    step="1"
+                    [value]="raciones()"
+                    [disabled]="guardando()"
+                    (input)="raciones.set(campoRaciones.value)"
+                  />
+
+                  <button type="submit" [disabled]="guardando()">
+                    {{ guardando() ? 'Guardando…' : 'Actualizar raciones' }}
+                  </button>
+                </div>
+
+                <p class="cocina__ayuda">
+                  Las cantidades se actualizarán al guardar.
+                  Los tiempos no cambian automáticamente.
+                </p>
+              </form>
+            </details>
+          }
+          <ul class="cocina__ingredientes">
+            @for (ingrediente of p.ingredientes; track ingrediente.id) {
+              <li>
+                <span>{{ ingrediente.nombre }}</span>
+
+                <strong>
+                  {{ mostrarCantidad(ingrediente.cantidad) }}
+                  @if (ingrediente.cantidad !== null) {
+                    {{ ingrediente.unidad }}
+                  }
+                </strong>
+              </li>
+            }
+          </ul>
+        </section>
+
+
       </div>
 
       <!-- Paso seleccionado -->
       <section class="cocina__tarjeta">
         @if (pasoSeleccionado(); as seleccionado) {
-          <h2>Paso {{ seleccionado.numero }}</h2>
+          <h2 class="cocina__indicador-paso">
+            Paso {{ p.pasos.indexOf(seleccionado) + 1 }} de {{ p.pasos.length }}
+          </h2>
 
           @if (seleccionado.completado_en !== null) {
             <p class="cocina__etiqueta">✓ Paso completado</p>
@@ -279,20 +289,7 @@
             {{ seleccionado.instruccion }}
           </p>
 
-          @if (seleccionado.temporizador_segundos !== null) {
-            <app-temporizador-paso
-              [preparacionId]="p.id"
-              [pasoId]="seleccionado.id"
-              [revision]="revisionTemporizador()"
-              [habilitado]="
-                seleccionado.numero === p.paso_actual &&
-                seleccionado.completado_en === null &&
-                p.estado === 'en_curso' &&
-                !guardando()
-              "
-              (bloqueado)="temporizadorBloqueado.set($event)"
-            />
-          }
+
 
           <div class="cocina__acciones">
             @if (
@@ -339,6 +336,22 @@
           </p>
         }
       </section>
+      @if (pasoSeleccionado(); as seleccionado) {
+        @if (seleccionado.temporizador_segundos !== null) {
+          <app-temporizador-paso
+            [preparacionId]="p.id"
+            [pasoId]="seleccionado.id"
+            [revision]="revisionTemporizador()"
+            [habilitado]="
+              seleccionado.numero === p.paso_actual &&
+              seleccionado.completado_en === null &&
+              p.estado === 'en_curso' &&
+              !guardando()
+            "
+            (bloqueado)="temporizadorBloqueado.set($event)"
+          />
+        }
+      }
     </div>
   } @else if (receta(); as r) {
     <!-- Antes de iniciar una preparación -->

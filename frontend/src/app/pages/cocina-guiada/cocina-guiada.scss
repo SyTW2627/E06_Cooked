@@ -367,3 +367,100 @@
   gap: 20px;
   margin-top: 20px;
 }
+
+@media (min-width: 1000px) {
+  .cocina__columnas {
+    --ancho-lateral: clamp(210px, 24%, 285px);
+    grid-template-columns: var(--ancho-lateral) minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .cocina__columnas:has(> app-temporizador-paso) {
+    grid-template-columns:
+      var(--ancho-lateral)
+      minmax(0, 2fr)
+      minmax(225px, 1fr);
+  }
+}
+
+.cocina__columnas > app-temporizador-paso {
+  min-width: 0;
+  margin: 0;
+}
+
+@media (max-width: 999px) {
+  .cocina__columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cocina__columnas > .cocina__lateral {
+    order: 1;
+  }
+}
+
+.cocina__ajuste-raciones {
+  margin: 12px 0 16px;
+
+  summary {
+    width: fit-content;
+    padding: 6px 0;
+    color: #4e2a47;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  summary:focus-visible {
+    outline: 2px solid #4e2a47;
+    outline-offset: 3px;
+  }
+
+  .cocina__raciones {
+    margin: 8px 0 0;
+    padding: 12px 0 0;
+    border: 0;
+    border-top: 1px solid #e8dfd8;
+    border-radius: 0;
+    background: transparent;
+  }
+}
+
+.cocina__resumen-paso {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cocina__nombre-paso {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cocina__estado-paso {
+  color: #625761;
+  font-size: 0.85rem;
+}
+
+.cocina .cocina__selector-paso--seleccionado {
+  border-color: #b6bf87;
+  background: #eff0da;
+
+  .cocina__numero {
+    background: #4e2a47;
+    color: #fff;
+  }
+}
+
+.cocina .cocina__indicador-paso {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #eff0da;
+  color: #4e2a47;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
