@@ -509,31 +509,32 @@ export class Planificador implements OnInit {
     });
   }
 
-  // Descarga la lista de la semana como archivo de texto
-  descargarLista(): void {
-    const items = this.lista();
-    if (items.length === 0) return;
-
-    const lineas = items.map((item) => {
-      const marca = item.comprado ? '[x]' : '[ ]';
-      return `${marca} ${item.nombre} - ${this.textoCantidad(item)}`;
+  // Fecha de hoy para el pie de la hoja imprimible
+  fechaHoy(): string {
+    return new Date().toLocaleDateString('es-ES', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
     });
+  }
 
-    const texto = [
-      `Lista de la compra - semana del ${this.rangoSemana()}`,
-      '',
-      ...lineas,
-    ].join('\n');
+  // Abre el diálogo de impresión: ahí el usuario elige «Guardar como PDF»
+  imprimirLista(): void {
+    if (this.lista().length === 0) return;
 
-    const blob = new Blob([texto], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+    // El navegador propone el título de la página como nombre del archivo
+    const tituloOriginal = document.title;
+    document.title = `lista-compra-${this.fechaInicio()}`;
 
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.download = `lista-compra-${this.fechaInicio()}.txt`;
-    enlace.click();
+    window.addEventListener(
+      'afterprint',
+      () => {
+        document.title = tituloOriginal;
+      },
+      { once: true }
+    );
 
-    URL.revokeObjectURL(url);
+    window.print();
   }
 
   // ---------- Fechas (siempre en hora local, formato 'AAAA-MM-DD') ----------

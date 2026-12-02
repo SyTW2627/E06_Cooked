@@ -253,8 +253,8 @@
           <span>Se agrupan los ingredientes y se descuentan tus existencias.</span>
         </div>
       }
-      <button type="button" class="generar" (click)="descargarLista()">
-        ⬇️ Descargar lista
+      <button type="button" class="enlace" (click)="imprimirLista()">
+        🖨️ Descargar PDF
       </button>
 
       <button
@@ -316,6 +316,30 @@
       }
     </section>
   }
+
+  <section class="hoja-impresion" aria-hidden="true">
+    <header class="hoja-cabecera">
+      <img class="hoja-logo" src="/images/Cooked-logo.svg" alt="Cooked" />
+      <div class="hoja-titulo">
+        <h1>Lista de la compra</h1>
+        <p>Semana del {{ rangoSemana() }} · {{ numPersonas() }} {{ numPersonas() === 1 ? 'persona' : 'personas' }}</p>
+      </div>
+    </header>
+
+    <ul class="hoja-items">
+      @for (item of lista(); track item.id) {
+        <li [class.comprado]="item.comprado">
+          <span class="casilla">{{ item.comprado ? '✓' : '' }}</span>
+          <span class="hoja-nombre">{{ item.nombre }}</span>
+          <span class="hoja-cantidad">{{ textoCantidad(item) }}</span>
+        </li>
+      }
+    </ul>
+
+    <footer class="hoja-pie">
+      Generado con Cooked el {{ fechaHoy() }} · ¿Y tú, estás cooked?
+    </footer>
+  </section>
 </main>
 
 @if (hueco()) {
