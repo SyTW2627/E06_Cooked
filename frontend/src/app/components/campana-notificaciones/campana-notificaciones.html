@@ -1,0 +1,50 @@
+@if (auth.sesionActiva()) {
+  <button
+    type="button"
+    class="campana__boton"
+    aria-controls="desplegable-notificaciones"
+    [attr.aria-label]="noLeidas() > 0 ? 'Notificaciones (' + noLeidas() + ' sin leer)' : 'Notificaciones'"
+    [attr.aria-expanded]="abierta()"
+    (click)="alternar()"
+  >
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
+      <path
+        d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"
+        fill="currentColor"
+      />
+    </svg>
+
+    @if (noLeidas() > 0) {
+      <span class="campana__contador" aria-hidden="true">{{ noLeidas() }}</span>
+    }
+  </button>
+
+  @if (abierta()) {
+    <section
+      id="desplegable-notificaciones"
+      class="campana__desplegable"
+      aria-label="Notificaciones"
+    >
+      <h2 class="campana__titulo">Notificaciones</h2>
+
+      @if (cargando()) {
+        <p class="campana__estado">Cargando…</p>
+      } @else if (error()) {
+        <p class="campana__estado" role="alert">{{ error() }}</p>
+      } @else if (notificaciones().length === 0) {
+        <p class="campana__estado">No tienes notificaciones.</p>
+      } @else {
+        <ul class="campana__lista">
+          @for (n of notificaciones(); track n.tipo + n.id) {
+            <li class="campana__item" [class.campana__item--nueva]="!n.leida">
+              <a [routerLink]="enlace(n)" (click)="cerrar()">
+                <span>{{ texto(n) }}</span>
+                <time [attr.datetime]="n.fecha">{{ n.fecha | date: 'dd/MM/yyyy HH:mm' }}</time>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+}

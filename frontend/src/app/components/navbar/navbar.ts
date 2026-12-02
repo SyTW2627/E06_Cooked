@@ -1,10 +1,11 @@
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { CampanaNotificaciones } from '../campana-notificaciones/campana-notificaciones';
 
 @Component({
   selector: 'app-navbar',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, CampanaNotificaciones],
   templateUrl: './navbar.html',
   styleUrl: './navbar.scss',
   host: {
