@@ -1,6 +1,6 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap, of, catchError, finalize } from 'rxjs';
+import { switchMap, of, catchError, finalize, map, tap } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { Search } from '../../components/search/search';
 import { RecipeCard } from '../../components/recipecard/recipecard';
@@ -30,6 +30,13 @@ export function lunesDe(fecha: Date): string {
   const diasDesdeLunes = (d.getDay() + 6) % 7; // getDay(): 0 = domingo
   d.setDate(d.getDate() - diasDesdeLunes);
   return aTexto(d);
+}
+
+// Cambia a medianoche y sirve para rotar cosas a diario
+export function numeroDeDia(fecha: Date): number {
+  return Math.floor(
+    Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()) / 86400000
+  );
 }
 
 @Component({
@@ -109,32 +116,94 @@ export class Home implements OnInit {
   }
 
   ngOnInit(): void {
-    const receta = this.authService.sesionActiva()
-      ? this.recomendacionesService.obtener({ limite: 1 }).pipe(
-          catchError(() => of([])),
-          switchMap((lista) =>
-            lista.length > 0
-              ? this.recetasService.obtener(lista[0].recetaId)
-              : this.mejorValorada()
-          ),
-        )
-      : this.mejorValorada();
-
-    receta.subscribe({
-      next: (receta) => {
-        this.recetaDelDia.set(receta);
-        this.cargandoRecetaDelDia.set(false);
-      },
-      error: () => {
-        this.cargandoRecetaDelDia.set(false);
-      },
-    });
-
-    this.cargarDespensa();
-    this.cargarPreparacionPendiente();
+    this.cargarRecetaDelDia();
     this.cargarDespensa();
     this.cargarPreparacionPendiente();
     this.cargarSemana();
+  }
+
+  // ---------- Receta del día ----------
+  private readonly maxCandidatasRecetaDelDia = 6;
+
+  // Ids de las recetas candidatas: las mejores recomendaciones, o las primeras del catálogo
+  private candidatasRecetaDelDia() {
+    if (!this.authService.sesionActiva()) return this.idsDelCatalogo();
+
+    return this.recomendacionesService
+      .obtener({ limite: this.maxCandidatasRecetaDelDia })
+      .pipe(
+        catchError(() => of([])),
+        map((lista) => (lista as { recetaId: number }[]).map((r) => r.recetaId)),
+        switchMap((ids) => (ids.length > 0 ? of(ids) : this.idsDelCatalogo())),
+      );
+  }
+
+  private idsDelCatalogo() {
+    return this.recetasService
+      .listar({ q: '', categorias: [], tiempoMax: '', pagina: 1 })
+      .pipe(
+        map((pagina) =>
+          pagina.items.slice(0, this.maxCandidatasRecetaDelDia).map((r) => r.id)
+        ),
+      );
+  }
+
+  // Elige la receta del día (una por día) y la guarda para no cambiarla hasta mañana
+  private cargarRecetaDelDia(usarGuardada = true): void {
+    const hoy = aTexto(new Date());
+    const clave = `receta_del_dia_${this.authService.usuarioActual()?.id ?? 'invitado'}`;
+
+    const guardada = usarGuardada ? this.leerRecetaDelDia(clave) : null;
+    const idGuardado = guardada?.dia === hoy ? guardada.id : null;
+
+    const idReceta =
+      idGuardado !== null
+        ? of<number | null>(idGuardado)
+        : this.candidatasRecetaDelDia().pipe(
+            map((ids) =>
+              ids.length > 0 ? ids[numeroDeDia(new Date()) % ids.length] : null
+            ),
+            tap((id) => {
+              if (id !== null) this.guardarRecetaDelDia(clave, hoy, id);
+            }),
+          );
+
+    idReceta
+      .pipe(switchMap((id) => (id === null ? of(null) : this.recetasService.obtener(id))))
+      .subscribe({
+        next: (receta) => {
+          this.recetaDelDia.set(receta);
+          this.cargandoRecetaDelDia.set(false);
+        },
+        error: () => {
+          if (idGuardado !== null) {
+            // La receta guardada ya no existe: se elige otra
+            localStorage.removeItem(clave);
+            this.cargarRecetaDelDia(false);
+            return;
+          }
+          this.cargandoRecetaDelDia.set(false);
+        },
+      });
+  }
+
+  private leerRecetaDelDia(clave: string): { dia: string; id: number } | null {
+    try {
+      const datos = JSON.parse(localStorage.getItem(clave) ?? 'null');
+      return datos && typeof datos.dia === 'string' && Number.isInteger(datos.id)
+        ? datos
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private guardarRecetaDelDia(clave: string, dia: string, id: number): void {
+    try {
+      localStorage.setItem(clave, JSON.stringify({ dia, id }));
+    } catch (error) {
+      console.warn('No se pudo guardar la receta del día', error);
+    }
   }
 
   // Carga la preparación pendiente del usuario, si existe. Si no hay sesión activa, no hace nada.
