@@ -5,12 +5,22 @@
     temporizador()?.estado === 'finalizado'
   "
 >
-  <h3>Temporizador</h3>
+  <h3>Temporizador del Paso</h3>
 
   @if (temporizador(); as t) {
-    <p class="temporizador__cuenta" role="timer">
-      {{ textoCuenta() }}
-    </p>
+    <div
+      class="temporizador__reloj"
+      [style.--porcentaje]="porcentajeRestante() + '%'"
+    >
+      <div class="temporizador__esfera">
+        <span class="temporizador__cuenta" role="timer" aria-label="Tiempo restante">
+          {{ textoCuenta() }}
+        </span>
+        <span class="temporizador__leyenda" aria-hidden="true">
+          Tiempo restante
+        </span>
+      </div>
+    </div>
 
     <p class="temporizador__estado" role="status">
       {{ textoEstado() }}
