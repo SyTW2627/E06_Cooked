@@ -112,7 +112,6 @@ almacenamiento de imágenes entre los diversos objetivos propuestos para cubrir 
 | `ingredientes` (campos nutricionales) | Guardar los valores nutricionales de cada ingrediente, obtenidos con una API externa. |
 | `recetas_nutricion` | Guardar el valor nutricional calculado de la receta. |
 
-[AÑADIR AQUI LAS PARTES QUE HICIERON USTEDES]
 
 La tabla `recetas_guardadas` utiliza la combinación de usuario y
 receta como clave primaria, evitando que una misma receta aparezca
