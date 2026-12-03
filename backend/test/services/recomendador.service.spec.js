@@ -23,7 +23,6 @@ import {
 
 const USUARIO = 1;
 
-// Receta de prueba: solo se indican los campos que cambian en cada test.
 function receta(id, datos = {}) {
   return {
     id,
@@ -126,7 +125,6 @@ describe('recomendar sin historial: filtros', () => {
     expect(ids(resultado)).toEqual([1]);
   });
 
-  // SCRUM-120: filtros nutricionales por ración.
   it.each([
     ['proteínas mínimas', { proteinasMin: 20 }, 'proteinas_racion', 20, 19.9],
     ['hidratos máximos', { hidratosMax: 30 }, 'hidratos_racion', 30, 30.1],
@@ -167,7 +165,7 @@ describe('recomendar sin historial: filtros', () => {
       receta(1, { proteinas_racion: null, hidratos_racion: null, grasas_racion: null }),
       receta(2, { proteinas_racion: 5, hidratos_racion: 90, grasas_racion: 40, valoracion_media: 4, num_resenas: 2 }),
     ];
-    // Como llegaban antes de SCRUM-120: sin proteínas, hidratos ni grasas.
+    // Sin proteínas, hidratos ni grasas, como llegaban antes.
     const recetasAntes = recetas.map(({ proteinas_racion, hidratos_racion, grasas_racion, ...resto }) => resto);
     const datos = { usuarioId: USUARIO, resenas: [], filtros: { kcalMax: 500 } };
 
@@ -254,8 +252,7 @@ describe('recomendar sin historial: orden y resultado', () => {
   });
 
   it('redondea la puntuación a 2 decimales', () => {
-    // receta 1: 0.25·5 + 0.75·4.333… = 4.5 → / 5 = 0.9
-    // receta 2: 0.4·4 + 0.6·4.333… = 4.2 → / 5 = 0.84
+    // receta 1: 0.25·5 + 0.75·4.333… = 4.5 → 0.9; receta 2: 0.4·4 + 0.6·4.333… = 4.2 → 0.84
     const resultado = recomendar({
       usuarioId: USUARIO,
       recetas: [
@@ -329,7 +326,6 @@ describe('recomendar sin historial: categorías favoritas', () => {
   });
 });
 
-// SCRUM 51: recomendación por contenido
 
 const R1 = receta(1, { titulo: 'Pasta al pesto', categorias: [4], ingredientes: [7, 8, 5] });
 const R2 = receta(2, { titulo: 'Pasta con setas', categorias: [4], ingredientes: [7, 2, 5] });
@@ -499,11 +495,9 @@ describe('contenido: puntuacionesContenido', () => {
   });
 });
 
-// = SCRUM 99, filtrado colaborativo =
 const CATALOGO_COLAB = [1, 2, 3, 4, 5, 6].map(id => receta(id));
 const MOTIVO_COLAB = 'A usuarios con gustos parecidos a los tuyos les gustó esta receta';
 
-// Reseñas de un usuario a partir de { recetaId: puntuacion }.
 function resenasDe(usuario_id, notas) {
   return Object.entries(notas).map(([receta_id, puntuacion]) =>
     resena(Number(receta_id), puntuacion, usuario_id)
@@ -608,7 +602,6 @@ describe('colaborativo: puntuacionesColaborativo', () => {
   });
 });
 
-// = SCRUM 100, combinación de métodos =
 const CATALOGO_COMBINADO = [
   R1,
   { ...R2, valoracion_media: 3, num_resenas: 3 },
@@ -753,7 +746,6 @@ describe('recomendar combinado: filtros y rangos', () => {
   });
 });
 
-// = SCRUM-116, afinidad de una receta concreta =
 describe('afinidadReceta', () => {
   const datos = (extra = {}) => ({
     usuarioId: USUARIO,

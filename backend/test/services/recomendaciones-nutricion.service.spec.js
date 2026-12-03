@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// SCRUM-120: proteínas, hidratos y grasas por ración llegan al recomendador.
 const simulados = vi.hoisted(() => ({
   query: vi.fn(),
   preferencias: vi.fn(),

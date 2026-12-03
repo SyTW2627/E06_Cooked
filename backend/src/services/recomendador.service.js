@@ -1,4 +1,3 @@
-// = SCRUM 98, recomendaciones sin historial =
 // usa las preferencias del usuario (categoría fav y ingredientes excluidos) para dar algo de personalización
 // pero en general usar la puntuación global de las recetas (usando la valoración de las reseñas)
 
@@ -48,10 +47,8 @@ function motivoPopularidad(receta) {
   return `Popular en Cooked: ${media} de media en ${receta.num_resenas} ${resenas}`;
 }
 
-// = SCRUM 98, recomendaciones sin historial =
 
 
-// = SCRUM 51, recomendación por contenido =
 // Cada receta se compara con el perfil del usuario (reseñas) usando TF-IDF y la similitud del coseno.
 
 // Términos de una receta. El prefijo distingue la categoría 5 del ingrediente 5.
@@ -115,7 +112,7 @@ export function perfilUsuario(usuarioId, resenas, vectores) {
 }
 
 // Devuelve Map(recetaId → { puntuacion entre 0 y 1, motivo }) para todas las recetas,
-// o null si el usuario no tiene ninguna reseña positiva (arranque en frío: se usa SCRUM-98).
+// o null si el usuario no tiene ninguna reseña positiva (arranque en frío: se usa la popularidad).
 export function puntuacionesContenido({ usuarioId, recetas, resenas }) {
   const idf = calcularIdf(recetas);
   const vectores = new Map(recetas.map(receta => [receta.id, vectorTfIdf(receta, idf)]));
@@ -161,9 +158,8 @@ export function puntuacionesContenido({ usuarioId, recetas, resenas }) {
     });
   }
   return puntuaciones;
-} // = SCRUM 51, recomendación por contenido =
+}
 
-// = SCRUM 99, filtrado colaborativo =
 // Basado en usuarios: se buscan los usuarios con gustos parecidos (vecinos), se predice la nota a las recetas que el usuario aún no ha reseñado.
 
 // Reseñas por ambos necesarias para comparar dos usuarios.
@@ -240,10 +236,9 @@ export function puntuacionesColaborativo({ usuarioId, recetas, resenas }) {
     });
   }
   return hayPrediccion ? puntuaciones : null;
-} // = SCRUM 99, filtrado colaborativo =
+}
 
 
-// = SCRUM 100, combinación de métodos =
 
 // Pesos de cada método.
 // Contenido: compara el parecido de las recetas (ingredientes y categorias) que no ha interactuado con las que el usuario valoró bien.(TF-IDF)
@@ -340,7 +335,7 @@ export function recomendar({ limite = 6, ...datos }) {
       afinidad: Math.round(puntuacion * 100),
       motivo,
     }));
-} // = SCRUM 100, combinación de métodos =
+}
 
 
 

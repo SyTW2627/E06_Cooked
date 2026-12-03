@@ -16,7 +16,7 @@ export interface NuevoIngredienteDespensa extends CantidadDespensa {
   ingredienteId: number;
 }
 
-// SCRUM-55: lo que falta de una receta (cantidades ya escaladas a las raciones pedidas).
+// Cantidades ya escaladas a las raciones pedidas.
 export interface FaltaIngrediente {
   ingredienteId: number;
   nombre: string;
@@ -32,7 +32,6 @@ export interface Disponibilidad {
   cobertura: number;
 }
 
-// Una receta de "¿Qué puedes cocinar?": los campos del listado de recetas más su disponibilidad.
 export interface RecetaDespensa extends RecetaResumen {
   kcal_racion: number | null;
   tieneTodo: boolean;

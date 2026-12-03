@@ -30,7 +30,6 @@ export function esUnidadValida(unidad) {
   return UNIDADES.includes(normalizarUnidad(unidad));
 }
 
-// Compatibles: la misma unidad oficial, o dos convertibles de la misma magnitud.
 export function sonCompatibles(a, b) {
   const unidadA = normalizarUnidad(a);
   const unidadB = normalizarUnidad(b);
@@ -67,12 +66,10 @@ export function restar(a, b) {
   return { cantidad: redondear(a.cantidad - otra), unidad: normalizarUnidad(a.unidad) };
 }
 
-// Lo que falta de un ingrediente de la receta, en la unidad de la receta, o null si no falta nada.
 export function cantidadQueFalta(necesario, enDespensa) {
-  // Receta sin cantidad ("al gusto") o con cantidad 0: nunca falta, esté o no en la despensa (decisión: es prescindible)
+  // Sin cantidad ("al gusto") nunca falta, esté o no en la despensa: es prescindible.
   if (!(Number.isFinite(necesario?.cantidad) && necesario.cantidad > 0)) return null;
 
-  // No está en la despensa: falta todo.
   if (enDespensa == null) {
     return { cantidad: redondear(necesario.cantidad), unidad: normalizarUnidad(necesario.unidad) };
   }

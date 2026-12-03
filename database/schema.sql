@@ -27,7 +27,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
 
-
+CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA public;
 --
 -- TOC entry 3722 (class 0 OID 0)
 -- Dependencies: 5

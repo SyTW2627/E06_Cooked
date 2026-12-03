@@ -9,7 +9,6 @@ import { RecomendacionesService } from '../../services/recomendaciones.services'
 import { DespensaService } from '../../services/despensa.service';
 import { PreparacionesService } from '../../services/preparaciones.service';
 
-// Solo el bloque "De tu despensa a tu plato". Todos los servicios están simulados.
 describe('Home: De tu despensa a tu plato', () => {
   const recetas = { listar: vi.fn(), obtener: vi.fn() };
   const recomendaciones = { obtener: vi.fn() };

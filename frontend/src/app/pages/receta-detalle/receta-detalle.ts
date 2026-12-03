@@ -69,9 +69,13 @@ export class RecetaDetalle implements OnInit {
 
   racionesElegidas = signal<number | null>(null);
 
-  // SCRUM-55: qué tengo y qué me falta de mi despensa (solo con sesión).
   readonly disponibilidad = signal<Disponibilidad | null>(null);
   private peticionDisponibilidad?: Subscription;
+
+  readonly anadiendoALaCompra = signal(false);
+  readonly anadidaALaCompra = signal(false);
+  readonly mensajeCompra = signal('');
+  readonly errorCompra = signal('');
 
   dificultades: Record<string, string> = {
     facil: 'Fácil',
@@ -114,8 +118,6 @@ export class RecetaDetalle implements OnInit {
     this.cargarDisponibilidad(r);
   }
 
-  // SCRUM-55. Sin sesión no se pide nada y la ficha queda como estaba.
-  // Si cambian las raciones, se cancela la petición anterior y vale solo la última.
   cargarDisponibilidad(r: Receta): void {
     if (!localStorage.getItem('token')) return;
 
@@ -129,21 +131,17 @@ export class RecetaDetalle implements OnInit {
       });
   }
 
-  // Insignia por ingrediente: "completo" (verde, lo tengo y alcanza), "parcial" (naranja, lo tengo
-  // pero no alcanza: también está en faltan) o "no" (no está en mi despensa, sin insignia).
   estadoIngrediente(i: IngredienteReceta): 'completo' | 'parcial' | 'no' {
     const d = this.disponibilidad();
     if (!d?.tiene.includes(i.id)) return 'no';
     return d.faltan.some((f) => f.ingredienteId === i.id) ? 'parcial' : 'completo';
   }
 
-  // Texto de la insignia naranja: "Te faltan 60 g".
   textoFaltaIngrediente(i: IngredienteReceta): string {
     const falta = this.disponibilidad()?.faltan.find((f) => f.ingredienteId === i.id);
     return falta ? `Te faltan ${this.cantidadFalta(falta)}` : '';
   }
 
-  // "Te faltan 200 g de setas y 600 ml de caldo" o "Tienes todo".
   textoFaltan(): string {
     const d = this.disponibilidad();
     if (!d) return '';
@@ -154,9 +152,27 @@ export class RecetaDetalle implements OnInit {
     return partes.length === 0 ? `Te faltan ${ultima}` : `Te faltan ${partes.join(', ')} y ${ultima}`;
   }
 
-  // "200 g", "1,5 kg": coma decimal como en el resto de la ficha.
   private cantidadFalta(f: FaltaIngrediente): string {
     return `${f.cantidad.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ${f.unidad}`;
+  }
+
+  anadirALaCompra(r: Receta): void {
+    if (this.anadiendoALaCompra() || this.anadidaALaCompra()) return;
+
+    this.anadiendoALaCompra.set(true);
+    this.errorCompra.set('');
+
+    this.despensa.anadirFaltanALaCompra(r.id, this.raciones(r)).subscribe({
+      next: () => {
+        this.anadiendoALaCompra.set(false);
+        this.anadidaALaCompra.set(true);
+        this.mensajeCompra.set('Añadido a tu lista. Si regeneras la lista en el planificador, se recalculará.');
+      },
+      error: () => {
+        this.anadiendoALaCompra.set(false);
+        this.errorCompra.set('No se pudo añadir a la lista de la compra.');
+      },
+    });
   }
 
   cantidad(i: IngredienteReceta, r: Receta): string {

@@ -29,6 +29,32 @@ app-buscador-recetas {
   min-width: 240px;
 }
 
+.catalogo__tiempo select:focus {
+  outline: none;
+  border-color: #4E2A47;
+  box-shadow: 0 0 0 3px rgba(78, 42, 71, 0.12);
+}
+
+.catalogo__boton {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background-color: #4E2A47;
+  color: #FFFFFF;
+  font: 600 14px/20px 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.catalogo__boton:hover:not(:disabled) {
+  background-color: #68405F;
+}
+
+.catalogo__boton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* ---------- Filtros ---------- */
 .catalogo__filtros {
   display: flex;
@@ -147,7 +173,10 @@ app-buscador-recetas {
 }
 
 .catalogo__tarjeta {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   background-color: #FCF8F0;
   border: 1px solid #E5DCD8;
@@ -164,6 +193,7 @@ app-buscador-recetas {
 
 .catalogo__imagen {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   height: 190px;
@@ -180,13 +210,19 @@ app-buscador-recetas {
 }
 
 .catalogo__tarjeta h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-height: 2.6em;
   margin: 14px 16px 4px;
   color: #4E2A47;
   font: 700 18px/1.3 'Playfair Display', serif;
 }
 
 .catalogo__meta {
-  margin: 0 16px 16px;
+  margin: auto 16px 16px;
   color: #867079;
   font: 400 13px/18px 'Inter', sans-serif;
 }

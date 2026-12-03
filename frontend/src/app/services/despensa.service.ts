@@ -8,6 +8,7 @@ import {
   NuevoIngredienteDespensa,
   RecetaDespensa,
 } from '../models/despensa';
+import { lunesDe } from '../utils/planificador_fechas';
 
 @Injectable({ providedIn: 'root' })
 export class DespensaService {
@@ -42,7 +43,6 @@ export class DespensaService {
     return this.http.delete<void>(`/api/despensa/${ingredienteId}`, { headers: this.cabeceras() });
   }
 
-  // SCRUM-55: recetas que aprovechan mi despensa ("¿Qué puedes cocinar?").
   recetas(raciones: number): Observable<RecetaDespensa[]> {
     return this.http
       .get<{ items: RecetaDespensa[] }>('/api/despensa/recetas', {
@@ -52,7 +52,6 @@ export class DespensaService {
       .pipe(map((respuesta) => respuesta.items));
   }
 
-  // SCRUM-55: qué tengo y qué me falta de una receta (ficha).
   disponibilidadReceta(recetaId: number, raciones: number): Observable<Disponibilidad> {
     return this.http
       .get<{ disponibilidad: Disponibilidad }>(`/api/despensa/recetas/${recetaId}`, {
@@ -60,5 +59,15 @@ export class DespensaService {
         headers: this.cabeceras(),
       })
       .pipe(map((respuesta) => respuesta.disponibilidad));
+  }
+
+  anadirFaltanALaCompra(recetaId: number, raciones: number): Observable<number> {
+    return this.http
+      .post<{ anadidos: number }>(
+        `/api/despensa/recetas/${recetaId}/compra`,
+        { fechaInicio: lunesDe(new Date()), raciones },
+        { headers: this.cabeceras() }
+      )
+      .pipe(map((respuesta) => respuesta.anadidos));
   }
 }

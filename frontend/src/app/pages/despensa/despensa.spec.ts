@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Despensa } from './despensa';
 import { DespensaService } from '../../services/despensa.service';
@@ -12,7 +12,14 @@ describe('Despensa: gestionar mis ingredientes', () => {
   const arroz = { ingredienteId: 20, nombre: 'arroz', cantidad: 250, unidad: 'g' };
   const sal = { ingredienteId: 50, nombre: 'sal', cantidad: null, unidad: null };
 
-  const despensa = { listar: vi.fn(), anadir: vi.fn(), actualizar: vi.fn(), quitar: vi.fn(), recetas: vi.fn() };
+  const despensa = {
+    listar: vi.fn(),
+    anadir: vi.fn(),
+    actualizar: vi.fn(),
+    quitar: vi.fn(),
+    recetas: vi.fn(),
+    anadirFaltanALaCompra: vi.fn(),
+  };
   const ingredientes = { buscar: vi.fn() };
 
   beforeEach(() => {
@@ -101,7 +108,6 @@ describe('Despensa: gestionar mis ingredientes', () => {
     expect(componente.items()).toEqual([sal]);
   });
 
-  // SCRUM-55: ¿Qué puedes cocinar?
   describe('¿Qué puedes cocinar?', () => {
     const falta = (nombre: string) => ({ ingredienteId: 1, nombre, cantidad: 1, unidad: 'ud' });
     const tortilla = { id: 1, titulo: 'Tortilla', tieneTodo: true, faltan: [] };
@@ -144,6 +150,71 @@ describe('Despensa: gestionar mis ingredientes', () => {
       componente.quitar(20);
 
       expect(despensa.recetas).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Añadir lo que falta a la compra', () => {
+    const conFalta = (id: number) => ({ id, titulo: `Receta ${id}`, tieneTodo: false, faltan: [] });
+
+    it('muestra "Buscando recetas" mientras llegan y deja de hacerlo al llegar o al fallar', () => {
+      const respuesta = new Subject<never[]>();
+      despensa.recetas.mockReturnValue(respuesta);
+
+      componente.cargarRecetas();
+      expect(componente.cargandoRecetas()).toBe(true);
+
+      respuesta.next([]);
+      expect(componente.cargandoRecetas()).toBe(false);
+
+      despensa.recetas.mockReturnValue(throwError(() => new Error('caída')));
+      componente.cargarRecetas();
+      expect(componente.cargandoRecetas()).toBe(false);
+    });
+
+    it('enseña 4 recetas de "Con un poco más" y "ver más" muestra el resto', () => {
+      despensa.recetas.mockReturnValue(of([1, 2, 3, 4, 5, 6].map(conFalta)));
+      componente.cargarRecetas();
+
+      expect(componente.conUnPocoMasVisibles().map((r) => r.id)).toEqual([1, 2, 3, 4]);
+
+      componente.verTodasRecetas.set(true);
+      expect(componente.conUnPocoMasVisibles().map((r) => r.id)).toEqual([1, 2, 3, 4, 5, 6]);
+    });
+
+    it('envía el id de la receta y las raciones elegidas, la marca como añadida y avisa', () => {
+      despensa.anadirFaltanALaCompra.mockReturnValue(of(2));
+
+      componente.anadirALaCompra(conFalta(7) as never);
+
+      expect(despensa.anadirFaltanALaCompra).toHaveBeenCalledExactlyOnceWith(7, 2);
+      expect(componente.anadidasALaCompra()).toEqual([7]);
+      expect(componente.anadiendoId()).toBeNull();
+      expect(componente.mensajeCompra()).toBe(
+        'Añadido a tu lista. Si regeneras la lista en el planificador, se recalculará.'
+      );
+    });
+
+    it('un segundo clic (en curso o ya añadida) no vuelve a enviar nada', () => {
+      const respuesta = new Subject<number>();
+      despensa.anadirFaltanALaCompra.mockReturnValue(respuesta);
+
+      componente.anadirALaCompra(conFalta(7) as never);
+      componente.anadirALaCompra(conFalta(7) as never);
+      respuesta.next(1);
+      componente.anadirALaCompra(conFalta(7) as never);
+
+      expect(despensa.anadirFaltanALaCompra).toHaveBeenCalledOnce();
+    });
+
+    it('si falla, muestra el error y se puede volver a intentar', () => {
+      despensa.anadirFaltanALaCompra.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+      componente.anadirALaCompra(conFalta(7) as never);
+
+      expect(componente.errorAccion()).toBe('No se pudo añadir a la lista de la compra.');
+      expect(componente.anadidasALaCompra()).toEqual([]);
+      expect(componente.anadiendoId()).toBeNull();
+      expect(componente.mensajeCompra()).toBe('');
     });
   });
 });
