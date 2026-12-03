@@ -7,7 +7,9 @@ import { obtenerMenuSemana,
         generarListaCompra, 
         obtenerListaCompra, 
         actualizarItemLista, 
-        eliminarItemLista } from '../services/planificador.services.js';
+        eliminarItemLista,
+        completarPlato,
+        completarSemana } from '../services/planificador.services.js';
 
 const router = Router();
 
@@ -288,6 +290,58 @@ router.delete('/:fechaInicio/lista/:itemId', requerirAutenticacion, async (req, 
         }
 
         return res.status(200).json({ lista });
+    } catch (error) {
+        return next(error);
+    }
+});
+
+router.post('/:fechaInicio/platos/:dia/:franja/completar', requerirAutenticacion, async (req, res, next) => {
+    const { fechaInicio, dia, franja } = req.params;
+
+    if (!validarFechaInicio(fechaInicio)) {
+        return res.status(400).json({
+            error: 'La fecha debe tener formato AAAA-MM-DD y ser un lunes.',
+        });
+    }
+
+    if (!/^[1-7]$/.test(dia) || !['comida', 'cena'].includes(franja)) {
+        return res.status(400).json({ error: 'Día o franja no válidos.' });
+    }
+
+    try {
+        const resultado = await completarPlato(req.usuario.id, fechaInicio, Number(dia), franja);
+
+        if (resultado === null) {
+            return res.status(404).json({
+                error: 'No se ha encontrado ese plato. Guarda el menú antes de completarlo.',
+            });
+        }
+
+        return res.status(200).json(resultado);
+    } catch (error) {
+        return next(error);
+    }
+});
+
+router.post('/:fechaInicio/completar', requerirAutenticacion, async (req, res, next) => {
+    const { fechaInicio } = req.params;
+
+    if (!validarFechaInicio(fechaInicio)) {
+        return res.status(400).json({
+            error: 'La fecha debe tener formato AAAA-MM-DD y ser un lunes.',
+        });
+    }
+
+    try {
+        const resultado = await completarSemana(req.usuario.id, fechaInicio);
+
+        if (resultado === null) {
+            return res.status(404).json({
+                error: 'Guarda el menú de esta semana antes de completarlo.',
+            });
+        }
+
+        return res.status(200).json(resultado);
     } catch (error) {
         return next(error);
     }

@@ -1,8 +1,9 @@
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Observable } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { SelectorReceta } from '../../components/selector-receta/selector-receta';
 import { RecetaResumen } from '../../models/catalogo';
-import { Franja, Menu, PlatoMenu, Propuesta, RecetaPlato, ItemLista } from '../../models/planificador';
+import { Franja, Menu, PlatoMenu, Propuesta, RecetaPlato, ItemLista, ResultadoCompletar } from '../../models/planificador';
 import { PlanificadorService } from '../../services/planificador.service';
 
 @Component({
@@ -18,6 +19,10 @@ export class Planificador implements OnInit {
   fechaInicio = signal('');
   numPersonas = signal(1);
   platos = signal<PlatoMenu[]>([]);
+  completando = signal(false);
+
+  // Platos de la semana que aún no se han completado
+  platosPendientes = computed(() => this.platos().filter((p) => !p.completado).length);
 
   // Estado de la pantalla
   hayCambios = signal(false);
@@ -157,6 +162,7 @@ export class Planificador implements OnInit {
     this.platos.set(menu.platos);
     this.hayCambios.set(false);
     this.refrescarPropuestas();
+    this.cargarLista();
   }
 
   // ---------- Navegación entre semanas ----------
@@ -220,12 +226,116 @@ export class Planificador implements OnInit {
     this.marcarCambio();
     this.refrescarPropuestas();
   }
+  
+  // Quita todos los platos de la semana, como «Quitar» pero para todos a la vez.
+  // Como el resto de ediciones, se guarda al pulsar «Guardar menú»
+  quitarTodos(): void {
+    const total = this.totalPlatos();
+    if (total === 0) return;
+
+    const confirmado = window.confirm(
+      total === 1
+        ? 'Se quitará la receta de esta semana. Los cambios se guardan al pulsar «Guardar menú». ¿Continuar?'
+        : `Se quitarán las ${total} recetas de esta semana. Los cambios se guardan al pulsar «Guardar menú». ¿Continuar?`
+    );
+    if (!confirmado) return;
+
+    this.menuAbierto.set(null);
+    this.platos.set([]);
+    this.marcarCambio();
+    this.refrescarPropuestas();
+  }
+
+    // ---------- Completar recetas ----------
+
+  completarPlato(dia: number, franja: Franja): void {
+    this.menuAbierto.set(null);
+    this.ejecutarCompletar(
+      (fecha) => this.planificadorService.completarPlato(fecha, dia, franja),
+      'Receta completada.'
+    );
+  }
+
+  completarSemana(): void {
+    const pendientes = this.platosPendientes();
+    if (pendientes === 0 || this.completando()) return;
+
+    const confirmado = window.confirm(
+      `Se marcarán ${pendientes} ${pendientes === 1 ? 'receta' : 'recetas'} como completadas ` +
+        'y se descontarán sus ingredientes de tu despensa. Esta acción no se puede deshacer. ¿Continuar?'
+    );
+    if (!confirmado) return;
+
+    this.ejecutarCompletar(
+      (fecha) => this.planificadorService.completarSemana(fecha),
+      'Semana completada.'
+    );
+  }
+
+  // Se completa lo guardado en la base de datos: si hay cambios, se guardan antes
+  private ejecutarCompletar(
+    peticion: (fecha: string) => Observable<ResultadoCompletar>,
+    textoOk: string
+  ): void {
+    if (this.completando()) return;
+
+    const lanzar = () => {
+      const fecha = this.fechaInicio();
+
+      this.completando.set(true);
+      this.errorGuardado.set('');
+
+      peticion(fecha).subscribe({
+        next: (resultado) => {
+          this.completando.set(false);
+          if (fecha !== this.fechaInicio()) return;
+
+          this.aplicarMenu(resultado.menu); // refresca también propuestas y lista
+          this.listaDesactualizada.set(true);
+          this.mensaje.set(`${textoOk} ${this.textoDespensa(resultado.despensa)}`);
+        },
+        error: (err) => {
+          this.completando.set(false);
+          this.errorGuardado.set(
+            err.status === 404
+              ? 'Guarda el menú antes de completarlo.'
+              : 'No se pudo completar. Inténtalo de nuevo.'
+          );
+        },
+      });
+    };
+
+    if (this.hayCambios()) {
+      this.guardar(lanzar);
+    } else {
+      lanzar();
+    }
+  }
+
+  private textoDespensa(despensa: { actualizados: number; agotados: number }): string {
+    if (despensa.actualizados === 0 && despensa.agotados === 0) {
+      return 'No ha cambiado nada en tu despensa.';
+    }
+
+    const partes: string[] = [];
+    if (despensa.actualizados > 0) {
+      partes.push(
+        `${despensa.actualizados} ${despensa.actualizados === 1 ? 'ingrediente actualizado' : 'ingredientes actualizados'}`
+      );
+    }
+    if (despensa.agotados > 0) {
+      partes.push(`${despensa.agotados} ${despensa.agotados === 1 ? 'agotado' : 'agotados'}`);
+    }
+
+    return `Despensa: ${partes.join(', ')}.`;
+  }
 
   // Coloca una receta en un hueco; si ya había un plato, lo sustituye
   private ponerPlato(dia: number, franja: Franja, receta: RecetaPlato | RecetaResumen): void {
     const nuevo: PlatoMenu = {
       dia,
       franja,
+      completado:false,
       receta: {
         id: receta.id,
         titulo: receta.titulo,
@@ -244,6 +354,7 @@ export class Planificador implements OnInit {
     this.hayCambios.set(true);
     this.mensaje.set('');
     this.errorGuardado.set('');
+    this.listaDesactualizada.set(true);
   }
 
   // Devuelve el plato de un hueco concreto, o undefined si está vacío
@@ -372,6 +483,7 @@ export class Planificador implements OnInit {
   // ---------- Lista de la compra ----------
 
   // Lee la lista ya guardada de la semana
+  // Lee la lista ya guardada de la semana
   cargarLista(): void {
     const fecha = this.fechaInicio();
     const peticion = ++this.peticionLista;
@@ -381,11 +493,17 @@ export class Planificador implements OnInit {
         if (peticion !== this.peticionLista || fecha !== this.fechaInicio()) return;
 
         this.lista.set(lista.items);
-        if (lista.items.length > 0) this.listaGenerada.set(true);
+
+        if (lista.items.length > 0) {
+          this.listaGenerada.set(true);
+        } else if (this.platos().length === 0) {
+          this.listaGenerada.set(false);
+        }
       },
       error: () => {
         if (peticion !== this.peticionLista || fecha !== this.fechaInicio()) return;
         this.lista.set([]);
+        this.errorLista.set('No se pudo cargar tu lista de la compra.');
       },
     });
   }
@@ -393,7 +511,7 @@ export class Planificador implements OnInit {
   // «Generar lista de la compra»: la lista sale del menú guardado,
   // así que si hay cambios sin guardar se guardan antes
   generarLista(): void {
-    if (this.totalPlatos() === 0 || this.generandoLista()) return;
+    if (this.platosPendientes() === 0 || this.generandoLista()) return;
 
     if (
       this.lista().some((item) => item.comprado) &&

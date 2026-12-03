@@ -456,6 +456,73 @@
   }
 }
 
+// ---------- Platos completados ----------
+
+.tarjeta--completada {
+  background: color-mix(in srgb, var(--verde) 35%, var(--blanco));
+  border-color: var(--verde-borde);
+
+  .foto {
+    opacity: 0.85;
+  }
+}
+
+.insignia-completada {
+  align-self: flex-start;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--verde);
+  color: var(--verde-oscuro);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.pie-acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.completar-semana {
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--verde-borde);
+  background: var(--verde);
+  color: var(--verde-oscuro);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--verde) 80%, var(--verde-oscuro));
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.quitar-todo {
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--borde);
+  background: var(--blanco);
+  color: var(--morado);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--rojo);
+    color: var(--blanco);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
 // ---------- Disposición: semana a la izquierda, lista de la compra a la derecha ----------
 
 .contenido {
