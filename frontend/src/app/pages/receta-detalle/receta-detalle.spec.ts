@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecetaDetalle } from '../../pages/receta-detalle/receta-detalle';
 import { RecetasService } from '../../services/recetas.service';
@@ -14,7 +14,7 @@ describe('RecetaDetalle', () => {
   const biblioteca = { guardar: vi.fn(), listar: vi.fn() };
   const auth = { logout: vi.fn() };
   const router = { navigate: vi.fn() };
-  const despensa = { disponibilidadReceta: vi.fn() };
+  const despensa = { disponibilidadReceta: vi.fn(), anadirFaltanALaCompra: vi.fn() };
 
   const receta = {
     id: 5,
@@ -140,7 +140,6 @@ describe('RecetaDetalle', () => {
     expect(componente.errorGuardado() !== '').toBe(status === 500);
   });
 
-  // SCRUM-55: lo que falta de la despensa
   describe('disponibilidad en la despensa', () => {
     const setas = { id: 30 } as IngredienteReceta;
     const arroz = { id: 20 } as IngredienteReceta;
@@ -218,6 +217,53 @@ describe('RecetaDetalle', () => {
       componente.cambiarRaciones(receta, 2);
 
       expect(despensa.disponibilidadReceta).toHaveBeenLastCalledWith(5, 4);
+    });
+  });
+
+  describe('añadir lo que falta a la compra', () => {
+    function crearConSesion() {
+      localStorage.setItem('token', 'token-de-prueba');
+      biblioteca.listar.mockReturnValue(of({ recetas: [] }));
+      return crearComponente();
+    }
+
+    it('envía el id y las raciones elegidas, desactiva el botón y avisa', () => {
+      despensa.anadirFaltanALaCompra.mockReturnValue(of(2));
+      const componente = crearConSesion();
+      componente.cambiarRaciones(receta, 1);
+
+      componente.anadirALaCompra(receta);
+
+      expect(despensa.anadirFaltanALaCompra).toHaveBeenCalledExactlyOnceWith(5, 3);
+      expect(componente.anadidaALaCompra()).toBe(true);
+      expect(componente.anadiendoALaCompra()).toBe(false);
+      expect(componente.mensajeCompra()).toBe(
+        'Añadido a tu lista. Si regeneras la lista en el planificador, se recalculará.'
+      );
+    });
+
+    it('un segundo clic (en curso o ya añadida) no vuelve a enviar nada', () => {
+      const respuesta = new Subject<number>();
+      despensa.anadirFaltanALaCompra.mockReturnValue(respuesta);
+      const componente = crearConSesion();
+
+      componente.anadirALaCompra(receta);
+      componente.anadirALaCompra(receta);
+      respuesta.next(1);
+      componente.anadirALaCompra(receta);
+
+      expect(despensa.anadirFaltanALaCompra).toHaveBeenCalledOnce();
+    });
+
+    it('si falla, muestra el error y se puede volver a intentar', () => {
+      despensa.anadirFaltanALaCompra.mockReturnValue(throwError(() => new Error('caída')));
+      const componente = crearConSesion();
+
+      componente.anadirALaCompra(receta);
+
+      expect(componente.errorCompra()).toBe('No se pudo añadir a la lista de la compra.');
+      expect(componente.anadidaALaCompra()).toBe(false);
+      expect(componente.anadiendoALaCompra()).toBe(false);
     });
   });
 });

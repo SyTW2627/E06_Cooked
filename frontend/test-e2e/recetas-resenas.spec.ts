@@ -103,7 +103,7 @@ test.describe('Recetas y reseñas', () => {
 
     await page.getByLabel('Paso 1', { exact: true }).fill('Cocer el arroz con agua y sal.');
 
-    // Se empieza a esperar el POST antes de pulsar; si no es 201, el fallo muestra estado y cuerpo.
+    // Se espera el POST antes de pulsar para no perder la respuesta.
     const creacionPendiente = page.waitForResponse((respuesta) =>
       new URL(respuesta.url()).pathname === '/api/recetas' &&
       respuesta.request().method() === 'POST'

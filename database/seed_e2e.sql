@@ -1,9 +1,4 @@
--- Ingredientes para los tests E2E de recetas y reseñas (SCRUM-113).
--- Solo se carga en la base de datos de la CI (cooked_test), después de seed.sql.
--- Sin ellos no se puede crear una receta en la CI: un ingrediente que no está en la
--- tabla se consulta en DeepL y USDA, y allí las claves son falsas.
--- Los nutrientes quedan a NULL (calcularNutricion ya ignora los null).
--- Si el ingrediente ya existe (sin distinguir mayúsculas), no se inserta otra vez.
+-- Solo para la BD de la CI: sin ellos, crear una receta consultaría DeepL y USDA con claves falsas.
 
 INSERT INTO public.ingredientes (nombre, kcal_100g, proteinas_100g, hidratos_100g, azucares_100g, grasas_100g, gramos_por_unidad)
 SELECT 'Arroz', NULL, NULL, NULL, NULL, NULL, NULL

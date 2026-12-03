@@ -40,7 +40,6 @@
   color: #B3261E;
 }
 
-/* ---------- Estructura ---------- */
 .receta__layout {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -61,7 +60,6 @@
   align-items: start;
 }
 
-/* ---------- Imagen ---------- */
 .receta__imagen {
   height: 360px;
   overflow: hidden;
@@ -83,7 +81,6 @@
   font-size: 64px;
 }
 
-/* ---------- Resumen ---------- */
 .receta__resumen h1 {
   margin: 0 0 8px;
   color: #4E2A47;
@@ -146,7 +143,6 @@
   margin: 0;
 }
 
-/* ---------- Tarjetas ---------- */
 .receta__tarjeta {
   padding: 24px;
   box-sizing: border-box;
@@ -170,7 +166,6 @@
   margin-bottom: 16px;
 }
 
-/* ---------- Selector de raciones ---------- */
 .receta__raciones {
   display: inline-flex;
   align-items: center;
@@ -201,7 +196,6 @@
   background-color: #F3EAEF;
 }
 
-/* ---------- Ingredientes ---------- */
 .receta__ingredientes {
   margin: 0;
   padding: 0;
@@ -226,8 +220,6 @@
   font-weight: 600;
 }
 
-/* ---------- Despensa (SCRUM-55) ---------- */
-// Verde de la insignia "En tu despensa"; naranja igual que "Te faltan N ingredientes" de Mi despensa.
 $verde-suave: #dde5c8;
 $verde-borde: #b9c99a;
 $verde-oscuro: #33411f;
@@ -235,7 +227,6 @@ $naranja: #d9822b;
 $naranja-suave: #fbeedc;
 $naranja-borde: #f0cfa0;
 
-// Insignia centrada en su fila, de la altura de su texto y en una sola línea.
 .receta__insignia {
   align-self: center;
   flex-shrink: 0;
@@ -255,7 +246,6 @@ $naranja-borde: #f0cfa0;
   background-color: $naranja-suave;
 }
 
-// Recuadro de resumen: naranja con aviso o, si tengo todo, verde con check.
 .receta__faltan {
   display: flex;
   align-items: center;
@@ -286,7 +276,6 @@ $naranja-borde: #f0cfa0;
   stroke-linejoin: round;
 }
 
-// Círculo naranja relleno con la "!" en blanco, como en Mi despensa.
 .receta__faltan-icono--aviso {
   fill: $naranja;
   stroke: none;
@@ -296,7 +285,45 @@ $naranja-borde: #f0cfa0;
   }
 }
 
-/* ---------- Preparación ---------- */
+.receta__compra {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px solid #4E2A47;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  color: #4E2A47;
+  font: 600 14px/20px 'Inter', sans-serif;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.7;
+    cursor: default;
+  }
+}
+
+.receta__compra-icono {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.receta__mensaje-compra {
+  margin: 8px 0 0;
+  color: #36533d;
+
+  a {
+    color: #4E2A47;
+    font-weight: 600;
+  }
+}
+
 .receta__pasos {
   display: flex;
   flex-direction: column;
@@ -328,7 +355,6 @@ $naranja-borde: #f0cfa0;
   font: 700 13px/1 'Inter', sans-serif;
 }
 
-/* ---------- Nutrición ---------- */
 .receta__nutricion {
   padding: 16px 20px;
 }
@@ -366,7 +392,6 @@ $naranja-borde: #f0cfa0;
   color: #867079;
   font: 400 12px/18px 'Inter', sans-serif;
 }
-/* ---------- Pantallas pequeñas ---------- */
 @media (max-width: 900px) {
   .receta {
     padding: 24px 16px;
@@ -382,7 +407,6 @@ $naranja-borde: #f0cfa0;
   }
 }
 
-// configfuraciones de guardar la receta
 .receta__guardar {
   display: flex;
   flex-wrap: wrap;

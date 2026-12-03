@@ -12,7 +12,7 @@ const AVISOS = `
     WHERE u.id = $1
   ),
   avisos AS (
-    -- a) Reseñas de otros en mis recetas (editar una reseña no cambia creado_en).
+    -- Editar una reseña no cambia creado_en.
     SELECT 'resena' AS tipo, re.id, re.creado_en AS fecha,
            re.usuario_id AS otro_usuario_id,
            r.id AS receta_id, r.titulo AS receta_titulo
@@ -24,7 +24,6 @@ const AVISOS = `
 
     UNION ALL
 
-    -- b) Solicitudes de amistad recibidas y aún pendientes.
     SELECT 'solicitud', a.id, a.creado_en, a.solicitante_id, NULL, NULL
     FROM public.amistades a
     WHERE a.destinatario_id = $1
@@ -32,7 +31,7 @@ const AVISOS = `
 
     UNION ALL
 
-    -- c) Recetas que me han compartido (las que quité de recibidas ya no existen).
+    -- Las que quité de recibidas ya no existen.
     SELECT 'receta_compartida', rc.id, rc.creado_en, rc.emisor_id,
            r.id, r.titulo
     FROM public.recetas_compartidas rc
@@ -71,7 +70,6 @@ export async function contarNoLeidas(usuarioId) {
   return resultado.rows[0]?.total ?? 0;
 }
 
-// abrir la campana marca todo como leido
 export async function marcarLeidas(usuarioId) {
   await pool.query(
     `INSERT INTO public.notificaciones_vistas (usuario_id, vistas_en)

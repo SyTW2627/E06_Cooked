@@ -9,6 +9,8 @@ const simulados = vi.hoisted(() => ({
   anadirIngrediente: vi.fn(),
   actualizarIngrediente: vi.fn(),
   quitarIngrediente: vi.fn(),
+  anadirALaCompra: vi.fn(),
+  validarFechaInicio: vi.fn(),
 }));
 
 vi.mock('express', () => ({
@@ -38,6 +40,11 @@ vi.mock('../../src/services/despensa.service.js', () => ({
   anadirIngrediente: simulados.anadirIngrediente,
   actualizarIngrediente: simulados.actualizarIngrediente,
   quitarIngrediente: simulados.quitarIngrediente,
+  anadirALaCompra: simulados.anadirALaCompra,
+}));
+
+vi.mock('../../src/services/planificador.services.js', () => ({
+  validarFechaInicio: simulados.validarFechaInicio,
 }));
 
 await import('../../src/routes/despensa.routes.js');
@@ -232,7 +239,6 @@ describe('CRUD de /api/despensa', () => {
   });
 });
 
-// = SCRUM 55, disponibilidad de una receta =
 describe('GET /api/despensa/recetas/:id', () => {
   const clave = 'get /recetas/:id';
   const disponibilidad = {
@@ -291,6 +297,99 @@ describe('GET /api/despensa/recetas/:id', () => {
   it('un error del servicio pasa a next', async () => {
     const error = new Error('BD caída');
     simulados.calcularDisponibilidad.mockRejectedValue(error);
+
+    await ejecutar(clave);
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
+    expect(res.status).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/despensa/recetas/:id/compra', () => {
+  const clave = 'post /recetas/:id/compra';
+  const faltan = [{ ingredienteId: 20, nombre: 'arroz', cantidad: 200, unidad: 'g' }];
+
+  beforeEach(() => {
+    req.params = { id: '5' };
+    req.body = { fechaInicio: '2026-11-30', raciones: 3 };
+    simulados.validarFechaInicio.mockReturnValue(true);
+    simulados.calcularDisponibilidad.mockResolvedValue([{ recetaId: 5, tieneTodo: false, tiene: [], faltan }]);
+    simulados.anadirALaCompra.mockResolvedValue(1);
+  });
+
+  it('está protegida con el middleware de autenticación', () => {
+    expect(simulados.rutas.get(clave)).toEqual([simulados.requerirAutenticacion, expect.any(Function)]);
+  });
+
+  it('recalcula lo que falta en el servidor y lo añade a la lista de esa semana', async () => {
+    await ejecutar(clave);
+
+    expect(simulados.validarFechaInicio).toHaveBeenCalledExactlyOnceWith('2026-11-30');
+    expect(simulados.calcularDisponibilidad).toHaveBeenCalledExactlyOnceWith(7, { recetaIds: [5], raciones: 3 });
+    expect(simulados.anadirALaCompra).toHaveBeenCalledExactlyOnceWith(7, '2026-11-30', faltan);
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ anadidos: 1, fecha_inicio: '2026-11-30' });
+  });
+
+  it('sin raciones usa las de la receta (raciones undefined)', async () => {
+    req.body = { fechaInicio: '2026-11-30' };
+
+    await ejecutar(clave);
+
+    expect(simulados.calcularDisponibilidad).toHaveBeenCalledExactlyOnceWith(7, { recetaIds: [5], raciones: undefined });
+  });
+
+  it.each([
+    ['id no válido', { id: 'abc' }, { fechaInicio: '2026-11-30' }, 'Id de receta inválido.'],
+    ['raciones 0', { id: '5' }, { fechaInicio: '2026-11-30', raciones: 0 }, 'raciones debe ser un entero entre 1 y 100.'],
+    ['raciones 101', { id: '5' }, { fechaInicio: '2026-11-30', raciones: 101 }, 'raciones debe ser un entero entre 1 y 100.'],
+    ['raciones en texto', { id: '5' }, { fechaInicio: '2026-11-30', raciones: '2' }, 'raciones debe ser un entero entre 1 y 100.'],
+  ])('%s da 400 sin tocar la lista', async (_caso, params, body, mensaje) => {
+    req.params = params;
+    req.body = body;
+
+    await ejecutar(clave);
+
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ error: mensaje });
+    expect(simulados.anadirALaCompra).not.toHaveBeenCalled();
+  });
+
+  it('una fecha que no es lunes (o no llega) da 400', async () => {
+    simulados.validarFechaInicio.mockReturnValue(false);
+    req.body = {};
+
+    await ejecutar(clave);
+
+    expect(simulados.validarFechaInicio).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ error: 'fechaInicio debe tener formato AAAA-MM-DD y ser un lunes.' });
+    expect(simulados.calcularDisponibilidad).not.toHaveBeenCalled();
+  });
+
+  it('si la receta no existe da 404 y no toca la lista', async () => {
+    simulados.calcularDisponibilidad.mockResolvedValue([]);
+
+    await ejecutar(clave);
+
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(404);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ error: 'Receta no encontrada.' });
+    expect(simulados.anadirALaCompra).not.toHaveBeenCalled();
+  });
+
+  it('si tengo todo, el servicio recibe una lista vacía y responde anadidos: 0', async () => {
+    simulados.calcularDisponibilidad.mockResolvedValue([{ recetaId: 5, tieneTodo: true, tiene: [20], faltan: [] }]);
+    simulados.anadirALaCompra.mockResolvedValue(0);
+
+    await ejecutar(clave);
+
+    expect(simulados.anadirALaCompra).toHaveBeenCalledExactlyOnceWith(7, '2026-11-30', []);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({ anadidos: 0, fecha_inicio: '2026-11-30' });
+  });
+
+  it('un error del servicio pasa a next', async () => {
+    const error = new Error('BD caída');
+    simulados.anadirALaCompra.mockRejectedValue(error);
 
     await ejecutar(clave);
 

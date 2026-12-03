@@ -1,4 +1,4 @@
-// Colores globales de styles.scss. Solo el naranja del aviso "te faltan" es propio de esta página.
+// El naranja del aviso "te faltan" no está en styles.scss.
 $naranja: #d9822b;
 $naranja-suave: #fbeedc;
 $rojo-error: #b3261e;
@@ -9,7 +9,6 @@ $rojo-error: #b3261e;
   background-color: #fcf8f0;
 }
 
-// Cuerpo en sans-serif como el resto de la aplicación; h1-h3 mantienen --fuente-titulos (styles.scss).
 .despensa {
   max-width: 1200px;
   margin: 0 auto;
@@ -26,7 +25,6 @@ select {
   font: inherit;
 }
 
-// Iconos SVG en línea: toman el color del texto.
 .ico {
   width: 1.1em;
   height: 1.1em;
@@ -109,7 +107,6 @@ select {
   gap: 24px;
 }
 
-// Buscador con lupa dentro del campo.
 .buscador {
   position: relative;
 
@@ -125,8 +122,6 @@ select {
   }
 }
 
-/* ---------- Lo que tienes en casa ---------- */
-// Una columna en móvil y dos a partir de 560px. grid-auto-rows: 1fr iguala la altura de todas las tarjetas.
 .ingredientes {
   list-style: none;
   padding: 0;
@@ -168,7 +163,6 @@ select {
   }
 }
 
-// El formulario de edición ocupa toda la fila y se apila.
 .tarjeta--editando {
   grid-column: 1 / -1;
   flex-direction: column;
@@ -192,7 +186,6 @@ select {
   gap: 8px;
 }
 
-// Los botones de icono nunca saltan de línea.
 .acciones--iconos {
   flex-wrap: nowrap;
   flex-shrink: 0;
@@ -213,7 +206,6 @@ select {
   }
 }
 
-/* ---------- Botones ---------- */
 .boton-principal {
   background-color: var(--morado);
   color: var(--blanco);
@@ -290,9 +282,15 @@ select {
   margin: 16px 0 0;
 }
 
-/* ---------- ¿Qué puedes cocinar? ---------- */
+
 .titulo-cocinar {
   justify-content: space-between;
+  align-items: flex-start;
+
+  > div:first-child {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
 
   .subtitulo {
     margin: 4px 0 0;
@@ -302,6 +300,7 @@ select {
 }
 
 .raciones {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -343,7 +342,6 @@ select {
   background-color: var(--blanco);
 }
 
-// Igual que el catálogo: sin imagen se ve un 🍽️ centrado sobre fondo beige.
 .receta__imagen {
   display: flex;
   align-items: center;
@@ -385,7 +383,6 @@ select {
   width: 100%;
 }
 
-// "Tienes todo": tarjeta vertical, imagen grande arriba y botón a todo el ancho.
 .receta--vertical {
   flex-direction: column;
 
@@ -399,7 +396,6 @@ select {
   }
 }
 
-// "Con un poco más": imagen a la izquierda (arriba en móvil).
 .receta--horizontal {
   flex-direction: column;
 
@@ -436,7 +432,6 @@ select {
   background-color: $naranja-suave;
   color: var(--morado);
 
-  // Círculo naranja relleno con la "!" en blanco.
   .ico--aviso {
     fill: $naranja;
     stroke: none;
@@ -476,7 +471,6 @@ select {
   font-weight: 600;
 }
 
-/* ---------- Responsive ---------- */
 @media (min-width: 560px) {
   .ingredientes,
   .recetas--todo {
@@ -499,4 +493,63 @@ select {
     grid-template-columns: 1fr 1fr;
     align-items: start;
   }
+}
+
+.cabecera__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  .boton-secundario {
+    padding: 9px 18px;
+  }
+}
+
+.boton-icono {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.boton-secundario:disabled {
+  opacity: 0.7;
+  cursor: default;
+  background-color: var(--blanco);
+}
+
+.receta__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  width: 100%;
+  margin-top: auto;
+
+  .boton-secundario {
+    font-size: 0.9rem;
+    padding: 6px 10px;
+  }
+}
+
+.aviso-compra {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background-color: var(--beige);
+  color: var(--morado);
+
+  a {
+    color: var(--morado);
+    font-weight: 600;
+  }
+}
+
+.boton-ver-mas {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 18px;
 }

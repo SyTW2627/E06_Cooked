@@ -6,9 +6,17 @@
       <h1>Mi despensa</h1>
       <p>Aprovecha lo que tienes y descubre qué cocinar.</p>
     </div>
-    <button type="button" class="boton-principal" (click)="alternarAnadir()">
-      {{ mostrarAnadir() ? 'Cerrar' : '+ Añadir ingrediente' }}
-    </button>
+    <div class="cabecera__acciones">
+      <button type="button" class="boton-principal" (click)="alternarAnadir()">
+        {{ mostrarAnadir() ? 'Cerrar' : '+ Añadir ingrediente' }}
+      </button>
+      <a class="boton-secundario boton-icono" routerLink="/planificador">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l3 12h11l2-8H6.5" />
+        </svg>
+        Lista de la compra
+      </a>
+    </div>
   </header>
 
   @if (errorAccion()) {
@@ -158,7 +166,6 @@
       </p>
     </section>
 
-    <!-- SCRUM-55 -->
     <section class="panel cocinar">
       <div class="titulo-panel titulo-cocinar">
         <div>
@@ -176,6 +183,8 @@
         <p class="error">{{ errorRecetas() }}</p>
       } @else if (!cargando() && items().length === 0) {
         <p class="vacio">Añade ingredientes a tu despensa para ver qué puedes cocinar.</p>
+      } @else if (cargandoRecetas() && recetas().length === 0) {
+        <p class="vacio">Buscando recetas...</p>
       } @else if (recetas().length === 0) {
         <p class="vacio">Ninguna receta usa todavía los ingredientes de tu despensa.</p>
       } @else {
@@ -194,12 +203,14 @@
                 <div class="receta__datos">
                   <strong class="receta__titulo">{{ receta.titulo }}</strong>
                   <div class="receta__fila">
-                    <span class="tiempo">
-                      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                        <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
-                      </svg>
-                      {{ receta.tiempo_preparacion_min }} min
-                    </span>
+                    @if (receta.tiempo_preparacion_min != null) {
+                      <span class="tiempo">
+                        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                          <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                        </svg>
+                        {{ receta.tiempo_preparacion_min }} min
+                      </span>
+                    }
                     <span class="estado estado--todo">
                       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         <path d="m5 12 5 5 9-10" />
@@ -216,8 +227,13 @@
 
         @if (conUnPocoMas().length > 0) {
           <h3>Con un poco más</h3>
+          @if (mensajeCompra()) {
+            <p class="aviso-compra" role="status">
+              {{ mensajeCompra() }} <a routerLink="/planificador">Ver lista</a>
+            </p>
+          }
           <ul class="recetas">
-            @for (receta of conUnPocoMas(); track receta.id) {
+            @for (receta of conUnPocoMasVisibles(); track receta.id) {
               <li class="receta receta--horizontal">
                 <div class="receta__imagen">
                   @if (receta.imagen_url) {
@@ -228,12 +244,14 @@
                 </div>
                 <div class="receta__datos">
                   <strong class="receta__titulo">{{ receta.titulo }}</strong>
-                  <span class="tiempo">
-                    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                      <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
-                    </svg>
-                    {{ receta.tiempo_preparacion_min }} min
-                  </span>
+                  @if (receta.tiempo_preparacion_min != null) {
+                    <span class="tiempo">
+                      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                      </svg>
+                      {{ receta.tiempo_preparacion_min }} min
+                    </span>
+                  }
                   <span class="estado estado--falta">
                     <svg class="ico ico--aviso" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                       <circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 16.5v.5" />
@@ -248,11 +266,37 @@
                       <li class="chip chip--mas">+{{ receta.faltan.length - 3 }}</li>
                     }
                   </ul>
-                  <a class="enlace-receta" [routerLink]="['/recetas', receta.id]">Ver receta <span aria-hidden="true">→</span></a>
+                  <div class="receta__acciones">
+                    <button
+                      type="button"
+                      class="boton-secundario boton-icono"
+                      [disabled]="anadiendoId() === receta.id || anadidasALaCompra().includes(receta.id)"
+                      (click)="anadirALaCompra(receta)"
+                    >
+                      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l3 12h11l2-8H6.5" />
+                      </svg>
+                      @if (anadidasALaCompra().includes(receta.id)) {
+                        Añadido a la compra
+                      } @else if (anadiendoId() === receta.id) {
+                        Añadiendo...
+                      } @else {
+                        Añadir lo que falta a la compra
+                      }
+                    </button>
+                    <a class="enlace-receta" [routerLink]="['/recetas', receta.id]">Ver receta <span aria-hidden="true">→</span></a>
+                  </div>
                 </div>
               </li>
             }
           </ul>
+
+          @if (conUnPocoMas().length > 4) {
+            <button type="button" class="boton-principal boton-ver-mas" (click)="verTodasRecetas.set(!verTodasRecetas())">
+              {{ verTodasRecetas() ? 'Ver menos' : 'Ver más recetas con mi despensa (' + (conUnPocoMas().length - 4) + ')' }}
+              <span aria-hidden="true">{{ verTodasRecetas() ? '↑' : '→' }}</span>
+            </button>
+          }
         }
       }
     </section>

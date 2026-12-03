@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DespensaService } from './despensa.service';
 import { IngredienteDespensa } from '../models/despensa';
 
@@ -74,7 +74,6 @@ describe('DespensaService', () => {
     expect(terminado).toBe(true);
   });
 
-  // SCRUM-55
   it('disponibilidadReceta pide GET /api/despensa/recetas/:id con las raciones', () => {
     const disponibilidad = { recetaId: 5, tieneTodo: true, tiene: [20], faltan: [], cobertura: 1 };
     let resultado: unknown;
@@ -97,5 +96,21 @@ describe('DespensaService', () => {
     peticion.flush({ items: [{ id: 1 }] });
 
     expect(resultado).toEqual([{ id: 1 }]);
+  });
+
+  it('anadirFaltanALaCompra pide POST /api/despensa/recetas/:id/compra con el lunes de esta semana y las raciones', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 3)); 
+    let resultado: unknown;
+    servicio.anadirFaltanALaCompra(5, 3).subscribe((anadidos) => (resultado = anadidos));
+    vi.useRealTimers();
+
+    const peticion = http.expectOne('/api/despensa/recetas/5/compra');
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+    expect(peticion.request.body).toEqual({ fechaInicio: '2026-11-30', raciones: 3 });
+    peticion.flush({ anadidos: 2, fecha_inicio: '2026-11-30' });
+
+    expect(resultado).toBe(2);
   });
 });

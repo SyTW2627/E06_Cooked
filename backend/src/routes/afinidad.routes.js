@@ -4,7 +4,6 @@ import { obtenerAfinidad } from '../services/afinidad.service.js';
 
 const router = Router();
 
-// Afinidad de una receta para el usuario de la sesión (SCRUM-116). Sin sesión: 401.
 router.get('/:id/afinidad', requerirAutenticacion, async (req, res, next) => {
   const id = req.params.id;
 

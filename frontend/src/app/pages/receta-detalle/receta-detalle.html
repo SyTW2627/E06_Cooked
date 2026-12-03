@@ -16,7 +16,6 @@
     </nav>
 
     <div class="receta__layout">
-      <!-- Columna izquierda para la imagen y nutricion -->
       <div class="receta__columna">
         <div class="receta__imagen">
           @if (r.imagen_url) {
@@ -43,7 +42,6 @@
         </section>
       </div>
 
-      <!-- Columna derecha: datos, ingredientes y preparación -->
       <div class="receta__columna">
         <header class="receta__resumen">
           <div class="receta__cabecera">
@@ -165,7 +163,6 @@
               }
             </ul>
 
-            <!-- SCRUM-55: solo con sesión -->
             @if (disponibilidad(); as d) {
               <p class="receta__faltan" [class.receta__faltan--completo]="d.tieneTodo">
                 @if (d.tieneTodo) {
@@ -179,6 +176,34 @@
                 }
                 <span>{{ textoFaltan() }}</span>
               </p>
+
+              @if (!d.tieneTodo) {
+                <button
+                  type="button"
+                  class="receta__compra"
+                  [disabled]="anadiendoALaCompra() || anadidaALaCompra()"
+                  (click)="anadirALaCompra(r)"
+                >
+                  <svg class="receta__compra-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l3 12h11l2-8H6.5" />
+                  </svg>
+                  @if (anadidaALaCompra()) {
+                    Añadido a la compra
+                  } @else if (anadiendoALaCompra()) {
+                    Añadiendo...
+                  } @else {
+                    Añadir lo que falta a la compra
+                  }
+                </button>
+              }
+              @if (mensajeCompra()) {
+                <p class="receta__mensaje-compra" role="status">
+                  {{ mensajeCompra() }} <a routerLink="/planificador">Ver lista</a>
+                </p>
+              }
+              @if (errorCompra()) {
+                <p class="receta__error-guardado" role="alert">{{ errorCompra() }}</p>
+              }
             }
           </section>
 

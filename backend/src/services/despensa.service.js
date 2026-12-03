@@ -38,7 +38,6 @@ export async function anadirIngrediente(usuarioId, { ingredienteId, cantidad, un
   return resultado.rows.length === 0 ? null : aIngrediente(resultado.rows[0]);
 }
 
-// Reemplaza cantidad y unidad. Devuelve null si no está en la despensa del usuario.
 export async function actualizarIngrediente(usuarioId, ingredienteId, { cantidad, unidad }) {
   const resultado = await pool.query(
     `UPDATE public.despensa d
@@ -53,7 +52,6 @@ export async function actualizarIngrediente(usuarioId, ingredienteId, { cantidad
   return resultado.rows.length === 0 ? null : aIngrediente(resultado.rows[0]);
 }
 
-// Devuelve false si no estaba en la despensa del usuario.
 export async function quitarIngrediente(usuarioId, ingredienteId) {
   const resultado = await pool.query(
     `DELETE FROM public.despensa
@@ -61,4 +59,46 @@ export async function quitarIngrediente(usuarioId, ingredienteId) {
     [usuarioId, ingredienteId]
   );
   return resultado.rowCount > 0;
+}
+
+export async function anadirALaCompra(usuarioId, fechaInicio, faltan) {
+  if (faltan.length === 0) return 0;
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `INSERT INTO public.menu (usuario_id, fecha_inicio)
+       VALUES ($1, $2)
+       ON CONFLICT (usuario_id, fecha_inicio) DO NOTHING`,
+      [usuarioId, fechaInicio]
+    );
+
+    const menu = await client.query(
+      `SELECT id FROM public.menu
+        WHERE usuario_id = $1 AND fecha_inicio = $2`,
+      [usuarioId, fechaInicio]
+    );
+    const menuId = menu.rows[0].id;
+
+    for (const falta of faltan) {
+      await client.query(
+        `INSERT INTO public.lista_compra (menu_id, ingrediente_id, cantidad, unidad)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (menu_id, ingrediente_id, unidad)
+         DO UPDATE SET cantidad = lista_compra.cantidad + EXCLUDED.cantidad, comprado = FALSE`,
+        [menuId, falta.ingredienteId, falta.cantidad, falta.unidad]
+      );
+    }
+
+    await client.query('COMMIT');
+    return faltan.length;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }

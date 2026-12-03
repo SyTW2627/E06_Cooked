@@ -45,17 +45,25 @@ export class Despensa implements OnInit {
   nuevaCantidad = signal('');
   nuevaUnidad = signal('');
 
-  // Edición en la propia tarjeta.
   editandoId = signal<number | null>(null);
   edicionCantidad = signal('');
   edicionUnidad = signal('');
 
-  // SCRUM-55: "¿Qué puedes cocinar?". Se piden siempre con las raciones del selector.
   racionesCocinar = signal(2);
   recetas = signal<RecetaDespensa[]>([]);
   errorRecetas = signal('');
   tienesTodo = computed(() => this.recetas().filter((r) => r.tieneTodo));
   conUnPocoMas = computed(() => this.recetas().filter((r) => !r.tieneTodo));
+
+  cargandoRecetas = signal(true);
+  verTodasRecetas = signal(false);
+  conUnPocoMasVisibles = computed(() =>
+    this.verTodasRecetas() ? this.conUnPocoMas() : this.conUnPocoMas().slice(0, 4)
+  );
+
+  anadiendoId = signal<number | null>(null);
+  anadidasALaCompra = signal<number[]>([]);
+  mensajeCompra = signal('');
 
   constructor() {
     this.busquedaCatalogo.valueChanges
@@ -88,12 +96,37 @@ export class Despensa implements OnInit {
   }
 
   cargarRecetas(): void {
+    this.cargandoRecetas.set(true);
     this.despensaService.recetas(this.racionesCocinar()).subscribe({
       next: (recetas) => {
         this.recetas.set(recetas);
         this.errorRecetas.set('');
+        this.cargandoRecetas.set(false);
       },
-      error: () => this.errorRecetas.set('No se pudieron cargar las recetas.'),
+      error: () => {
+        this.errorRecetas.set('No se pudieron cargar las recetas.');
+        this.cargandoRecetas.set(false);
+      },
+    });
+  }
+
+  anadirALaCompra(receta: RecetaDespensa): void {
+    if (this.anadiendoId() !== null || this.anadidasALaCompra().includes(receta.id)) return;
+
+    this.anadiendoId.set(receta.id);
+    this.errorAccion.set('');
+    this.mensajeCompra.set('');
+
+    this.despensaService.anadirFaltanALaCompra(receta.id, this.racionesCocinar()).subscribe({
+      next: () => {
+        this.anadiendoId.set(null);
+        this.anadidasALaCompra.update((ids) => [...ids, receta.id]);
+        this.mensajeCompra.set('Añadido a tu lista. Si regeneras la lista en el planificador, se recalculará.');
+      },
+      error: (err: HttpErrorResponse) => {
+        this.anadiendoId.set(null);
+        this.mostrarError(err, 'No se pudo añadir a la lista de la compra.');
+      },
     });
   }
 
@@ -102,7 +135,6 @@ export class Despensa implements OnInit {
     this.cargarRecetas();
   }
 
-  // "Te faltan 5 ingredientes: setas, caldo, nata y 2 más" (como mucho 3 nombres).
   textoFaltanReceta(receta: RecetaDespensa): string {
     const total = receta.faltan.length;
     const nombres = receta.faltan.slice(0, 3).map((f) => f.nombre).join(', ');
@@ -186,7 +218,6 @@ export class Despensa implements OnInit {
     });
   }
 
-  // Cantidad y unidad: las dos o ninguna.
   private leerCantidadUnidad(cantidadTexto: string, unidad: string) {
     const texto = cantidadTexto.trim().replace(',', '.');
     if (texto === '' && unidad === '') return { cantidad: null, unidad: null };

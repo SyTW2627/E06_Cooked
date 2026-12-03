@@ -10,7 +10,6 @@ const router = Router();
 
 router.use(requerirAutenticacion);
 
-// 20 notificaciones más recientes
 router.get('/', async (req, res, next) => {
     try {
         const notificaciones = await listarNotificaciones(req.usuario.id);
@@ -20,7 +19,6 @@ router.get('/', async (req, res, next) => {
     }
 });
 
-// GET del numero de notificaciones
 router.get('/no-leidas', async (req, res, next) => {
     try {
         const total = await contarNoLeidas(req.usuario.id);

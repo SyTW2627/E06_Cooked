@@ -1,4 +1,3 @@
-// calcularDisponibilidad sirve para cualquier lista de recetas (p. ej. la lista de la compra).
 import { pool } from '../db.js';
 import { cantidadQueFalta } from './unidades.service.js';
 
@@ -6,9 +5,6 @@ function numeroONull(valor) {
   return valor === null ? null : Number(valor);
 }
 
-// receta = { id, raciones, ingredientes: [{ ingredienteId, nombre, cantidad, unidad }] }
-// despensa = Map(ingredienteId → { cantidad, unidad })
-// raciones: las que se quieren cocinar; si no llegan, las de la receta.
 export function disponibilidadReceta({ receta, despensa, raciones }) {
   const factor = receta.raciones > 0 && raciones > 0 ? raciones / receta.raciones : 1;
   const tiene = [];
@@ -33,7 +29,6 @@ export function disponibilidadReceta({ receta, despensa, raciones }) {
   return { recetaId: receta.id, tieneTodo: faltan.length === 0, tiene, faltan, cobertura };
 }
 
-// Copia ordenada: menos faltan, luego más cobertura y por último id.
 export function ordenarPorDisponibilidad(lista) {
   return [...lista].sort((a, b) =>
     a.faltan.length - b.faltan.length || b.cobertura - a.cobertura || a.recetaId - b.recetaId
@@ -54,7 +49,6 @@ export async function cargarDespensa(usuarioId) {
   ]));
 }
 
-// recetaIds = null carga todo el catálogo; si no, solo esas recetas.
 export async function cargarRecetas(recetaIds = null) {
   const parametros = recetaIds === null ? [] : [recetaIds];
   const filtroRecetas = recetaIds === null ? '' : 'WHERE r.id = ANY($1::bigint[])';
@@ -103,7 +97,6 @@ export async function cargarRecetas(recetaIds = null) {
   });
 }
 
-// Disponibilidad de una lista de recetas (o de todo el catálogo), sin filtrar ni ordenar.
 export async function calcularDisponibilidad(usuarioId, { recetaIds = null, raciones } = {}) {
   const recetas = await cargarRecetas(recetaIds);
   const despensa = await cargarDespensa(usuarioId);
