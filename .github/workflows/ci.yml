@@ -20,7 +20,7 @@ jobs:
         working-directory: backend
         run: |
           npm ci
-          npm test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include='src/**/*.js'
+          npm test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include='src/**/*.js' --coverage.exclude='src/server.js' --coverage.exclude='src/db.js'
 
       - name: Tests unitarios del frontend
         working-directory: frontend
@@ -28,7 +28,7 @@ jobs:
           VITEST_MAX_WORKERS: 2
         run: |
           npm ci
-          npm test -- --no-watch --coverage --coverage-reporters=lcov --coverage-reporters=text-summary
+          npm test -- --no-watch --coverage --coverage-reporters=lcov --coverage-reporters=text-summary --coverage-include='src/app/**/*.ts' --coverage-exclude='**/*.spec.ts' --coverage-exclude='src/app/models/**' --coverage-exclude='src/app/config/**' --coverage-exclude='src/app/app.config.ts' --coverage-exclude='src/app/app.routes.ts'
 
       - name: Cobertura del backend a Coveralls
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
