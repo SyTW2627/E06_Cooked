@@ -1,108 +1,216 @@
-# Objetivo de la iteración
+# Introducción y objetivos de la iteración
 
-Durante la semana del 23 de noviembre de 2026 incorporamos el modo **Cocina guiada**, **Mi Despensa** y el **Planificador semanal** a Cooked.
+Del 20 al 27 de noviembre de 2026, el equipo E06 incorporó a Cooked la despensa inteligente, el planificador con lista de la compra y el modo de cocina guiada. Estas tres funcionalidades daban continuidad al trabajo pendiente identificado al cierre de la iteración anterior. Una vez elegida una receta, el usuario podía consultar qué ingredientes tenía, organizar la compra y seguir la elaboración hasta terminarla.
 
-El objetivo de la **Cocina guiada** era que una persona pudiera abrir una receta, ajustar las raciones y seguir los pasos a su ritmo. Si interrumpía la preparación, debía poder volver al paso que había dejado pendiente. El equipo también trabajó en la despensa inteligente, el planificador y la automatización de las pruebas.
+Este informe corresponde al **Sprint 4 de la práctica**, denominado **SPRINT 5 en Jira**. El sprint anterior, del 13 al 20 de noviembre, se dedicó al recomendador, su integración en la interfaz, la edición de recetas y las pruebas. En esta iteración también se incorporaron pruebas de extremo a extremo de recetas y reseñas y se trabajó en la integración continua.
 
-En el caso de **Mi despensa**, el objetivo era que el usuario pudiera registrar los ingredientes que tiene en casa, con su cantidad, y consultar qué recetas puede preparar con ellos y qué le falta para las demás.
+# Análisis, diseño y planificación
 
-El **Planificador de menús** debía permitir organizar las comidas de varios días y generar la lista de ingredientes pendientes, que el usuario puede editar y marcar a medida que compra.
+## Funcionalidades seleccionadas y objetivo del sprint
 
-# Planificación y sprint backlog
+La meta registrada en Jira fue «Hacer planificador, mi despensa y cocina guiada». El equipo la dividió en tres recorridos:
 
-La siguiente tabla recoge las tareas y estimaciones visibles en la captura de planificación del 22 de noviembre. Las seis tareas de Cocina guiada asignadas a Joel sumaban 5 puntos de historia, Ismael se encargó de las tareas de Mi Despensa, con 5 puntos de historia y Gonzalo desarrolló las tareas correspondientes al Planificador, además de la integración continua, con una cantidad de 5 puntos de historia.
+- **Despensa inteligente.** Registrar los ingredientes disponibles con sus cantidades y unidades, identificar recetas que los aprovechan y calcular qué falta para poder cocinarlas.
+- **Planificador y lista de la compra.** Organizar un menú de varios días, consultar propuestas y convertir los ingredientes pendientes en una lista editable durante la compra.
+- **Cocina guiada.** Iniciar una preparación para un número de raciones, seguir sus instrucciones, utilizar los temporizadores y recuperar el progreso si se interrumpe la elaboración.
 
-| Responsable | Tarea | Trabajo previsto | Puntos |
-|---|---|---|---:|
-| Joel | SCRUM-79 | Diseñar el modelo de datos de Cocina guiada | 0,5 |
-| Joel | SCRUM-56 | Iniciar una preparación y ajustar las raciones | 1 |
-| Joel | SCRUM-57 | Seguir los pasos de una receta | 1 |
-| Joel | SCRUM-58 | Utilizar temporizadores | 1 |
-| Joel | SCRUM-59 | Guardar y recuperar el progreso | 1 |
-| Joel | SCRUM-60 | Finalizar una preparación y registrarla en el historial | 0,5 |
-| Ismael | SCRUM-54 | Identificar recetas que aprovechan la despensa | 1 |
-| Ismael | SCRUM-52 | Consultar y gestionar ingredientes disponibles | 1 |
-| Ismael | SCRUM-53 | Gestionar cantidades y unidades compatibles | 1 |
-| Ismael | SCRUM-55 | Mostrar los ingredientes y las cantidades que faltan | 1 |
-| Ismael | SCRUM-78 | Diseñar modelo de datos Despensa inteligente | 0,5 |
-| Ismael | SCRUM-113 | Tests e2e: recetas y reseñas | 0,5 |
-| Gonzalo | SCRUM-114 | Configurar la integración continua (CI/CD) | 0,5 |
-| Gonzalo | SCRUM-80 | Diseñar el modelo de datos del planificador y de la lista de compra | 0,5 |
-| Gonzalo | SCRUM-62 | Obtener propuestas de comida | 1 |
-| Gonzalo | SCRUM-64 | Editar la lista y marcar productos comprados | 1 |
-| Gonzalo | SCRUM-63 | Generar la lista de ingredientes pendientes | 1 |
-| Gonzalo | SCRUM-61 | Crear y editar un menu de varios días | 1 |
+## Organización del equipo y sprint backlog
 
-![Tareas, responsables y estimaciones que se veían en Jira el 22 de noviembre.](imagenes/sprint1.PNG){#fig-planificacion-cocina width=100%}
-![Tareas, responsables y estimaciones que se veían en Jira el 22 de noviembre.](imagenes/sprint2.PNG){#fig-planificacion-cocina width=100%}
+Cada integrante asumió el diseño de datos de su módulo y su desarrollo funcional. Las tres tablas recogen el backlog al cierre del sprint. Las **18 tareas** figuran como finalizadas y suman **15 puntos de historia**, cinco por integrante. Los puntos representan la estimación acordada por el equipo, que se basó en la organización propuesta por el profesor.
 
-# Desarrollo de Cocina guiada
+**Joel Francisco Escobar Socas · Cocina guiada**
 
-## Inicio de la preparación y ajuste de raciones
+| Tarea | Trabajo realizado | Puntos |
+|:---|:---|---:|
+| SCRUM-79 | Diseñar el modelo de datos de cocina guiada | 0,5 |
+| SCRUM-56 | Iniciar una preparación y ajustar las raciones | 1 |
+| SCRUM-57 | Seguir los pasos de una receta | 1 |
+| SCRUM-58 | Utilizar temporizadores | 1 |
+| SCRUM-59 | Guardar y recuperar el progreso | 1 |
+| SCRUM-60 | Finalizar una preparación y registrarla en el historial | 0,5 |
 
-Desde la ficha de una receta, el usuario pulsa **«Cocinar esta receta»** y elige para cuántas personas va a cocinar. El servidor crea una preparación vinculada a su cuenta y guarda en PostgreSQL una copia de los ingredientes y los pasos. Así, cada preparación tiene su propio progreso. Las cantidades se ajustan en proporción a las raciones elegidas. Por ejemplo, si la tortilla lleva cuatro huevos para dos raciones, al elegir cuatro raciones se muestran ocho huevos.
+**Ismael Acosta Febles · Despensa inteligente y pruebas**
 
-## Seguimiento de los pasos y temporizadores
+| Tarea | Trabajo realizado | Puntos |
+|:---|:---|---:|
+| SCRUM-78 | Diseñar el modelo de datos de la despensa inteligente | 0,5 |
+| SCRUM-52 | Consultar y gestionar los ingredientes disponibles | 1 |
+| SCRUM-53 | Gestionar cantidades y unidades compatibles | 1 |
+| SCRUM-54 | Identificar recetas que aprovechan la despensa | 1 |
+| SCRUM-55 | Mostrar los ingredientes y las cantidades que faltan | 1 |
+| SCRUM-113 | Incorporar pruebas de extremo a extremo de recetas y reseñas | 0,5 |
 
-La pantalla muestra los ingredientes, los pasos completados y la instrucción del paso actual. Cuando el usuario pulsa **«Completar paso y continuar»**, se guarda el avance y se presenta la siguiente instrucción.
+**Gonzalo Barroso González · Planificador, lista de la compra e integración continua**
 
-![Tortilla de espinacas para dos raciones. El primer paso está completado y el segundo muestra la instrucción que toca realizar.](imagenes/pasos-cocina-guiada.png){#fig-pasos-cocina width=100%}
+| Tarea | Trabajo realizado | Puntos |
+|:---|:---|---:|
+| SCRUM-80 | Diseñar el modelo de datos del planificador y la lista de la compra | 0,5 |
+| SCRUM-61 | Crear y editar un menú de varios días | 1 |
+| SCRUM-62 | Obtener propuestas de comidas | 1 |
+| SCRUM-63 | Generar la lista de ingredientes pendientes | 1 |
+| SCRUM-64 | Editar la lista y marcar productos comprados | 1 |
+| SCRUM-114 | Configurar el flujo de CI/CD | 0,5 |
 
-Los pasos que tienen una duración definida incluyen un temporizador. Al iniciarlo, el servidor guarda la hora a la que debe terminar. Cada segundo, la interfaz calcula cuánto falta restando la hora actual a esa hora de fin. Así, si la pestaña se queda en segundo plano o se recarga, el contador vuelve a mostrar el tiempo que realmente queda. Al pausarlo se guardan los segundos restantes y, al reanudarlo, se calcula una nueva hora de fin. El usuario decide cuándo ha terminado el paso.
+![Actividades finalizadas del Sprint 4 de la práctica (SPRINT 5 de Jira).](imagenes/tareas-sprint4.png){#fig-cierre-sprint4 width=100%}
 
-## Recuperación, finalización e historial
+# Evolución del modelo de datos
 
-Al volver a Cocina guiada, **«Mis preparaciones pendientes»** muestra las preparaciones en curso o pausadas. Al pulsar **«Continuar preparación»** se recuperan las raciones, el paso actual y los pasos que ya se habían completado.
+## Cambios realizados en esta iteración
 
-Una vez completado el último paso, el usuario puede finalizar la preparación. También puede abandonarla antes de terminar. En ambos casos pasa al historial, donde se conservan el estado y el progreso alcanzado. Desde allí se puede consultar el detalle o eliminar ese registro. [Implementación de SCRUM-60](https://github.com/SyTW2627/E06_Cooked/commit/85c4cc9)
+| Módulo | Información que se conserva | Uso en la aplicación |
+|:---|:---|:---|
+| Despensa | Ingredientes disponibles por usuario, cantidades y unidades | Comparar existencias con los ingredientes de una receta. |
+| Planificador y lista de la compra | Comidas previstas por día y productos de la lista con su estado de compra | Editar un menú y consultar qué queda por comprar. |
+| Cocina guiada | Receta de origen, raciones, ingredientes, pasos y progreso de cada preparación | Retomar una elaboración en el punto guardado y consultar su resultado. |
 
-En la comprobación del 26 de noviembre, **Papas arrugadas** aparecía entre las pendientes con dos raciones y uno de tres pasos completados. En la misma cuenta, **Tortilla de espinacas** aparecía en el historial como finalizada, con dos raciones y sus dos pasos completados.
+En cocina guiada, una receta del catálogo puede dar lugar a distintas preparaciones. Cada preparación pertenece a una cuenta y guarda sus propias raciones, sus pasos y su estado. De este modo, dos personas pueden cocinar la misma receta y avanzar a ritmos distintos.
 
-![Una misma cuenta conserva las papas pendientes y la tortilla finalizada en su historial.](imagenes/pendientes-e-historial.png){#fig-historial-cocina width=100%}
+## Integración con las funcionalidades existentes
 
-# Desarrollo de la Despensa Inteligente
+Los tres módulos reutilizan las recetas y los ingredientes del catálogo. La despensa compara las cantidades que exige la receta con las existencias del usuario. El planificador organiza las comidas por días y reúne los ingredientes pendientes. Al iniciar la cocina guiada desde la ficha de una receta, se crea una preparación con una copia de sus ingredientes y pasos.
 
-## Modelo de datos
+Esta separación también permite ajustar las raciones de una preparación concreta. El cambio actualiza las cantidades que consulta la persona que está cocinando y conserva la receta disponible para el resto de usuarios.
 
-Se creó una nueva tabla en la base de datos para guardar la información necesaria de la despensa para cada usuario.
-![Ejemplo de la base de datos sección Mi Despensa.](imagenes/BD-despensa.png){#fig-bd-despensa width=80%}
+# Desarrollo de funcionalidades y decisiones técnicas
 
-## Cantidades y unidades compatibles
+## Despensa inteligente
 
-Una receta puede pedir 500 **g** de un ingrediente, mientras que el usuario tiene registrado en su despensa que tiene 1 **kg** del mismo ingrediente. Por esta razón, se creó un módulo de unidades (g, kg, ml, l, cda, cdta y unidad) que convierte solo dentro de la misma familia. Además, también es capaz de estimar el peso de una unidad de ingrediente gracias a la comunicación con la API externa explicada en anteriores informes.
+### Modelo de datos
 
-## Gestión de la despensa
+Se creó una nueva tabla en la base de datos para guardar la información necesaria de la despensa de cada usuario.
 
-Una API permite consultar, añadir, modificar y quitar ingredientes, validando la cantidad y la unidad. La página **«Mi despensa»** ofrece estas acciones con un aspecto que sigue el boceto del anteproyecto, queda pendiente por añadir una forma de generar una lista de ingredientes que faltan para una receta en formato PDF.
+![Ejemplo de la base de datos de la sección Mi despensa.](imagenes/BD-despensa.png){#fig-bd-despensa width=80%}
+
+### Cantidades y unidades compatibles
+
+Una receta puede pedir 500 **g** de un ingrediente, mientras que el usuario tiene registrado en su despensa 1 **kg** del mismo ingrediente. Por esta razón, se creó un módulo de unidades (g, kg, ml, l, cda, cdta y unidad) que realiza conversiones únicamente entre unidades de la misma familia.
+
+Además, también es capaz de estimar el peso de una unidad de ingrediente gracias a la comunicación con la API externa explicada en informes anteriores.
+
+### Gestión de la despensa
+
+Una API permite consultar, añadir, modificar y eliminar ingredientes, validando la cantidad y la unidad. La página **«Mi despensa»** ofrece estas acciones con un diseño que sigue el boceto del anteproyecto.
+
+Queda pendiente incorporar una opción para generar una lista de los ingredientes que faltan para una receta en formato PDF.
 
 ![Página «Mi despensa» con los ingredientes del usuario y las recetas que los aprovechan.](imagenes/mi-despensa.PNG){#fig-mi-despensa width=90%}
 
-## Recetas que aprovechan la despensa
+### Recetas que aprovechan la despensa
 
-Un servicio calcula, para cada receta y número de raciones, qué ingredientes están cubiertos, cuáles lo están en parte y cuáles faltan,
-usando las conversiones del módulo de unidades. Después ordena las recetas por lo que aprovechan la despensa. Es independiente del recomendador. 
+Un servicio calcula, para cada receta y número de raciones, qué ingredientes están cubiertos, cuáles lo están parcialmente y cuáles faltan, utilizando las conversiones del módulo de unidades.
 
-## Ingredientes y cantidades que faltan
+Posteriormente, ordena las recetas en función del aprovechamiento de los ingredientes disponibles en la despensa. Este servicio es independiente del sistema recomendador.
 
-En la ficha de las recetas, cada ingrediente aparece como **En tu despensa** (verde), **Te faltan 60 g** (naranja) o sin etiqueta. Estas cantidades se recalculan dependiendo del número de raciones.
+### Ingredientes y cantidades que faltan
+
+En la ficha de las recetas, cada ingrediente aparece como **En tu despensa** (verde), **Te faltan 60 g** (naranja) o sin etiqueta. Estas cantidades se recalculan en función del número de raciones.
 
 ![Ficha de receta con los ingredientes disponibles o faltantes.](imagenes/ficha-despensa.png){#fig-ficha-despensa width=20%}
 
-# Desarrollo Planificador
+## Planificador y lista de la compra
 
-# Trabajo del equipo y verificación
+El usuario puede crear un menú de varios días, consultar propuestas de comidas y modificar la selección. A partir del menú puede generar una lista de ingredientes pendientes. Durante la compra puede editar sus elementos y marcar los productos que ya ha adquirido. Así se conserva la distinción entre lo que se ha previsto cocinar y lo que todavía hay que comprar.
 
-El trabajo de despensa se centró en identificar qué recetas se pueden preparar con los ingredientes disponibles y qué cantidades faltan para las demás. En el planificador, Gonzalo trabajó en las propuestas de comidas y en la generación de la lista de ingredientes. Ismael incorporó pruebas de extremo a extremo de recetas y reseñas. [Propuestas de comidas (SCRUM-62)](https://github.com/SyTW2627/E06_Cooked/pull/89) · [Lista de ingredientes (SCRUM-63)](https://github.com/SyTW2627/E06_Cooked/pull/91) · [Pruebas de recetas y reseñas (SCRUM-113)](https://github.com/SyTW2627/E06_Cooked/pull/87)
+## Cocina guiada y temporizadores
 
-El 25 de noviembre, durante la verificación de la pausa y la reanudación, pasaron las 713 pruebas de backend disponibles en esa revisión y la compilación del frontend terminó correctamente. En GitHub Actions, el flujo de integración ejecuta primero las pruebas unitarias del backend y del frontend. Si ambas suites pasan, ejecuta las pruebas de extremo a extremo con Playwright en Chromium y una base de datos PostgreSQL de prueba.
+Desde la ficha de la receta, la acción «Cocinar esta receta» inicia una preparación para las raciones elegidas. La pantalla reúne las cantidades ajustadas, la lista de pasos y la instrucción activa. Al pulsar «Completar paso y continuar», la aplicación registra el avance y presenta la siguiente instrucción.
 
-Durante la integración de SCRUM-60, Vitest se detuvo al cargar las rutas. La prueba sustituía el servicio de preparaciones por una versión simulada a la que le faltaba la función `finalizarPreparacion` que utilizaba el enrutador. En la comprobación posterior del 29 de noviembre, el archivo de pruebas de estado de las preparaciones ejecutó correctamente sus **32 casos**.
+![Preparación de una tortilla de espinacas para dos raciones. El primer paso figura como completado y el segundo contiene la instrucción actual.](imagenes/pasos-cocina-guiada.png){#fig-pasos width=100%}
 
-# Rendimiento respecto a la iteración anterior
+Los pasos con una duración definida incorporan un temporizador. Al iniciarlo, el servidor conserva la hora prevista de finalización. La interfaz calcula el tiempo restante a partir de esa referencia, de modo que puede recuperar la cuenta al volver a la pestaña. Al pausar se guardan los segundos restantes y al reanudar se calcula una nueva hora de fin. Completar el paso sigue siendo una acción del usuario.
 
-En la iteración 3, dedicada al recomendador y denominada **SPRINT 4 en Jira**, el equipo cerró **18 tareas y 15 puntos de historia**, cinco por integrante. El gráfico del dashboard mantuvo los 15 puntos pendientes durante los primeros días. Los cierres se concentraron entre el 16 y el 19 de noviembre, y el equipo llegó al cierre del día 20 con cero puntos pendientes.
+## Recuperación de preparaciones e historial
 
-![Trabajo pendiente en la iteración 3, utilizada como referencia para la comparación.](imagenes/burndown-iteracion3.png){#fig-burndown-recomendador width=100%}
+«Mis preparaciones pendientes» permite continuar una preparación en curso o pausada. Al retomarla se recuperan las raciones, el paso actual y los pasos completados. Cuando termina la elaboración, el usuario puede finalizarla y consultarla en el historial. Si decide abandonarla, el historial recoge ese estado junto con el progreso alcanzado.
 
+En la comprobación realizada, la cuenta de prueba conservaba **Papas arrugadas** pendiente, con dos raciones y uno de tres pasos completados. En la misma cuenta, **Tortilla de espinacas** aparecía finalizada, con sus dos pasos completados.
 
-<!-- Colocar aquí la captura del cierre de Jira y el burndown del sprint de Cocina guiada. Sustituir el párrafo pendiente por los datos y la comparación. -->
+![Preparación pendiente de papas arrugadas e historial de la tortilla finalizada en la misma cuenta.](imagenes/pendientes-e-historial.png){#fig-historial width=100%}
+
+# Verificación y resultados
+
+## Pruebas automatizadas incorporadas
+
+La tarea **SCRUM-113** incorporó pruebas de extremo a extremo para recetas y reseñas. La tarea **SCRUM-114** configuró el flujo de integración continua en GitHub Actions. El flujo ejecuta primero las pruebas unitarias del backend y del frontend. Si ambas terminan correctamente, ejecuta las pruebas de extremo a extremo con Playwright en Chromium y una base de datos PostgreSQL de prueba.
+
+La implementación de las pruebas de extremo a extremo se encuentra documentada en el [Pull Request asociado a SCRUM-113](https://github.com/SyTW2627/E06_Cooked/pull/87), donde se recogen los cambios realizados para verificar el funcionamiento de las recetas y las reseñas.
+
+En la comprobación del **25 de noviembre**, durante el desarrollo de la pausa y la reanudación, pasaron las **713 pruebas de backend** disponibles en aquella revisión y se completó la compilación del frontend. Este recuento corresponde a esa ejecución intermedia. Las capturas de cocina guiada documentan además dos estados observados en la aplicación: una receta en curso y otra finalizada.
+
+# Análisis del rendimiento y comparación con el sprint anterior
+
+## Resultados del dashboard
+
+El gráfico de trabajo pendiente (*burndown chart*) del SPRINT 5 de Jira muestra la evolución del trabajo durante el periodo comprendido entre el 20 y el 27 de noviembre de 2026.
+
+Al comienzo del sprint se observa un incremento de 10 a 15 puntos de historia, debido a la asignación de estimaciones a seis tareas relacionadas con el modo de cocina guiada. Este cambio se realizó el mismo día de inicio del sprint y queda reflejado en el registro de cambios del alcance de Jira.
+
+Los primeros descensos en el trabajo pendiente se producen el 22 de noviembre. A partir de ese momento, los puntos de historia disminuyen progresivamente, aunque se observan periodos en los que no se registra la finalización de tareas. La mayor reducción del trabajo pendiente se concentra en los últimos días de la iteración.
+
+Aunque la evolución del trabajo se mantiene por encima de la línea guía durante prácticamente todo el periodo, el equipo consigue completar la totalidad de las tareas antes del cierre del sprint, alcanzando los cero puntos pendientes.
+
+![Gráfico de trabajo pendiente del Sprint 4 de la práctica.](imagenes/burndown-sprint4.png){#fig-burndown-actual width=100%}
+
+Los resultados finales obtenidos en Jira son los siguientes:
+
+- Puntos de historia inicialmente estimados: 10.
+- Incremento de la estimación: 5 puntos.
+- Puntos de historia completados: 15.
+- Tareas finalizadas: 18.
+- Tareas incompletas: 0.
+- Tareas completadas fuera del sprint: 0.
+- Porcentaje de cumplimiento: 100 %.
+
+## Comparativa entre ambos sprints
+
+| Indicador | Sprint 3 de la práctica | Sprint 4 de la práctica |
+|:---|:---|:---|
+| Denominación en Jira | SPRINT 4 | SPRINT 5 |
+| Periodo de noviembre de 2026 | Del 13 al 20 | Del 20 al 27 |
+| Tareas finalizadas | 18 | 18 |
+| Puntos completados | 15 | 15 |
+| Puntos por integrante | 5 | 5 |
+| Primer descenso observado | 16 de noviembre | 22 de noviembre |
+| Foco funcional | Recomendador y edición de recetas | Despensa, planificador y cocina guiada |
+
+![Gráfico de trabajo pendiente del Sprint 3 de la práctica.](imagenes/burndown-iteracion3.png){#fig-burndown-previo width=100%}
+
+En comparación con la iteración anterior, el equipo ha mantenido el mismo volumen de trabajo, completando 18 tareas y 15 puntos de historia en ambos sprints.
+
+En el Sprint 4 se observa un comienzo más temprano en la finalización de tareas respecto al inicio de la iteración. Sin embargo, una parte importante del trabajo se completa durante los últimos días del sprint.
+
+A pesar de las diferencias en la distribución temporal de los cierres, ambos sprints presentan la misma velocidad en términos de puntos de historia completados, manteniendo un volumen de trabajo estimado estable y cumpliendo los objetivos establecidos.
+
+## Dificultades y aspectos a mejorar
+
+### Dificultades en Planificador
+
+### Dificultades en Despensa
+
+### Dificultades en cocina guiada
+
+Una de las principales dificultades técnicas de esta iteración ha sido la gestión del estado de las preparaciones en el modo de cocina guiada, especialmente en lo relativo a los temporizadores y a la recuperación del progreso.
+
+Para garantizar la coherencia entre el frontend y el backend, fue necesario implementar mecanismos de persistencia que permitieran conservar el estado de los pasos y los temporizadores ante situaciones como la pausa, la reanudación, la recarga de la página o la interrupción de una preparación.
+
+Asimismo, se detectó una advertencia durante la compilación del frontend relacionada con el tamaño del bundle de Angular. Aunque no impidió completar la compilación, se considera un aspecto a optimizar en futuras iteraciones.
+
+### Aspectos a mejorar en la gestión del sprint
+
+Uno de los aspectos a mejorar es la estimación inicial de las tareas, ya que el incremento de cinco puntos de historia al comienzo del sprint genera una diferencia entre la planificación inicial y el trabajo finalmente estimado.
+
+Para futuras iteraciones, se propone completar la estimación de todas las tareas antes de iniciar el sprint, de manera que la línea guía represente de forma más precisa el trabajo previsto.
+
+Asimismo, sería conveniente distribuir la finalización y validación de las tareas de manera más uniforme a lo largo del sprint, evitando concentrar una parte importante del trabajo en los últimos días y disponiendo de un mayor margen para detectar y resolver posibles incidencias.
+
+# Conclusiones y trabajo pendiente
+
+Durante la cuarta iteración se han completado las funcionalidades correspondientes a la despensa inteligente, el planificador de comidas, la lista de la compra y el modo de cocina guiada.
+
+Estas funcionalidades permiten al usuario gestionar los ingredientes disponibles, identificar recetas que aprovechen su despensa, planificar las comidas, generar listas de la compra y realizar preparaciones mediante instrucciones guiadas, temporizadores y mecanismos de guardado y recuperación del progreso.
+
+El sprint ha concluido satisfactoriamente, con un total de **18 tareas finalizadas y 15 puntos de historia completados**, sin tareas pendientes ni actividades completadas fuera del periodo establecido.
+
+Con la finalización de esta iteración, se dispone de un primer prototipo funcional de Cooked, que integra las principales funcionalidades desarrolladas hasta el momento.
+
+De cara a la siguiente iteración, queda pendiente incorporar un acceso desde la pantalla de inicio a la última preparación pendiente, revisar el diseño visual de la pantalla de cocina guiada respecto al anteproyecto, incorporar la generación de una lista de ingredientes faltantes en formato PDF y continuar mejorando la integración y calidad de las funcionalidades implementadas.
