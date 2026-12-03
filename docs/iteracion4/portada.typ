@@ -22,7 +22,7 @@
     )
 
     #v(24mm)
-    #text(size: 9pt, weight: "bold", tracking: 1.4pt, fill: principal)[Sprint 3]
+    #text(size: 9pt, weight: "bold", tracking: 1.4pt, fill: principal)[Sprint 4]
     #v(5mm)
     #rect(width: 27mm, height: 1.5mm, fill: acento, stroke: none)
     #v(9mm)
@@ -41,7 +41,7 @@
 
     #v(10mm)
     #block(width: 100%, inset: 6mm, fill: acento, radius: 2mm)[
-      #text(size: 8pt, weight: "bold", tracking: 0.7pt, fill: principal)[SPRINT 3]
+      #text(size: 8pt, weight: "bold", tracking: 0.7pt, fill: principal)[SPRINT 4]
       #v(0mm)
       #text(size: 10pt)[#asignatura]
     ]

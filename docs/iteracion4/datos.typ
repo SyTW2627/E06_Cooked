@@ -14,7 +14,7 @@
 #let grado = "Grado en Ingeniería Informática"
 #let universidad = "Universidad de La Laguna"
 #let curso = "2026-2027"
-#let fecha = "Del 13 al 20 de noviembre de 2026"
+#let fecha = "Del 20 al 27 de noviembre de 2026"
 
 // Los dos logotipos facilitados ya están incluidos en la plantilla.
 #let logo-ull = "imagenes/logo-ull.png"
