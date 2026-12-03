@@ -79,7 +79,6 @@ export class Home implements OnInit {
     }));
   });
 
-  buscando = signal(false);
   errorBusqueda = signal('');
 
   private mejorValorada() {
@@ -277,38 +276,5 @@ export class Home implements OnInit {
   onFavoritoCambiado(evento: { id: number; favorita: boolean }): void {
     // Sin endpoint de favoritos todavía; placeholder
     console.log('Favorito cambiado:', evento);
-  }
-
-  buscar(texto: string): void {
-    this.buscando.set(true);
-    this.errorBusqueda.set('');
-
-    this.recetasService.listar({
-      q: texto,
-      categorias: [],
-      tiempoMax: '',
-      pagina: 1,
-    }).subscribe({
-      next: (pagina) => {
-        this.buscando.set(false);
-
-        if (pagina.total === 0) {
-          this.errorBusqueda.set('No se encontraron recetas con ese nombre.');
-          return;
-        }
-
-        if (pagina.total === 1) {
-          const receta = pagina.items[0];
-          this.router.navigate(['/recetas', receta.id]);
-          return;
-        }
-
-        this.router.navigate(['/recetas'], { queryParams: { q: texto } });
-      },
-      error: () => {
-        this.buscando.set(false);
-        this.errorBusqueda.set('No se pudo realizar la búsqueda.');
-      },
-    });
   }
 }

@@ -59,9 +59,6 @@ export class Recomiendame {
   cargando = signal(true);
   error = signal('');
 
-  buscando = signal(false);
-  errorBusqueda = signal('');
-
   private categoriasFavoritas: { id: number; nombre: string }[] = [];
   private peticion?: Subscription;
 
@@ -99,8 +96,7 @@ export class Recomiendame {
 
     const chip = this.chips.find((c) => c.id === this.chipActivo());
     const filtroLocal = chip?.filtroLocal;
-
-    // Si el filtro lo hace el front, se piden más recetas para que, tras filtrar, queden suficientes.
+    
     const limitePeticion = filtroLocal ? LIMITE_MAXIMO : LIMITE;
 
     const recortar = (lista: Recomendacion[]) =>
@@ -237,42 +233,9 @@ export class Recomiendame {
 
   onImagenError(evento: Event): void {
     const img = evento.target as HTMLImageElement;
-    // Evita un bucle si la imagen por defecto también falla.
+
     if (!img.src.endsWith(this.imagenPorDefecto)) {
       img.src = this.imagenPorDefecto;
     }
-  }
-
-  buscar(texto: string): void {
-    this.buscando.set(true);
-    this.errorBusqueda.set('');
-
-    this.recetasService.listar({
-      q: texto,
-      categorias: [],
-      tiempoMax: '',
-      pagina: 1,
-    }).subscribe({
-      next: (pagina) => {
-        this.buscando.set(false);
-
-        if (pagina.total === 0) {
-          this.errorBusqueda.set('No se encontraron recetas con ese nombre.');
-          return;
-        }
-
-        if (pagina.total === 1) {
-          const receta = pagina.items[0];
-          this.router.navigate(['/recetas', receta.id]);
-          return;
-        }
-
-        this.router.navigate(['/recetas'], { queryParams: { q: texto } });
-      },
-      error: () => {
-        this.buscando.set(false);
-        this.errorBusqueda.set('No se pudo realizar la búsqueda.');
-      },
-    });
   }
 }

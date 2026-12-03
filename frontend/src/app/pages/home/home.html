@@ -8,12 +8,8 @@
       <p>Ideas para ti, con lo que ya tienes.</p>
     </div>
 
-    <app-search (searchEvent)="buscar($event)" />
+    <app-search />
   </section>
-
-  @if (errorBusqueda()) {
-    <p class="home__search-error">{{ errorBusqueda() }}</p>
-  }
 
   <section class="home__content">
     @if (recetaDelDia(); as receta) {
