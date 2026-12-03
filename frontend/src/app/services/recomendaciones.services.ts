@@ -21,6 +21,9 @@ export class RecomendacionesService {
     if (filtros.tiempoMax !== undefined) params = params.set('tiempo_max', filtros.tiempoMax);
     if (filtros.kcalMax !== undefined) params = params.set('kcal_max', filtros.kcalMax);
     if (filtros.categoria !== undefined) params = params.set('categoria', filtros.categoria);
+    if (filtros.proteinasMin !== undefined) params = params.set('proteinas_min', filtros.proteinasMin);
+    if (filtros.hidratosMax !== undefined) params = params.set('hidratos_max', filtros.hidratosMax);
+    if (filtros.grasasMax !== undefined) params = params.set('grasas_max', filtros.grasasMax);
 
     return this.http
       .get<{ recomendaciones: Recomendacion[] }>('/api/usuario/me/recomendaciones', {

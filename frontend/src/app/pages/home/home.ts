@@ -16,28 +16,7 @@ import { PreparacionesService } from '../../services/preparaciones.service';
 import { ResumenPreparacion } from '../../models/preparacion';
 import { PlanificadorService } from '../../services/planificador.service';
 import { Franja, PlatoMenu } from '../../models/planificador';
-
-// Fecha como 'AAAA-MM-DD' en hora local
-export function aTexto(fecha: Date): string {
-  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
-  const dia = String(fecha.getDate()).padStart(2, '0');
-  return `${fecha.getFullYear()}-${mes}-${dia}`;
-}
-
-// Lunes de la semana a la que pertenece la fecha, como 'AAAA-MM-DD'
-export function lunesDe(fecha: Date): string {
-  const d = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
-  const diasDesdeLunes = (d.getDay() + 6) % 7; // getDay(): 0 = domingo
-  d.setDate(d.getDate() - diasDesdeLunes);
-  return aTexto(d);
-}
-
-// Cambia a medianoche y sirve para rotar cosas a diario
-export function numeroDeDia(fecha: Date): number {
-  return Math.floor(
-    Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()) / 86400000
-  );
-}
+import { aTexto, lunesDe, numeroDeDia } from '../../utils/planificador_fechas';
 
 @Component({
   imports: [RouterLink, Navbar, Search, RecipeCard, ProgressBar],
@@ -100,7 +79,6 @@ export class Home implements OnInit {
     }));
   });
 
-  buscando = signal(false);
   errorBusqueda = signal('');
 
   private mejorValorada() {
@@ -298,38 +276,5 @@ export class Home implements OnInit {
   onFavoritoCambiado(evento: { id: number; favorita: boolean }): void {
     // Sin endpoint de favoritos todavía; placeholder
     console.log('Favorito cambiado:', evento);
-  }
-
-  buscar(texto: string): void {
-    this.buscando.set(true);
-    this.errorBusqueda.set('');
-
-    this.recetasService.listar({
-      q: texto,
-      categorias: [],
-      tiempoMax: '',
-      pagina: 1,
-    }).subscribe({
-      next: (pagina) => {
-        this.buscando.set(false);
-
-        if (pagina.total === 0) {
-          this.errorBusqueda.set('No se encontraron recetas con ese nombre.');
-          return;
-        }
-
-        if (pagina.total === 1) {
-          const receta = pagina.items[0];
-          this.router.navigate(['/recetas', receta.id]);
-          return;
-        }
-
-        this.router.navigate(['/recetas'], { queryParams: { q: texto } });
-      },
-      error: () => {
-        this.buscando.set(false);
-        this.errorBusqueda.set('No se pudo realizar la búsqueda.');
-      },
-    });
   }
 }

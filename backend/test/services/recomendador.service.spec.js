@@ -126,6 +126,57 @@ describe('recomendar sin historial: filtros', () => {
     expect(ids(resultado)).toEqual([1]);
   });
 
+  // SCRUM-120: filtros nutricionales por ración.
+  it.each([
+    ['proteínas mínimas', { proteinasMin: 20 }, 'proteinas_racion', 20, 19.9],
+    ['hidratos máximos', { hidratosMax: 30 }, 'hidratos_racion', 30, 30.1],
+    ['grasas máximas', { grasasMax: 15 }, 'grasas_racion', 15, 15.1],
+  ])('respeta las %s (el límite justo pasa) y descarta las recetas sin ese dato', (_filtro, filtros, campo, pasa, noPasa) => {
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [
+        receta(1, { [campo]: pasa }),
+        receta(2, { [campo]: noPasa }),
+        receta(3, { [campo]: null }),
+      ],
+      resenas: [],
+      filtros,
+    });
+    expect(ids(resultado)).toEqual([1]);
+  });
+
+  it('los filtros nutricionales se suman entre sí y con las kcal máximas', () => {
+    const cumple = { kcal_racion: 400, proteinas_racion: 25, hidratos_racion: 20, grasas_racion: 10 };
+    const resultado = recomendar({
+      usuarioId: USUARIO,
+      recetas: [
+        receta(1, cumple),
+        receta(2, { ...cumple, proteinas_racion: 19 }),
+        receta(3, { ...cumple, hidratos_racion: 31 }),
+        receta(4, { ...cumple, grasas_racion: 16 }),
+        receta(5, { ...cumple, kcal_racion: 501 }),
+      ],
+      resenas: [],
+      filtros: { kcalMax: 500, proteinasMin: 20, hidratosMax: 30, grasasMax: 15 },
+    });
+    expect(ids(resultado)).toEqual([1]);
+  });
+
+  it('sin filtros nutricionales la salida es idéntica a la de antes, aunque falten los datos', () => {
+    const recetas = [
+      receta(1, { proteinas_racion: null, hidratos_racion: null, grasas_racion: null }),
+      receta(2, { proteinas_racion: 5, hidratos_racion: 90, grasas_racion: 40, valoracion_media: 4, num_resenas: 2 }),
+    ];
+    // Como llegaban antes de SCRUM-120: sin proteínas, hidratos ni grasas.
+    const recetasAntes = recetas.map(({ proteinas_racion, hidratos_racion, grasas_racion, ...resto }) => resto);
+    const datos = { usuarioId: USUARIO, resenas: [], filtros: { kcalMax: 500 } };
+
+    const resultado = recomendar({ ...datos, recetas });
+
+    expect(resultado).toEqual(recomendar({ ...datos, recetas: recetasAntes }));
+    expect(ids(resultado)).toEqual([2, 1]);
+  });
+
   it('respeta el filtro de categoría', () => {
     const resultado = recomendar({
       usuarioId: USUARIO,

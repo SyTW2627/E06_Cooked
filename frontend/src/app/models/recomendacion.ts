@@ -16,6 +16,9 @@ export interface FiltrosRecomendaciones {
   tiempoMax?: number;
   kcalMax?: number;
   categoria?: number;
+  proteinasMin?: number;
+  hidratosMax?: number;
+  grasasMax?: number;
 }
 
 export interface Chip {

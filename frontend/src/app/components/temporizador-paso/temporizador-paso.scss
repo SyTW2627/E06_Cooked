@@ -96,3 +96,63 @@
     background: #dcefe2;
   }
 }
+
+.temporizador {
+  --fondo-reloj: #fcf8f0;
+  --color-anillo: #a7b86c;
+
+  background: var(--fondo-reloj);
+  border-color: #e8dfd8;
+
+  h3 {
+    margin-bottom: 20px;
+    text-align: center;
+  }
+
+  &__reloj {
+    box-sizing: border-box;
+    width: min(100%, 210px);
+    aspect-ratio: 1;
+    margin: 0 auto 18px;
+    padding: 9px;
+    border-radius: 50%;
+    background: conic-gradient(
+      var(--color-anillo) 0% var(--porcentaje, 0%),
+      #e8e4dc var(--porcentaje, 0%) 100%
+    );
+  }
+
+  &__esfera {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 50%;
+    background: var(--fondo-reloj);
+  }
+
+  &__cuenta {
+    margin: 0;
+    color: #4e2a47;
+    font-family: Georgia, serif;
+    font-size: clamp(2rem, 3.4vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__leyenda {
+    color: #625761;
+    font-size: 0.85rem;
+  }
+
+  &__estado {
+    text-align: center;
+  }
+
+  &__acciones > button {
+    width: 100%;
+  }
+}

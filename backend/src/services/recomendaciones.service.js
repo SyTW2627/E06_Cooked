@@ -49,6 +49,9 @@ export async function obtenerRecomendaciones(
       r.valoracion_media::float8 AS valoracion_media,
       r.num_resenas::int AS num_resenas,
       n.kcal_racion::float8 AS kcal_racion,
+      n.proteinas_racion::float8 AS proteinas_racion,
+      n.hidratos_racion::float8 AS hidratos_racion,
+      n.grasas_racion::float8 AS grasas_racion,
       ARRAY(
         SELECT rc.categoria_id
         FROM public.receta_categorias rc

@@ -112,7 +112,80 @@
   }
 }
 
+
+.nutricion {
+  margin-bottom: 1.5rem;
+}
+
+.nutricion__titulo {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--morado);
+}
+
+.kcal {
+  margin-top: 0.9rem;
+}
+
+.kcal__etiqueta {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+
+.kcal__fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.kcal__campo {
+  width: 7rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--borde);
+  border-radius: 0.35rem;
+  background: var(--blanco);
+  color: var(--morado);
+  font: inherit;
+
+  &[aria-invalid='true'] {
+    border-color: #c98b8b;
+  }
+}
+
+.kcal__error {
+  margin: 0.4rem 0 0;
+  color: #6b2b2b;
+  font-size: 0.85rem;
+}
+
+.kcal__estado {
+  margin: 0.5rem 0 0;
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+
+  strong {
+    color: var(--morado);
+  }
+}
+
+.kcal__quitar {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--morado);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .chip:focus-visible,
+.kcal__campo:focus-visible,
+.kcal__quitar:focus-visible,
 .tarjeta__boton:focus-visible,
 .boton-secundario:focus-visible {
   outline: 3px solid var(--morado);

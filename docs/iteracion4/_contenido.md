@@ -75,9 +75,37 @@ Esta separación también permite ajustar las raciones de una preparación concr
 
 ## Despensa inteligente
 
-El usuario puede consultar y actualizar sus existencias indicando el ingrediente, la cantidad y la unidad. La comparación con una receta tiene en cuenta las unidades compatibles. Por ejemplo, si una elaboración requiere 0,5 kg de papas y la despensa contiene 300 g, quedan 200 g por conseguir. Este ejemplo ilustra la diferencia entre reconocer que el ingrediente está disponible y comprobar que la cantidad alcanza para preparar la receta.
+### Modelo de datos
 
-A partir de esta comparación, Cooked permite identificar recetas que aprovechan la despensa y consultar los ingredientes y cantidades que faltan.
+Se creó una nueva tabla en la base de datos para guardar la información necesaria de la despensa de cada usuario.
+
+![Ejemplo de la base de datos de la sección Mi despensa.](imagenes/BD-despensa.png){#fig-bd-despensa width=80%}
+
+### Cantidades y unidades compatibles
+
+Una receta puede pedir 500 **g** de un ingrediente, mientras que el usuario tiene registrado en su despensa 1 **kg** del mismo ingrediente. Por esta razón, se creó un módulo de unidades (g, kg, ml, l, cda, cdta y unidad) que realiza conversiones únicamente entre unidades de la misma familia.
+
+Además, también es capaz de estimar el peso de una unidad de ingrediente gracias a la comunicación con la API externa explicada en informes anteriores.
+
+### Gestión de la despensa
+
+Una API permite consultar, añadir, modificar y eliminar ingredientes, validando la cantidad y la unidad. La página **«Mi despensa»** ofrece estas acciones con un diseño que sigue el boceto del anteproyecto.
+
+Queda pendiente incorporar una opción para generar una lista de los ingredientes que faltan para una receta en formato PDF.
+
+![Página «Mi despensa» con los ingredientes del usuario y las recetas que los aprovechan.](imagenes/mi-despensa.PNG){#fig-mi-despensa width=90%}
+
+### Recetas que aprovechan la despensa
+
+Un servicio calcula, para cada receta y número de raciones, qué ingredientes están cubiertos, cuáles lo están parcialmente y cuáles faltan, utilizando las conversiones del módulo de unidades.
+
+Posteriormente, ordena las recetas en función del aprovechamiento de los ingredientes disponibles en la despensa. Este servicio es independiente del sistema recomendador.
+
+### Ingredientes y cantidades que faltan
+
+En la ficha de las recetas, cada ingrediente aparece como **En tu despensa** (verde), **Te faltan 60 g** (naranja) o sin etiqueta. Estas cantidades se recalculan en función del número de raciones.
+
+![Ficha de receta con los ingredientes disponibles o faltantes.](imagenes/ficha-despensa.png){#fig-ficha-despensa width=20%}
 
 ## Planificador y lista de la compra
 
@@ -105,7 +133,7 @@ En la comprobación realizada, la cuenta de prueba conservaba **Papas arrugadas*
 
 La tarea **SCRUM-113** incorporó pruebas de extremo a extremo para recetas y reseñas. La tarea **SCRUM-114** configuró el flujo de integración continua en GitHub Actions. El flujo ejecuta primero las pruebas unitarias del backend y del frontend. Si ambas terminan correctamente, ejecuta las pruebas de extremo a extremo con Playwright en Chromium y una base de datos PostgreSQL de prueba.
 
-La incorporación de los escenarios de extremo a extremo quedó recogida en la [solicitud de integración de SCRUM-113](https://github.com/SyTW2627/E06_Cooked/pull/87). ---> quizas cambiar esto
+La implementación de las pruebas de extremo a extremo se encuentra documentada en el [Pull Request asociado a SCRUM-113](https://github.com/SyTW2627/E06_Cooked/pull/87), donde se recogen los cambios realizados para verificar el funcionamiento de las recetas y las reseñas.
 
 En la comprobación del **25 de noviembre**, durante el desarrollo de la pausa y la reanudación, pasaron las **713 pruebas de backend** disponibles en aquella revisión y se completó la compilación del frontend. Este recuento corresponde a esa ejecución intermedia. Las capturas de cocina guiada documentan además dos estados observados en la aplicación: una receta en curso y otra finalizada.
 
@@ -151,7 +179,7 @@ En comparación con la iteración anterior, el equipo ha mantenido el mismo volu
 
 En el Sprint 4 se observa un comienzo más temprano en la finalización de tareas respecto al inicio de la iteración. Sin embargo, una parte importante del trabajo se completa durante los últimos días del sprint.
 
-A pesar de las diferencias en la distribución temporal de los cierres, ambos sprints presentan el mismo rendimiento en términos de puntos de historia completados, manteniendo una velocidad de desarrollo estable y cumpliendo los objetivos establecidos.
+A pesar de las diferencias en la distribución temporal de los cierres, ambos sprints presentan la misma velocidad en términos de puntos de historia completados, manteniendo un volumen de trabajo estimado estable y cumpliendo los objetivos establecidos.
 
 ## Dificultades y aspectos a mejorar
 
@@ -185,4 +213,4 @@ El sprint ha concluido satisfactoriamente, con un total de **18 tareas finalizad
 
 Con la finalización de esta iteración, se dispone de un primer prototipo funcional de Cooked, que integra las principales funcionalidades desarrolladas hasta el momento.
 
-De cara a la siguiente iteración, queda pendiente incorporar un acceso desde la pantalla de inicio a la última preparación pendiente, revisar el diseño visual de la pantalla de cocina guiada respecto al anteproyecto y continuar mejorando la integración y calidad de las funcionalidades implementadas.
+De cara a la siguiente iteración, queda pendiente incorporar un acceso desde la pantalla de inicio a la última preparación pendiente, revisar el diseño visual de la pantalla de cocina guiada respecto al anteproyecto, incorporar la generación de una lista de ingredientes faltantes en formato PDF y continuar mejorando la integración y calidad de las funcionalidades implementadas.

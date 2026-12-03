@@ -136,3 +136,26 @@ jobs:
       - name: Mostrar log del backend
         if: always()
         run: cat /tmp/backend.log
+
+  sonar:
+    name: Análisis de calidad con SonarQube Cloud
+    needs: tests-e2e
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Analizar Cooked
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.projectKey=SyTW2627_E06_Cooked
+            -Dsonar.organization=sytw2627
+            -Dsonar.sources=backend/src,frontend/src
+            -Dsonar.exclusions=**/*.spec.ts

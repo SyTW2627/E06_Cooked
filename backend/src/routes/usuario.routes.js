@@ -400,11 +400,11 @@ router.get(
   '/me/recomendaciones',
   requerirAutenticacion,
   async (req, res, next) => {
-    const permitidos = ['limite', 'tiempo_max', 'kcal_max', 'categoria'];
+    const permitidos = ['limite', 'tiempo_max', 'kcal_max', 'categoria', 'proteinas_min', 'hidratos_max', 'grasas_max'];
 
     if (Object.keys(req.query).some(campo => !permitidos.includes(campo))) {
       return res.status(400).json({
-        error: 'Los parámetros permitidos son limite, tiempo_max, kcal_max y categoria.',
+        error: 'Los parámetros permitidos son limite, tiempo_max, kcal_max, categoria, proteinas_min, hidratos_max y grasas_max.',
       });
     }
 
@@ -458,6 +458,18 @@ router.get(
 
     if (parametros.categoria !== undefined) {
       filtros.categoria = parametros.categoria;
+    }
+
+    if (parametros.proteinas_min !== undefined) {
+      filtros.proteinasMin = parametros.proteinas_min;
+    }
+
+    if (parametros.hidratos_max !== undefined) {
+      filtros.hidratosMax = parametros.hidratos_max;
+    }
+
+    if (parametros.grasas_max !== undefined) {
+      filtros.grasasMax = parametros.grasas_max;
     }
 
     try {

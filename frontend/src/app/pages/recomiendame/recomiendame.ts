@@ -1,11 +1,11 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, inject, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common'; 
 import { Router } from '@angular/router';
 import { Observable, Subscription, catchError, forkJoin, map, of } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { Search } from '../../components/search/search';
-import { Chip, FilaCategoria, Recomendacion } from '../../models/recomendacion';
+import { Chip, FilaCategoria, FiltrosRecomendaciones, Recomendacion } from '../../models/recomendacion';
 import { CategoriasService } from '../../services/categorias.service';
 import { PreferenciasService } from '../../services/preferencias.services';
 import { RecomendacionesService } from '../../services/recomendaciones.services';
@@ -37,14 +37,27 @@ export class Recomiendame {
     { id: 'mejor-valoradas', texto: 'Recetas mejor valoradas', filtroLocal: (r) => r.valoracion_media >= 4 },
   ];
 
+
+  filtrosNutricionales: Chip[] = [
+    { id: 'proteina', texto: 'Alta en proteína (≥ 20 g)', filtros: { proteinasMin: 20 } },
+    { id: 'hidratos', texto: 'Baja en hidratos (≤ 30 g)', filtros: { hidratosMax: 30 } },
+    { id: 'grasas', texto: 'Baja en grasas (≤ 15 g)', filtros: { grasasMax: 15 } },
+  ];
+  nutricionalesActivos = signal<string[]>([]);
+
+
+  readonly KCAL_LIMITES = { min: 50, max: 2000 };
+  readonly kcalRapidas = [200, 300, 400, 500, 600];
+  kcalTexto = signal('');
+  kcalMax = signal<number | null>(null);
+  errorKcal = signal('');
+  private campoKcal = viewChild<ElementRef<HTMLInputElement>>('campoKcal');
+
   recomendaciones = signal<Recomendacion[]>([]);
   filas = signal<FilaCategoria[]>([]);
   chipActivo = signal<string | null>(null);
   cargando = signal(true);
   error = signal('');
-
-  buscando = signal(false);
-  errorBusqueda = signal('');
 
   private categoriasFavoritas: { id: number; nombre: string }[] = [];
   private peticion?: Subscription;
@@ -83,15 +96,16 @@ export class Recomiendame {
 
     const chip = this.chips.find((c) => c.id === this.chipActivo());
     const filtroLocal = chip?.filtroLocal;
-
-    // Si el filtro lo hace el front, se piden más recetas para que, tras filtrar, queden suficientes.
+    
     const limitePeticion = filtroLocal ? LIMITE_MAXIMO : LIMITE;
 
     const recortar = (lista: Recomendacion[]) =>
       (filtroLocal ? lista.filter(filtroLocal) : lista).slice(0, LIMITE);
 
+    const filtros = this.combinarFiltros(chip?.filtros);
+
     const principal = this.recomendacionesService
-      .obtener({ limite: limitePeticion, ...chip?.filtros })
+      .obtener({ limite: limitePeticion, ...filtros })
       .pipe(map(recortar));
 
     const filas: Observable<FilaCategoria[]> =
@@ -100,7 +114,7 @@ export class Recomiendame {
         : forkJoin(
             this.categoriasFavoritas.map((cat) =>
               this.recomendacionesService
-                .obtener({ limite: limitePeticion, ...chip?.filtros, categoria: cat.id })
+                .obtener({ limite: limitePeticion, ...filtros, categoria: cat.id })
                 .pipe(
                   map((recomendaciones) => ({
                     categoriaId: cat.id,
@@ -133,6 +147,84 @@ export class Recomiendame {
     });
   }
 
+
+  nutricionalActivo(id: string): boolean {
+    return this.nutricionalesActivos().includes(id);
+  }
+
+  alternarNutricional(id: string): void {
+    this.nutricionalesActivos.update((activos) =>
+      activos.includes(id) ? activos.filter((a) => a !== id) : [...activos, id]
+    );
+    this.cargar();
+  }
+
+  textoKcal(): string {
+    const kcal = this.kcalMax();
+    return kcal === null ? 'Sin límite' : `Hasta ${kcal} kcal por ración`;
+  }
+
+  escribirKcal(evento: Event): void {
+    this.kcalTexto.set((evento.target as HTMLInputElement).value);
+  }
+
+  aplicarKcalEscrita(): void {
+    const texto = this.kcalTexto().trim();
+    const kcal = Number(texto);
+    const { min, max } = this.KCAL_LIMITES;
+
+    if (!/^\d+$/.test(texto) || kcal < min || kcal > max) {
+      this.errorKcal.set(`Introduce un número entero entre ${min} y ${max}`);
+      return;
+    }
+
+    this.errorKcal.set('');
+    this.kcalMax.set(kcal);
+    this.cargar();
+  }
+
+  elegirKcalRapida(kcal: number): void {
+    if (this.kcalMax() === kcal) {
+      this.quitarKcal();
+      return;
+    }
+
+    this.rellenarCampoKcal(String(kcal));
+    this.errorKcal.set('');
+    this.kcalMax.set(kcal);
+    this.cargar();
+  }
+
+  quitarKcal(): void {
+    this.rellenarCampoKcal('');
+    this.errorKcal.set('');
+    this.kcalMax.set(null);
+    this.cargar();
+  }
+
+  private rellenarCampoKcal(texto: string): void {
+    this.kcalTexto.set(texto);
+    const campo = this.campoKcal()?.nativeElement;
+    if (campo) campo.value = texto;
+  }
+
+  private combinarFiltros(filtrosChip: FiltrosRecomendaciones = {}): FiltrosRecomendaciones {
+    const filtros: FiltrosRecomendaciones = { ...filtrosChip };
+
+    for (const nutricional of this.filtrosNutricionales) {
+      if (this.nutricionalActivo(nutricional.id)) {
+        Object.assign(filtros, nutricional.filtros);
+      }
+    }
+
+    const kcal = this.kcalMax();
+    if (kcal !== null) {
+      filtros.kcalMax = filtros.kcalMax === undefined ? kcal : Math.min(filtros.kcalMax, kcal);
+    }
+
+    return filtros;
+  }
+
   onVerReceta(id: number): void {
     this.router.navigate(['/recetas', id]);
   }
@@ -141,42 +233,9 @@ export class Recomiendame {
 
   onImagenError(evento: Event): void {
     const img = evento.target as HTMLImageElement;
-    // Evita un bucle si la imagen por defecto también falla.
+
     if (!img.src.endsWith(this.imagenPorDefecto)) {
       img.src = this.imagenPorDefecto;
     }
-  }
-
-  buscar(texto: string): void {
-    this.buscando.set(true);
-    this.errorBusqueda.set('');
-
-    this.recetasService.listar({
-      q: texto,
-      categorias: [],
-      tiempoMax: '',
-      pagina: 1,
-    }).subscribe({
-      next: (pagina) => {
-        this.buscando.set(false);
-
-        if (pagina.total === 0) {
-          this.errorBusqueda.set('No se encontraron recetas con ese nombre.');
-          return;
-        }
-
-        if (pagina.total === 1) {
-          const receta = pagina.items[0];
-          this.router.navigate(['/recetas', receta.id]);
-          return;
-        }
-
-        this.router.navigate(['/recetas'], { queryParams: { q: texto } });
-      },
-      error: () => {
-        this.buscando.set(false);
-        this.errorBusqueda.set('No se pudo realizar la búsqueda.');
-      },
-    });
   }
 }
