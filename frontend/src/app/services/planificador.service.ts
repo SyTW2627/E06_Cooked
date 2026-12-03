@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { Menu, MenuGuardar, Propuesta, ListaCompra } from '../models/planificador';
+import { Menu, MenuGuardar, Propuesta, ListaCompra, ResultadoCompletar, Franja } from '../models/planificador';
 
 @Injectable({ providedIn: 'root' })
 export class PlanificadorService {
@@ -79,6 +79,22 @@ export class PlanificadorService {
             this.opciones()
         )
         .pipe(map((respuesta) => respuesta.lista));
+    }
+
+    completarPlato(fechaInicio: string, dia: number, franja: Franja): Observable<ResultadoCompletar> {
+        return this.http.post<ResultadoCompletar>(
+        `/api/planificador/${fechaInicio}/platos/${dia}/${franja}/completar`,
+        {},
+        this.opciones()
+        );
+    }
+
+    completarSemana(fechaInicio: string): Observable<ResultadoCompletar> {
+        return this.http.post<ResultadoCompletar>(
+        `/api/planificador/${fechaInicio}/completar`,
+        {},
+        this.opciones()
+        );
     }
 
     private opciones() {

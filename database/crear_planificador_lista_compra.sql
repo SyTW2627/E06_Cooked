@@ -19,6 +19,9 @@ CREATE TABLE public.menu_plato(
     UNIQUE (menu_id, dia, franja)
 );
 
+ALTER TABLE public.menu_plato
+    ADD COLUMN completado BOOLEAN NOT NULL DEFAULT FALSE;
+    
 -- Crea la tabla de lista_compra, que representa los ingredientes necesarios para un menú específico, junto con la cantidad y unidad de medida.
 CREATE TABLE public.lista_compra(
     id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

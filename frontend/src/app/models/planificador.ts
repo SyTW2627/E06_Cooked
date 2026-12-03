@@ -53,3 +53,16 @@ export interface ListaCompra {
   fecha_inicio: string;
   items: ItemLista[];
 }
+
+export interface PlatoMenu {
+  dia: number;
+  franja: Franja;
+  completado: boolean;
+  receta: RecetaPlato;
+}
+
+// Respuesta al completar un plato o toda la semana
+export interface ResultadoCompletar {
+  menu: Menu;
+  despensa: { actualizados: number; agotados: number };
+}

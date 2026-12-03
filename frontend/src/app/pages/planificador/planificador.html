@@ -107,7 +107,7 @@
 
                 @for (nombre of dias; track nombre; let i = $index) {
                   @if (platoEn(i + 1, franja); as plato) {
-                    <div class="celda tarjeta">
+                    <div class="celda tarjeta" [class.tarjeta--completada]="plato.completado">
                       @if (plato.receta.imagen_url) {
                         <img class="foto" [src]="plato.receta.imagen_url" [alt]="plato.receta.titulo" />
                       } @else {
@@ -115,6 +115,10 @@
                       }
 
                       <strong class="nombre-receta">{{ plato.receta.titulo }}</strong>
+
+                      @if (plato.completado) {
+                        <span class="insignia-completada">✓ Completada</span>
+                      }
 
                       <div class="pie">
                         <span class="tiempo">
@@ -134,6 +138,9 @@
 
                       @if (esMenuAbierto(i + 1, franja)) {
                         <div class="opciones">
+                          @if (!plato.completado) {
+                            <button type="button" (click)="completarPlato(i + 1, franja)">Completar</button>
+                          }
                           <button type="button" (click)="abrirSelector(i + 1, franja)">Cambiar receta</button>
                           <button type="button" (click)="quitarPlato(i + 1, franja)">Quitar</button>
                         </div>
@@ -151,10 +158,31 @@
           </div>
 
           <footer class="pie-tarjeta">
-            <span>Usa «⋯» para cambiar o quitar un plato.</span>
-            <strong>
-              {{ totalPlatos() }} {{ totalPlatos() === 1 ? 'plato planificado' : 'platos planificados' }}
-            </strong>
+            <span>Usa «⋯» para completar, cambiar o quitar un plato.</span>
+
+            <div class="pie-acciones">
+              <button
+                type="button"
+                class="quitar-todo"
+                [disabled]="totalPlatos() === 0 || completando() || guardando()"
+                (click)="quitarTodos()"
+              >
+                🗑️ Limpiar planificador
+              </button>
+
+              <strong>
+                {{ totalPlatos() }} {{ totalPlatos() === 1 ? 'plato planificado' : 'platos planificados' }}
+              </strong>
+
+              <button
+                type="button"
+                class="completar-semana"
+                [disabled]="platosPendientes() === 0 || completando() || guardando()"
+                (click)="completarSemana()"
+              >
+                {{ completando() ? 'Completando...' : 'Completar semana' }}
+              </button>
+            </div>
           </footer>
         }
       </section>
@@ -260,7 +288,7 @@
       <button
         type="button"
         class="generar"
-        [disabled]="totalPlatos() === 0 || generandoLista() || guardando() || cargando()"
+        [disabled]="platosPendientes() === 0 || generandoLista() || guardando() || cargando()"
         (click)="generarLista()"
       >
         <span aria-hidden="true">🛒</span>
