@@ -1,4 +1,4 @@
-<div class="search">
+<div class="search" >
     <span class="search-icon" aria-hidden="true">⌕</span>
     <input
     type="search"
@@ -8,3 +8,7 @@
     (keydown.enter)="search()"
     />
 </div>
+
+@if (errorBusqueda()) {
+  <p class="search-error">{{ errorBusqueda() }}</p>
+}

@@ -1,5 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, signal, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { EventEmitter, Output } from '@angular/core';
+import { RecetasService } from '../../services/recetas.service';
 
 @Component({
   imports: [],
@@ -8,9 +10,12 @@ import { EventEmitter, Output } from '@angular/core';
   templateUrl: './search.html',
 })
 export class Search {
-  searchText = '';
+  private router = inject(Router);
+  private recetasService = inject(RecetasService);
 
-  @Output() searchEvent = new EventEmitter<string>();
+  searchText = '';
+  buscando = signal(false);
+  errorBusqueda = signal('');
 
   onInput(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -21,7 +26,40 @@ export class Search {
     const texto = this.searchText.trim();
 
     if (texto) {
-      this.searchEvent.emit(texto);
+      this.buscar(texto);
     }
+  }
+
+  buscar(texto: string): void {
+    this.buscando.set(true);
+    this.errorBusqueda.set('');
+
+    this.recetasService.listar({
+      q: texto,
+      categorias: [],
+      tiempoMax: '',
+      pagina: 1,
+    }).subscribe({
+      next: (pagina) => {
+        this.buscando.set(false);
+
+        if (pagina.total === 0) {
+          this.errorBusqueda.set('No se encontraron recetas con ese nombre.');
+          return;
+        }
+
+        if (pagina.total === 1) {
+          const receta = pagina.items[0];
+          this.router.navigate(['/recetas', receta.id]);
+          return;
+        }
+
+        this.router.navigate(['/recetas'], { queryParams: { q: texto } });
+      },
+      error: () => {
+        this.buscando.set(false);
+        this.errorBusqueda.set('No se pudo realizar la búsqueda.');
+      },
+    });
   }
 }
