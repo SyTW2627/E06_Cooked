@@ -4,10 +4,11 @@ import { Navbar } from '../../components/navbar/navbar';
 import { Categoria, ETIQUETA_DIFICULTAD, FiltrosCatalogo, RecetaResumen } from '../../models/catalogo';
 import { CategoriasService } from '../../services/categorias.service';
 import { RecetasService } from '../../services/recetas.service';
+import { BuscadorRecetas } from '../../components/buscador-recetas/buscador_-ecetas';
 
 @Component({
   selector: 'app-catalogo',
-  imports: [RouterLink, Navbar],
+  imports: [RouterLink, Navbar, BuscadorRecetas],
   templateUrl: './catalogo.html',
   styleUrl: './catalogo.scss',
 })

@@ -4,17 +4,7 @@
   <header class="catalogo__cabecera">
     <h1>Recetas</h1>
 
-    <div class="catalogo__buscador">
-      <input
-        #buscador
-        type="search"
-        placeholder="Buscar por nombre"
-        aria-label="Buscar recetas por nombre"
-        [value]="filtros().q"
-        (keyup.enter)="buscar(buscador.value)"
-      />
-      <button type="button" (click)="buscar(buscador.value)">Buscar</button>
-    </div>
+    <app-buscador-recetas [valor]="filtros().q" (buscar)="buscar($event)" />
   </header>
 
   <section class="catalogo__filtros">

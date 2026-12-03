@@ -115,7 +115,7 @@ export async function listarRecetas({
   if (q) {
     const texto = q.replace(/[\\%_]/g, '\\$&');
     valores.push(`%${texto}%`);
-    condiciones.push(`r.titulo ILIKE $${valores.length}`);
+    condiciones.push(`unaccent(r.titulo) ILIKE unaccent($${valores.length})`);
   }
 
   if (tiempoMax !== null) {
