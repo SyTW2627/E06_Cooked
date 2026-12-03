@@ -1,0 +1,11 @@
+<div class="search">
+  <span class="search-icon" aria-hidden="true">⌕</span>
+  <input
+    #campo
+    type="search"
+    [placeholder]="placeholder()"
+    aria-label="Buscar recetas por nombre"
+    [value]="valor()"
+    (keyup.enter)="buscar.emit(campo.value)"
+  />
+</div>
