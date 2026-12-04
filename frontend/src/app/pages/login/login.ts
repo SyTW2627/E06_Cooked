@@ -41,7 +41,7 @@ export class Login implements AfterViewInit {
   });
 
   ngAfterViewInit(): void {
-    this.inicializarGoogle();
+    void this.inicializarGoogle();
   }
 
   private async inicializarGoogle(): Promise<void> {
