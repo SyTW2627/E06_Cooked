@@ -590,7 +590,15 @@ export class Planificador implements OnInit {
   }
 
   editarCantidad(item: ItemLista): void {
-    if (item.cantidad !== null) this.editandoId.set(item.id);
+    if (item.cantidad === null) return;
+
+    this.editandoId.set(item.id);
+
+    setTimeout(() => {
+      const campo = document.getElementById(`cantidad-${item.id}`) as HTMLInputElement | null;
+      campo?.focus();
+      campo?.select();
+    });
   }
 
   guardarCantidad(item: ItemLista, texto: string): void {

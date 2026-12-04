@@ -14,11 +14,6 @@ app-search {
   width: 100%;
 }
 
-
-/* =========================================================
-   BIENVENIDA Y BÚSQUEDA
-   ========================================================= */
-
 .home__welcome {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
@@ -46,10 +41,6 @@ app-search {
   margin: 0;
 }
 
-/* =========================================================
-   FILA SUPERIOR: RECETA DEL DÍA + DESPENSA
-   ========================================================= */
-
 .home__content {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
@@ -57,8 +48,6 @@ app-search {
   gap: 16px;
   width: 100%;
 }
-
-/* ---------- Despensa ---------- */
 
 .home__pantry {
   display: flex;
@@ -147,7 +136,6 @@ app-search {
   font: 400 24px/1 'Inter', sans-serif;
 }
 
-/* Chip "+N": lleva a Mi despensa */
 .home__pantry-more {
   color: #4E2A47;
   font: 600 15px/24px 'Inter', sans-serif;
@@ -204,7 +192,6 @@ app-search {
   opacity: 1;
 }
 
-/* "+ Añadir ingrediente" es un enlace a /despensa con el mismo aspecto que el campo */
 a.home__pantry-input {
   display: block;
   text-decoration: none;
@@ -215,7 +202,6 @@ a.home__pantry-input:focus-visible {
   outline-offset: 2px;
 }
 
-/* Sin sesión, cargando, despensa vacía o error */
 .home__pantry-message {
   margin: 0 0 20px;
 }
@@ -229,11 +215,6 @@ a.home__pantry-input:focus-visible {
   color: #B3261E;
 }
 
-
-/* =========================================================
-   FILA INFERIOR: PLANIFICADOR + COCINA GUIADA
-   ========================================================= */
-
 .home__content-bottom {
   display: flex;
   flex-direction: row;
@@ -241,8 +222,6 @@ a.home__pantry-input:focus-visible {
   gap: 16px;
   width: 100%;
 }
-
-/* ---------- Planificador ---------- */
 
 .home__planning {
   display: grid;
@@ -275,7 +254,11 @@ a.home__pantry-input:focus-visible {
 }
 
 .home__planning-text {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 8px;
 }
 
 .home__planning-text h2 {
@@ -284,6 +267,7 @@ a.home__pantry-input:focus-visible {
   margin: 14px 0 10px;
   color: #4E2A47;
   font: 800 24px/1.2 'Playfair Display', serif;
+  margin: 0;
 }
 
 .home__planning-text p {
@@ -293,9 +277,9 @@ a.home__pantry-input:focus-visible {
   margin: 8px 0 0;
   color: #665F63;
   font: 400 12px/24px 'Inter', sans-serif;
+  margin: 0;
 }
 
-/* Botón de franja (comida/cena) + «Organizar menú», juntos en la esquina */
 .home__planning-actions {
   grid-column: 4;
   grid-row: 1;
@@ -352,7 +336,6 @@ a.home__pantry-input:focus-visible {
   background-color: #68405F;
 }
 
-/* Fila de los siete días */
 .home__planning-recipes {
   grid-column: 1 / -1;
   display: grid;
@@ -378,7 +361,6 @@ a.home__pantry-input:focus-visible {
   background-color: #F3E9DC;
 }
 
-/* El día de hoy se marca con el borde */
 .home__planning-day--hoy {
   border-color: #4E2A47;
 }
@@ -390,7 +372,6 @@ a.home__pantry-input:focus-visible {
   letter-spacing: 0.04em;
 }
 
-/* Cada día es un enlace al planificador */
 .home__planning-day-content {
   display: flex;
   align-items: center;
@@ -418,7 +399,6 @@ a.home__planning-day-content:focus-visible {
   border-radius: 10px;
 }
 
-/* Receta sin foto */
 .home__planning-day-photo {
   flex-shrink: 0;
   display: block;
@@ -434,7 +414,6 @@ a.home__planning-day-content:focus-visible {
   font: 400 11px/1.3 'Inter', sans-serif;
 }
 
-/* Hueco vacío: el «+» */
 .home__planning-add {
   flex-shrink: 0;
   display: grid;
@@ -456,7 +435,6 @@ a.home__planning-day-content:focus-visible {
   background-color: #F3E9DC;
 }
 
-/* Sin sesión, cargando o con error: ocupa toda la fila */
 .home__planning-message {
   grid-column: 1 / -1;
   margin: 0;
@@ -474,8 +452,6 @@ a.home__planning-day-content:focus-visible {
   text-decoration: underline;
   cursor: pointer;
 }
-
-/* ---------- Cocina guiada ---------- */
 
 .home__cooking {
   display: grid;
@@ -532,7 +508,6 @@ a.home__planning-day-content:focus-visible {
   min-width: 0;
 }
 
-/* Preparación pendiente */
 .home__cooking-recipe {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
@@ -577,7 +552,6 @@ a.home__planning-day-content:focus-visible {
   font: 400 13px/20px 'Inter', sans-serif;
 }
 
-/* Sin preparación pendiente */
 .home__cooking-empty {
   display: grid;
   gap: 12px;
@@ -628,12 +602,6 @@ a.home__planning-day-content:focus-visible {
   background-color: #68405F;
 }
 
-
-/* =========================================================
-   RESPONSIVE 
-   ========================================================= */
-
-/* ---------- ≤ 1280px: tarjetas inferiores apiladas ---------- */
 @media (max-width: 1280px) {
   .home__content-bottom {
     flex-direction: column;
@@ -645,7 +613,6 @@ a.home__planning-day-content:focus-visible {
   }
 }
 
-/* ---------- ≤ 1100px: receta del día y despensa apiladas ---------- */
 @media (max-width: 1100px) {
   .home__content {
     grid-template-columns: 1fr;
@@ -656,7 +623,6 @@ a.home__planning-day-content:focus-visible {
   }
 }
 
-/* ---------- ≤ 900px: bienvenida en columna ---------- */
 @media (max-width: 900px) {
   .home {
     padding: 32px 24px;
@@ -672,9 +638,7 @@ a.home__planning-day-content:focus-visible {
   }
 }
 
-/* ---------- ≤ 768px: tablet vertical ---------- */
 @media (max-width: 768px) {
-  /* Despensa */
   .home__pantry h2 {
     font-size: 28px;
   }
@@ -692,7 +656,6 @@ a.home__planning-day-content:focus-visible {
     height: 110px;
   }
 
-  /* Planificador */
   .home__planning {
     grid-template-columns: 64px minmax(0, 1fr);
     grid-template-rows: auto auto auto auto;
@@ -704,20 +667,19 @@ a.home__planning-day-content:focus-visible {
     height: 64px;
   }
 
-  .home__planning-text h2 {
-    grid-column: 2;
-    grid-row: 1;
-    margin: 0;
-    font-size: 22px;
-  }
+  .home__planning-text {
+  grid-column: 2;
+  grid-row: 1;
+}
 
-  .home__planning-text p {
-    grid-column: 2;
-    grid-row: 2;
-    max-width: none;
-    margin: 0;
-    font-size: 13px;
-  }
+.home__planning-text h2 {
+  font-size: 22px;
+}
+
+.home__planning-text p {
+  max-width: none;
+  font-size: 13px;
+}
 
   .home__planning-actions {
     grid-column: 1 / -1;
@@ -740,7 +702,6 @@ a.home__planning-day-content:focus-visible {
     font-size: 12px;
   }
 
-  /* Cocina guiada */
   .home__cooking-icon img {
     width: 48px;
     height: 48px;
@@ -751,7 +712,6 @@ a.home__planning-day-content:focus-visible {
   }
 }
 
-/* ---------- ≤ 520px: móvil ---------- */
 @media (max-width: 520px) {
   .home {
     padding: 24px 16px;
@@ -762,7 +722,6 @@ a.home__planning-day-content:focus-visible {
     font-size: 34px;
   }
 
-  /* Despensa */
   .home__pantry-button {
     width: 100%;
     justify-content: center;
@@ -782,7 +741,6 @@ a.home__planning-day-content:focus-visible {
     width: 100%;
   }
 
-  /* Planificador: los dos botones, uno encima del otro */
   .home__planning-actions {
     flex-direction: column;
     align-items: stretch;
