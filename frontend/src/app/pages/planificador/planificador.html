@@ -225,8 +225,12 @@
               <span class="nombre">{{ item.nombre }}</span>
 
               @if (editandoId() === item.id) {
+                <label class="solo-lectores" [attr.for]="'cantidad-' + item.id">
+                  Cantidad de {{ item.nombre }}
+                </label>
                 <input
                   #campo
+                  [id]="'cantidad-' + item.id"
                   class="campo-cantidad"
                   type="number"
                   min="0.01"
