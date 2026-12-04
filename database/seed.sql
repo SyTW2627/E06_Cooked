@@ -40,3 +40,11 @@ INSERT INTO public.recetas (
     (2, 'Tortilla de espinacas', 'Tortilla española jugosa con espinacas y cebolla.', NULL, 2, 15, 'facil', 0.00, 0, now(), now()),
     (1, 'Pasta al pesto', 'Pasta con salsa de albahaca, piñones y parmesano.', NULL, 2, 25, 'facil', 0.00, 0, now(), now()),
     (1, 'Crema de calabaza', 'Crema suave de calabaza con un toque de nata.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
+
+INSERT INTO public.ingredientes (nombre, kcal_100g, proteinas_100g, hidratos_100g, azucares_100g, grasas_100g, gramos_por_unidad)
+SELECT 'Arroz', NULL, NULL, NULL, NULL, NULL, NULL
+WHERE NOT EXISTS (SELECT 1 FROM public.ingredientes WHERE lower(nombre) = 'arroz');
+
+INSERT INTO public.ingredientes (nombre, kcal_100g, proteinas_100g, hidratos_100g, azucares_100g, grasas_100g, gramos_por_unidad)
+SELECT 'Sal', NULL, NULL, NULL, NULL, NULL, NULL
+WHERE NOT EXISTS (SELECT 1 FROM public.ingredientes WHERE lower(nombre) = 'sal');

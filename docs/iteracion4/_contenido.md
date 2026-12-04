@@ -53,6 +53,39 @@ Cada integrante asumió el diseño de datos de su módulo y su desarrollo funcio
 
 ![Actividades finalizadas del Sprint 4 de la práctica (SPRINT 5 de Jira).](imagenes/tareas-sprint4.png){#fig-cierre-sprint4 width=100%}
 
+# Flujo de CI/CD
+
+Para implementar la integración continua del proyecto Cooked se ha utilizado GitHub Actions, configurando un flujo de trabajo (CI) que se ejecuta automáticamente cada vez que se realiza un push al repositorio.
+
+El flujo de trabajo se divide en dos trabajos principales, que se ejecutan de forma secuencial para comprobar que el código funciona correctamente antes de dar por válida una modificación.
+
+## Test unitarios
+
+El primer trabajo, denominado tests-unitarios, se encarga de ejecutar las pruebas unitarias del backend y del frontend.
+
+Para ello, se prepara un entorno Ubuntu (ubuntu-latest) y se configura Node.js 22. También se habilita la caché de npm para agilizar la instalación de dependencias en futuras ejecuciones.
+
+A continuación, se instalan las dependencias de cada parte del proyecto mediante npm ci y se ejecutan sus respectivas pruebas:
+
+- Backend: se utiliza Vitest para ejecutar las pruebas unitarias y generar informes de cobertura mediante el proveedor V8. Estos informes se generan en formato LCOV y también se obtiene un resumen de texto.
+
+- Frontend: se utiliza igualmente Vitest, ejecutando las pruebas sin modo interactivo (--no-watch) y generando los correspondientes informes de cobertura.
+De esta manera, se comprueba de forma independiente que las funcionalidades del backend y del frontend funcionan correctamente.
+
+## Test end to end
+
+El segundo trabajo, denominado tests-e2e, depende de que el trabajo anterior haya finalizado correctamente, mediante la propiedad needs: tests-unitarios.
+
+Su objetivo es comprobar que los distintos componentes de la aplicación funcionan correctamente de forma conjunta, simulando las interacciones que realizaría un usuario real.
+
+Para ello, se configura un servicio de PostgreSQL 18 dentro del propio entorno de ejecución de GitHub Actions. Se crea una base de datos de pruebas independiente (cooked_test) y se inicializa utilizando los archivos schema.sql y seed.sql, que contienen respectivamente la estructura de la base de datos y los datos iniciales necesarios.
+
+Posteriormente, se instalan las dependencias del backend y del frontend. También se genera un archivo .env con las variables de entorno necesarias para ejecutar la aplicación durante las pruebas, incluyendo los parámetros de conexión a la base de datos y la configuración de autenticación.
+
+Una vez preparada la base de datos, se inicia el servidor del backend en segundo plano y se comprueba que está disponible antes de continuar. Después, se instalan los navegadores necesarios de Playwright y se ejecutan las pruebas end-to-end utilizando Chromium.
+
+Finalmente, independientemente de si las pruebas terminan correctamente o fallan, se muestra el registro de ejecución del backend. Esto facilita la identificación de posibles errores durante la integración.
+
 # Evolución del modelo de datos
 
 ## Cambios realizados en esta iteración
@@ -110,6 +143,31 @@ En la ficha de las recetas, cada ingrediente aparece como **En tu despensa** (ve
 ## Planificador y lista de la compra
 
 El usuario puede crear un menú de varios días, consultar propuestas de comidas y modificar la selección. A partir del menú puede generar una lista de ingredientes pendientes. Durante la compra puede editar sus elementos y marcar los productos que ya ha adquirido. Así se conserva la distinción entre lo que se ha previsto cocinar y lo que todavía hay que comprar.
+
+### Modelo de datos
+Se han creado tres tablas: la primera es la tabla de menú, que representa un planificador de comidas para un usuario específico, la segunda la tabla de menú_plato, que representa la relación entre un menú y los platos (recetas) que se servirán en días específicos y franjas horarias y por último la tabla de lista_compra, que representa los ingredientes necesarios para un menú específico, junto con la cantidad y unidad de medida.
+
+### Funcionemiento del planificador
+
+![Vista de la página del planificador](imagenes/planificador.png){#fig-planificador width=100%}
+
+El planificador tiene diferentes formas de añadir recetas:
+
+- La primera es la forma manual en la que el usuario va a una casilla vacía, pincha en ella y se le abre una ventana donde le salen recetas variadas y una barra de búsqueda por si quiere encontrar una en concreto.
+
+![Ventana seleccionar menú](imagenes/ventana-menu.png){#fig-ventana-menu width=100%}
+
+- Hay dos opciones en el planificador, una que está por defecto que es que abajo se le recomienden al usuario recetas en base a sus gustos, usando el algoritmo recomendador y la segunda es que se le recomiende en base a lo que tiene en la despensa, para cambiarlo sólo hay que darle al botón de "Priorizar mi despensa".
+
+-Las funciones anteriores permiten que el usuario ponga las recetas una a una desde el menú en a parte inferior, o si quiere puede usar el botón de sugerir menú. Este funciona para los dos modos, y se encarga de completar todos los hueos disconibles en el planificador, ya sea con recetas recomendadas en base a gustos o en base a la disponibilidad de ingredientes en despensa.
+
+### Lista de la compra
+
+Otra función que tiene el planificador es la lista de la compra, situada a ala derecha, que se encarga de recoger todos los ingredientes que usan las recetas puestas en el planificador. El usuario puede generarla cuando quiera, y tiene en cuenta en número de personas, así como una opción de nuevo de usar o no la despensa, que si está activada descuenta los ingredientes que ya se tienen y sólo muestra en la lista los que hace falta.
+
+Una vez generada la lista el usuario tiene las opciones de tachar ingredientes marcando una casilla o de editar las cantidades manualmente si lo desea.
+
+También tiene un a opción para descargar la lista, que se mejorará en el siguiente sprint para que le de una lista al usuario con la temática de la aplicación en formato PDF, de momento es un archivo .txt.
 
 ## Cocina guiada y temporizadores
 

@@ -105,12 +105,6 @@ jobs:
             -h localhost -U cooked -d cooked_test \
             -f database/seed.sql
 
-      - name: Insertar ingredientes de los tests E2E de recetas (SCRUM-113)
-        run: |
-          PGPASSWORD=cooked_test psql -v ON_ERROR_STOP=1 \
-            -h localhost -U cooked -d cooked_test \
-            -f database/seed_e2e.sql
-
       - name: Instalar dependencias del backend
         working-directory: backend
         run: npm ci
