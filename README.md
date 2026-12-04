@@ -1,5 +1,7 @@
 # Cooked
 
+[![Coverage Status](https://coveralls.io/repos/github/SyTW2627/E06_Cooked/badge.svg?branch=main)](https://coveralls.io/github/SyTW2627/E06_Cooked?branch=main)
+
 **Plataforma web de recetas y planificación alimentaria.**
 
 *¿Y tú, estás cooked?*
