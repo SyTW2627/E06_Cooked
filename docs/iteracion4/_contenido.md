@@ -67,9 +67,10 @@ Para ello, se prepara un entorno Ubuntu (ubuntu-latest) y se configura Node.js 2
 
 A continuación, se instalan las dependencias de cada parte del proyecto mediante npm ci y se ejecutan sus respectivas pruebas:
 
-- Backend: se utiliza Vitest para ejecutar las pruebas unitarias y generar informes de cobertura mediante el proveedor V8. Estos informes se generan en formato LCOV y también se obtiene un resumen de texto.
+- Backend: se utiliza Vitest para ejecutar las pruebas unitarias.
 
-- Frontend: se utiliza igualmente Vitest, ejecutando las pruebas sin modo interactivo (--no-watch) y generando los correspondientes informes de cobertura.
+- Frontend: se utiliza igualmente Vitest, ejecutando las pruebas sin modo interactivo (--no-watch).
+
 De esta manera, se comprueba de forma independiente que las funcionalidades del backend y del frontend funcionan correctamente.
 
 ## Test end to end
@@ -138,7 +139,7 @@ Posteriormente, ordena las recetas en función del aprovechamiento de los ingred
 
 En la ficha de las recetas, cada ingrediente aparece como **En tu despensa** (verde), **Te faltan 60 g** (naranja) o sin etiqueta. Estas cantidades se recalculan en función del número de raciones.
 
-![Ficha de receta con los ingredientes disponibles o faltantes.](imagenes/ficha-despensa.png){#fig-ficha-despensa width=20%}
+![Ficha de receta con los ingredientes disponibles o faltantes.](imagenes/ficha-despensa.png){#fig-ficha-despensa width=25%}
 
 ## Planificador y lista de la compra
 
@@ -243,7 +244,17 @@ A pesar de las diferencias en la distribución temporal de los cierres, ambos sp
 
 ### Dificultades en Planificador
 
+La principal dificultad fue generar la lista de la compra a partir de un menú semanal: un mismo ingrediente puede aparecer en varias recetas y con unidades distintas, por lo que hubo que agrupar las líneas por ingrediente y unidad y recalcular las cantidades según el número de personas.
+
+Como aspecto a mejorar, regenerar la lista elimina las líneas añadidas a mano o desde la despensa.
+
 ### Dificultades en Despensa
+
+La mayor dificultad fue comparar la despensa con las recetas, porque las cantidades usan unidades distintas. Se creó un módulo que convierte solo dentro de una misma familia (g/kg, ml/l, cucharadas). 
+
+Otra dificultad fue la conversión entre unidades a gramos, la api externa que usamos para extraer el valor nutricional tiene un campo en el que estima el peso por unidad, por lo que lo aprovechamos en la despensa.
+
+Como mejora queda poder añadir una receta recomendada por "Mi Despensa" a la lista de la compra.
 
 ### Dificultades en cocina guiada
 
