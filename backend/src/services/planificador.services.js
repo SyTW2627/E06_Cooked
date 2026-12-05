@@ -320,7 +320,6 @@ export async function generarListaCompra(usuarioId, fechaInicio, usarDespensa) {
     return obtenerListaCompra(usuarioId, fechaInicio);
 }
 
-// Lee la lista guardada de una semana
 export async function obtenerListaCompra(usuarioId, fechaInicio) {
     const resultado = await pool.query(
         `SELECT lc.id, lc.ingrediente_id, i.nombre, lc.cantidad, lc.unidad, lc.comprado
