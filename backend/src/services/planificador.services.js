@@ -112,6 +112,13 @@ export async function guardarMenuSemana(
             [menuId]
         );
 
+        if (platos.length === 0) {
+            await client.query(
+                `DELETE FROM public.lista_compra WHERE menu_id = $1`,
+                [menuId]
+            );
+        }
+
         // Guarda nuevos platos
         for (const plato of platos) {
             const sigueCompletado = completados.has(
