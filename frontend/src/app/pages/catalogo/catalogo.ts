@@ -4,7 +4,7 @@ import { Navbar } from '../../components/navbar/navbar';
 import { Categoria, ETIQUETA_DIFICULTAD, FiltrosCatalogo, RecetaResumen } from '../../models/catalogo';
 import { CategoriasService } from '../../services/categorias.service';
 import { RecetasService } from '../../services/recetas.service';
-import { BuscadorRecetas } from '../../components/buscador-recetas/buscador_-ecetas';
+import { BuscadorRecetas } from '../../components/buscador-recetas/buscador-recetas';
 
 @Component({
   selector: 'app-catalogo',

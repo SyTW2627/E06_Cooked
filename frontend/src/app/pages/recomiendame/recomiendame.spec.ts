@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { Router, provideRouter } from '@angular/router';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Recomiendame } from './recomiendame';
 import { RecomendacionesService } from '../../services/recomendaciones.services';
@@ -187,11 +187,235 @@ describe('Recomiendame: filtros nutricionales', () => {
     });
   });
 
+  describe('chips de dificultad y valoración', () => {
+    const receta = (id: number, dificultad: string, valoracion = 4) => ({
+      recetaId: id,
+      dificultad,
+      valoracion_media: valoracion,
+    });
+
+    const ids = (f: Fixture) => f.componentInstance.recomendaciones().map((r) => r.recetaId);
+
+    const mezcla = [
+      receta(1, 'facil'),
+      receta(2, 'media'),
+      receta(3, 'dificil'),
+      receta(4, 'facil'),
+      receta(5, 'media'),
+      receta(6, 'dificil'),
+    ];
+
+    it.each([
+      ['Recetas fáciles', [1, 4]],
+      ['Recetas de dificultad media', [2, 5]],
+      ['Recetas difíciles', [3, 6]],
+    ])('«%s» deja solo las recetas de esa dificultad', (texto, esperados) => {
+      const f = crear();
+      recomendaciones.obtener.mockReturnValue(of(mezcla));
+
+      pulsar(f, texto);
+
+      expect(ids(f)).toEqual(esperados);
+    });
+
+    it('«Recetas mejor valoradas» deja las de 4 o más', () => {
+      const f = crear();
+      recomendaciones.obtener.mockReturnValue(
+        of([receta(1, 'facil', 3.9), receta(2, 'facil', 4), receta(3, 'facil', 4.8)])
+      );
+
+      pulsar(f, 'Recetas mejor valoradas');
+
+      expect(ids(f)).toEqual([2, 3]);
+    });
+
+    it.each([
+      'Recetas fáciles',
+      'Recetas de dificultad media',
+      'Recetas difíciles',
+      'Recetas mejor valoradas',
+    ])('«%s» pide 50 al servidor para poder filtrar en el navegador', (texto) => {
+      const f = crear();
+
+      pulsar(f, texto);
+
+      expect(ultimaLlamada()).toEqual({ limite: 50 });
+    });
+
+    it('muestra como máximo 6 recetas aunque haya más que cumplan', () => {
+      const f = crear();
+      const diez = Array.from({ length: 10 }, (_, i) => receta(i + 1, 'facil'));
+      recomendaciones.obtener.mockReturnValue(of(diez));
+
+      pulsar(f, 'Recetas fáciles');
+
+      expect(ids(f)).toEqual([1, 2, 3, 4, 5, 6]);
+    });
+
+    it('si ninguna cumple el filtro muestra el mensaje de lista vacía', () => {
+      const f = crear();
+      recomendaciones.obtener.mockReturnValue(of([receta(1, 'dificil'), receta(2, 'media')]));
+
+      pulsar(f, 'Recetas fáciles');
+
+      expect(ids(f)).toEqual([]);
+      expect(main(f).textContent).toContain('No hemos encontrado recetas con este filtro. Prueba con otro.');
+    });
+
+    it('pulsar de nuevo el chip lo quita y vuelve a mostrar todas', () => {
+      const f = crear();
+      recomendaciones.obtener.mockReturnValue(of(mezcla));
+
+      pulsar(f, 'Recetas fáciles');
+      pulsar(f, 'Recetas fáciles');
+
+      expect(ultimaLlamada()).toEqual({ limite: 6 });
+      expect(ids(f)).toEqual([1, 2, 3, 4, 5, 6]);
+    });
+  });
+
   it('con lista vacía muestra el mensaje de siempre', () => {
     const f = crear();
 
     pulsar(f, 'Alta en proteína (≥ 20 g)');
 
     expect(main(f).textContent).toContain('No hemos encontrado recetas con este filtro. Prueba con otro.');
+  });
+
+  describe('navegación e imágenes', () => {
+    it('onVerReceta navega al detalle de la receta', () => {
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const componente = crear().componentInstance;
+
+      componente.onVerReceta(31);
+
+      expect(navegar).toHaveBeenCalledExactlyOnceWith(['/recetas', 31]);
+    });
+
+    it('onImagenError sustituye una imagen rota por la imagen por defecto', () => {
+      const componente = crear().componentInstance;
+      const destino = { src: 'http://localhost/img/rota.jpg' };
+
+      componente.onImagenError({ target: destino } as unknown as Event);
+
+      expect(destino.src).toBe('/images/receta-sin-imagen.jpg');
+    });
+
+    it('onImagenError no vuelve a cambiar la imagen por defecto si también falla', () => {
+      const componente = crear().componentInstance;
+      const original = 'http://localhost/images/receta-sin-imagen.jpg';
+      const destino = { src: original };
+
+      componente.onImagenError({ target: destino } as unknown as Event);
+
+      expect(destino.src).toBe(original);
+    });
+  });
+
+  describe('errores de carga', () => {
+    const receta = (id: number) => ({ recetaId: id, dificultad: 'facil', valoracion_media: 4 });
+
+    it('si fallan las preferencias carga igualmente las recomendaciones sin filas', () => {
+      preferencias.obtener.mockReturnValue(throwError(() => new Error('500')));
+      recomendaciones.obtener.mockReturnValue(of([receta(1)]));
+
+      const f = crear();
+
+      expect(recomendaciones.obtener).toHaveBeenCalledExactlyOnceWith({ limite: 6 });
+      expect(f.componentInstance.recomendaciones()).toHaveLength(1);
+      expect(f.componentInstance.filas()).toEqual([]);
+      expect(f.componentInstance.error()).toBe('');
+    });
+
+    it('si falla la petición principal muestra el mensaje del servidor', () => {
+      recomendaciones.obtener.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500, error: { error: 'Fallo del servidor' } }))
+      );
+
+      const f = crear();
+
+      expect(f.componentInstance.error()).toBe('Fallo del servidor');
+      expect(f.componentInstance.cargando()).toBe(false);
+    });
+
+    it('si falla sin mensaje del servidor muestra el mensaje genérico', () => {
+      recomendaciones.obtener.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 0, error: null }))
+      );
+
+      const f = crear();
+
+      expect(f.componentInstance.error()).toBe('No se pudieron cargar las recomendaciones.');
+      expect(f.componentInstance.cargando()).toBe(false);
+    });
+  });
+
+  describe('filas por categoría favorita', () => {
+    const receta = (id: number) => ({ recetaId: id, dificultad: 'facil', valoracion_media: 4 });
+    const CATALOGO = [
+      { id: 1, nombre: 'Postres' },
+      { id: 2, nombre: 'Pasta' },
+    ];
+
+    function favoritas(
+      ids: number[],
+      respuesta: (categoria?: number) => unknown,
+      catalogo = CATALOGO
+    ) {
+      preferencias.obtener.mockReturnValue(of({ categorias_favoritas: ids, ingredientes_excluidos: [] }));
+      categorias.listar.mockReturnValue(of(catalogo));
+      recomendaciones.obtener.mockImplementation((peticion: { categoria?: number }) =>
+        respuesta(peticion.categoria)
+      );
+    }
+
+    const filasOrdenadas = (f: Fixture) =>
+      [...f.componentInstance.filas()].sort((a, b) => a.categoriaId - b.categoriaId);
+
+    it('pide una fila por cada categoría favorita que existe en el catálogo', () => {
+      favoritas([1, 99, 2], (c) => of(c === undefined ? [] : [receta(c * 10)]));
+
+      const f = crear();
+
+      expect(filasOrdenadas(f)).toEqual([
+        { categoriaId: 1, nombre: 'Postres', recomendaciones: [receta(10)] },
+        { categoriaId: 2, nombre: 'Pasta', recomendaciones: [receta(20)] },
+      ]);
+      expect(recomendaciones.obtener).toHaveBeenCalledWith({ limite: 6, categoria: 1 });
+      expect(recomendaciones.obtener.mock.calls.some(([p]) => p.categoria === 99)).toBe(false);
+    });
+
+    it('omite las filas sin resultados', () => {
+      favoritas([1, 2], (c) => of(c === 1 ? [] : [receta(20)]));
+
+      const f = crear();
+
+      expect(f.componentInstance.filas().map((fila) => fila.categoriaId)).toEqual([2]);
+    });
+
+    it('si falla una categoría omite esa fila y mantiene el resto sin mostrar error', () => {
+      favoritas([1, 2], (c) => (c === 2 ? throwError(() => new Error('500')) : of([receta(10)])));
+
+      const f = crear();
+
+      expect(f.componentInstance.filas().map((fila) => fila.categoriaId)).toEqual([1]);
+      expect(f.componentInstance.error()).toBe('');
+      expect(f.componentInstance.cargando()).toBe(false);
+    });
+
+    it('muestra como máximo 5 filas', () => {
+      const siete = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, nombre: `Categoría ${i + 1}` }));
+      favoritas(
+        siete.map((c) => c.id),
+        (c) => of(c === undefined ? [] : [receta(c)]),
+        siete
+      );
+
+      const f = crear();
+      const ids = f.componentInstance.filas().map((fila) => fila.categoriaId);
+
+      expect(ids).toHaveLength(5);
+      expect(new Set(ids).size).toBe(5);
+    });
   });
 });
