@@ -1,0 +1,57 @@
+:host {
+  display: block;
+  margin-bottom: 24px;
+}
+
+.compatibilidad-explicacion {
+  padding: 20px 24px;
+  background: #f0e9ef;
+  border-left: 4px solid #4e2a47;
+  border-radius: 12px;
+
+  h3 {
+    margin: 0 0 10px;
+    color: #4e2a47;
+    font-size: 1.05rem;
+  }
+
+  p {
+    margin: 0 0 16px;
+    color: #746b73;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+}
+
+.compatibilidad-pesos {
+  display: flex;
+  height: 12px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.peso-nutricional {
+  background: #52866a;
+}
+
+.peso-afinidad {
+  background: #c6a15b;
+}
+
+.compatibilidad-leyenda {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.leyenda-nutricional {
+  color: #52866a;
+}
+
+.leyenda-afinidad {
+  color: #967436;
+}

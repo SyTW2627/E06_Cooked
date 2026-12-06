@@ -1,0 +1,537 @@
+:host {
+  --reverse-primary: #4e2a47;
+  --reverse-secondary: #c6a15b;
+  --reverse-background: #f8f5f0;
+  --reverse-white: #ffffff;
+  --reverse-text: #302830;
+  --reverse-muted: #746b73;
+  --reverse-border: #e6dfe4;
+  --reverse-green: #52866a;
+
+  display: block;
+  min-height: 100vh;
+  background: var(--reverse-background);
+  color: var(--reverse-text);
+}
+
+.reverse-page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 24px 60px;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+// CABECERA
+
+.reverse-header {
+  padding: 40px;
+  margin-bottom: 28px;
+  border-radius: 20px;
+  color: var(--reverse-white);
+  background: linear-gradient(135deg, #4e2a47, #78465e);
+
+  h1 {
+    margin: 12px 0;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 700;
+  }
+
+  p {
+    max-width: 650px;
+    margin: 0;
+    line-height: 1.6;
+    color: #f0e5ed;
+  }
+}
+
+.reverse-label {
+  color: #e5c88c;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+// PANELES
+
+.reverse-panel {
+  background: var(--reverse-white);
+  border: 1px solid var(--reverse-border);
+  border-radius: 20px;
+  padding: 28px;
+  margin-bottom: 32px;
+  box-shadow: 0 4px 18px rgba(78, 42, 71, 0.05);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+
+  h2 {
+    margin: 0 0 6px;
+    color: var(--reverse-primary);
+    font-size: 1.5rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--reverse-muted);
+    font-size: 0.9rem;
+  }
+}
+
+// DESLIZADORES NUTRICIONALES
+
+.nutrientes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.nutriente {
+  padding: 20px;
+  border: 1px solid var(--reverse-border);
+  border-radius: 14px;
+  background: #fcfafb;
+  transition: opacity 0.2s, border-color 0.2s;
+
+  &:hover {
+    border-color: var(--reverse-secondary);
+  }
+
+  &--inactivo {
+    opacity: 0.55;
+  }
+}
+
+.nutriente-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.nutriente-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--reverse-primary);
+    cursor: pointer;
+  }
+}
+
+.nutriente-valor {
+  color: var(--reverse-primary);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.nutriente-slider {
+  width: 100%;
+  height: 8px;
+  margin: 8px 0;
+  accent-color: var(--reverse-primary);
+  cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.nutriente-limites {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: var(--reverse-muted);
+}
+
+.objetivos-activos {
+  margin: 18px 0;
+  font-size: 0.85rem;
+  color: var(--reverse-muted);
+}
+
+// FILTROS ADICIONALES
+
+.reverse-filtros {
+  padding: 18px;
+  margin: 24px 0;
+  border: 1px solid var(--reverse-border);
+  border-radius: 12px;
+
+  summary {
+    color: var(--reverse-primary);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  p {
+    color: var(--reverse-muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+}
+
+.filtros-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--reverse-border);
+    border-radius: 8px;
+    font: inherit;
+    color: var(--reverse-text);
+    background: var(--reverse-white);
+
+    &:focus {
+      outline: 2px solid var(--reverse-primary);
+      outline-offset: 1px;
+    }
+  }
+}
+
+// BOTONES
+
+.button-primary,
+.button-secondary {
+  padding: 12px 22px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--reverse-secondary);
+    outline-offset: 3px;
+  }
+}
+
+.button-primary {
+  border: 1px solid var(--reverse-primary);
+  background: var(--reverse-primary);
+  color: var(--reverse-white);
+
+  &:hover:not(:disabled) {
+    background: #693b60;
+  }
+}
+
+.button-secondary {
+  border: 1px solid var(--reverse-primary);
+  color: var(--reverse-primary);
+  background: transparent;
+
+  &:hover:not(:disabled) {
+    background: #f4edf2;
+  }
+}
+
+.button-buscar {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  font-size: 1rem;
+}
+
+// ESTADOS DE LA BÚSQUEDA
+
+.estado {
+  padding: 48px 24px;
+  text-align: center;
+  border: 1px dashed var(--reverse-border);
+  border-radius: 16px;
+  background: var(--reverse-white);
+
+  h3 {
+    color: var(--reverse-primary);
+    margin: 12px 0;
+  }
+
+  p {
+    color: var(--reverse-muted);
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  &--error {
+    background: #fff3f3;
+    border-color: #dfabab;
+
+    h3 {
+      color: #a43838;
+    }
+  }
+}
+
+.spinner {
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 20px;
+  border: 4px solid var(--reverse-border);
+  border-top-color: var(--reverse-primary);
+  border-radius: 50%;
+  animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// TARJETAS DE RECOMENDACIONES
+
+.recetas-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.reverse-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--reverse-border);
+  border-radius: 18px;
+  background: var(--reverse-white);
+  box-shadow: 0 4px 15px rgba(78, 42, 71, 0.06);
+  transition: transform 0.2s, box-shadow 0.2s;
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 22px rgba(78, 42, 71, 0.12);
+  }
+
+  &__imagen {
+    position: relative;
+    height: 210px;
+    background: #eee8eb;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__contenido {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 18px;
+    padding: 20px;
+
+    h3 {
+      margin: 0;
+      font-size: 1.2rem;
+      line-height: 1.4;
+      color: var(--reverse-primary);
+      overflow-wrap: anywhere;
+    }
+
+    > button {
+      width: 100%;
+      margin-top: auto;
+    }
+  }
+}
+
+.compatibilidad-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  background: var(--reverse-primary);
+  color: var(--reverse-white);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.receta-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--reverse-muted);
+}
+
+// INDICADORES DE COMPATIBILIDAD
+
+.indicadores {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.indicador-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+
+  strong {
+    color: var(--reverse-primary);
+  }
+}
+
+.indicador-barra {
+  height: 8px;
+  overflow: hidden;
+  background: #eee8ec;
+  border-radius: 20px;
+}
+
+.indicador-relleno {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.4s ease;
+
+  &.compatibilidad {
+    background: var(--reverse-primary);
+  }
+
+  &.nutricional {
+    background: var(--reverse-green);
+  }
+
+  &.afinidad {
+    background: var(--reverse-secondary);
+  }
+}
+
+// INFORMACIÓN NUTRICIONAL
+
+.receta-nutricion {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 12px 8px;
+    border-radius: 8px;
+    background: var(--reverse-background);
+
+    span {
+      font-size: 0.75rem;
+      color: var(--reverse-muted);
+    }
+
+    strong {
+      color: var(--reverse-primary);
+      font-size: 0.95rem;
+    }
+
+    &:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.receta-motivo {
+  padding: 12px;
+  background: #f5eff4;
+  border-left: 3px solid var(--reverse-secondary);
+  border-radius: 6px;
+
+  strong {
+    color: var(--reverse-primary);
+    font-size: 0.8rem;
+  }
+
+  p {
+    margin: 6px 0 0;
+    color: var(--reverse-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+}
+
+// DISEÑO RESPONSIVE
+
+@media (max-width: 1050px) {
+  .recetas-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filtros-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .reverse-page {
+    padding: 20px 14px 40px;
+  }
+
+  .reverse-header {
+    padding: 24px;
+  }
+
+  .reverse-panel {
+    padding: 18px;
+  }
+
+  .nutrientes-grid,
+  .recetas-grid,
+  .filtros-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .section-header {
+    align-items: flex-start;
+  }
+
+  .reverse-card__imagen {
+    height: 220px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reverse-page * {
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
+  }
+}

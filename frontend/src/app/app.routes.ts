@@ -14,6 +14,7 @@ import { authGuard } from './guards/auth.guard';
 import { RecuperarPassword } from './pages/recuperar-password/recuperar-password';
 import { RestablecerPassword } from './pages/restablecer-password/restablecer-password';
 import { Preferencias } from './pages/preferencias/preferencias';
+import { Reverse } from './pages/reverse/reverse';
 
 export const routes: Routes = [
   { path: '', component: Home, title: 'Inicio | Cooked' },
@@ -28,6 +29,7 @@ export const routes: Routes = [
   { path: 'despensa', component: Despensa, canActivate: [authGuard],title: 'Despensa | Cooked' },
   { path: 'planificador', component: Planificador, canActivate: [authGuard], title: 'Planificador | Cooked' },
   { path: 'recomiendame', component: Recomiendame, canActivate: [authGuard], title: 'Te recomendamos | Cooked' },
+  {path: 'reverse', component: Reverse,canActivate: [authGuard],title: 'Cooked Reverse | Cooked'},
   { path: 'cocina-guiada', component: CocinaGuiada, canActivate: [authGuard], title: 'Cocina guiada | Cooked' },
   { path: 'recuperar-password', component: RecuperarPassword, title: 'Recuperar contraseña | Cooked' },
   { path: 'restablecer-password', component: RestablecerPassword, title: 'Restablecer contraseña | Cooked' },
