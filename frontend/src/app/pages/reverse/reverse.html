@@ -1,0 +1,374 @@
+<app-navbar />
+
+
+<main class="reverse-page">
+
+  <section class="reverse-header">
+    <span class="reverse-label">RECOMENDACIONES NUTRICIONALES</span>
+
+    <h1>Cooked Reverse</h1>
+
+    <p>
+      Define tus objetivos nutricionales y descubre las recetas
+      que mejor se adaptan a tus preferencias.
+    </p>
+  </section>
+
+
+  <section class="reverse-panel">
+
+    <div class="section-header">
+      <div>
+        <h2>Personaliza tus objetivos</h2>
+        <p>Selecciona los nutrientes que deseas ajustar por ración.</p>
+      </div>
+
+      <button
+        type="button"
+        class="button-secondary"
+        (click)="restablecer()"
+      >
+        Restablecer
+      </button>
+    </div>
+
+    <div class="nutrientes-grid">
+
+      @for (nutriente of nutrientes; track nutriente.clave) {
+
+        <div
+          class="nutriente"
+          [class.nutriente--inactivo]="!nutrienteActivo(nutriente.clave)"
+        >
+
+          <div class="nutriente-header">
+
+            <label class="nutriente-label">
+              <input
+                type="checkbox"
+                [checked]="nutrienteActivo(nutriente.clave)"
+                (change)="alternarNutriente(nutriente.clave)"
+              />
+
+              {{ nutriente.nombre }}
+            </label>
+
+            <span class="nutriente-valor">
+              @if (nutrienteActivo(nutriente.clave)) {
+                {{ objetivos()[nutriente.clave] }}
+                {{ nutriente.unidad }}
+              } @else {
+                Desactivado
+              }
+            </span>
+
+          </div>
+
+          <input
+            class="nutriente-slider"
+            type="range"
+            [attr.aria-label]="nutriente.nombre"
+            [min]="nutriente.min"
+            [max]="nutriente.max"
+            [step]="nutriente.paso"
+            [value]="objetivos()[nutriente.clave] ?? nutriente.valorInicial"
+            [disabled]="!nutrienteActivo(nutriente.clave)"
+            (input)="actualizarObjetivo(nutriente.clave, $event)"
+          />
+
+          <div class="nutriente-limites">
+            <span>{{ nutriente.min }} {{ nutriente.unidad }}</span>
+            <span>{{ nutriente.max }} {{ nutriente.unidad }}</span>
+          </div>
+
+        </div>
+
+      }
+
+    </div>
+
+    <p class="objetivos-activos">
+      {{ objetivosActivos() }} de {{ nutrientes.length }}
+      objetivos activos
+    </p>
+
+    <!-- Filtros opcionales -->
+    <details class="reverse-filtros">
+
+      <summary>Filtros adicionales</summary>
+
+      <p>
+        Establece restricciones obligatorias para las recomendaciones.
+        Deja vacíos los filtros que no quieras aplicar.
+      </p>
+
+      <div class="filtros-grid">
+
+        <label>
+          Tiempo máximo (min)
+          <input
+            type="number"
+            min="0"
+            placeholder="Sin límite"
+            [value]="filtros().tiempoMax ?? ''"
+            (input)="actualizarFiltro('tiempoMax', $event)"
+          />
+        </label>
+
+        <label>
+          Calorías máximas (kcal)
+          <input
+            type="number"
+            min="0"
+            placeholder="Sin límite"
+            [value]="filtros().kcalMax ?? ''"
+            (input)="actualizarFiltro('kcalMax', $event)"
+          />
+        </label>
+
+        <label>
+          Proteínas mínimas (g)
+          <input
+            type="number"
+            min="0"
+            placeholder="Sin mínimo"
+            [value]="filtros().proteinasMin ?? ''"
+            (input)="actualizarFiltro('proteinasMin', $event)"
+          />
+        </label>
+
+        <label>
+          Hidratos máximos (g)
+          <input
+            type="number"
+            min="0"
+            placeholder="Sin límite"
+            [value]="filtros().hidratosMax ?? ''"
+            (input)="actualizarFiltro('hidratosMax', $event)"
+          />
+        </label>
+
+        <label>
+          Grasas máximas (g)
+          <input
+            type="number"
+            min="0"
+            placeholder="Sin límite"
+            [value]="filtros().grasasMax ?? ''"
+            (input)="actualizarFiltro('grasasMax', $event)"
+          />
+        </label>
+
+      </div>
+
+    </details>
+
+    <button
+      type="button"
+      class="button-primary button-buscar"
+      [disabled]="cargando() || objetivosActivos() === 0"
+      (click)="buscar()"
+    >
+      @if (cargando()) {
+        Buscando recetas...
+      } @else {
+        Buscar recetas compatibles
+      }
+    </button>
+
+  </section>
+
+  <section class="reverse-resultados" aria-live="polite">
+
+    @if (error()) {
+
+      <div class="estado estado--error" role="alert">
+        <h3>No se pudo completar la búsqueda</h3>
+        <p>{{ error() }}</p>
+      </div>
+
+    } @else if (cargando()) {
+
+      <div class="estado">
+        <div class="spinner"></div>
+        <h3>Buscando tus recetas ideales</h3>
+        <p>Analizando tus objetivos nutricionales y preferencias...</p>
+      </div>
+
+    } @else if (!busquedaRealizada()) {
+
+      <div class="estado">
+        <h3>Encuentra tus próximas recetas</h3>
+        <p>
+          Configura tus objetivos nutricionales y realiza
+          una búsqueda para obtener recomendaciones personalizadas.
+        </p>
+      </div>
+
+    } @else if (recomendaciones().length === 0) {
+
+      <div class="estado">
+        <h3>No encontramos recetas compatibles</h3>
+        <p>
+          Prueba a modificar tus objetivos o eliminar
+          algunas restricciones.
+        </p>
+      </div>
+
+    } @else {
+
+      <div class="section-header">
+        <div>
+          <h2>Recetas recomendadas para ti</h2>
+          <p>
+            {{ recomendaciones().length }} recetas ordenadas
+            por compatibilidad.
+          </p>
+        </div>
+      </div>
+      <app-compatibilidad-info
+        [pesoNutricional]="70"
+        [pesoAfinidad]="30"
+      />
+      <div class="recetas-grid">
+
+        @for (receta of recomendaciones(); track receta.recetaId) {
+
+          <article class="reverse-card">
+
+            <div class="reverse-card__imagen">
+
+              <img
+                [src]="receta.imagen_url ?? imagenPorDefecto"
+                [alt]="receta.titulo"
+                (error)="onImagenError($event)"
+                loading="lazy"
+              />
+
+              <span class="compatibilidad-badge">
+                {{ receta.compatibilidad }} % compatible
+              </span>
+
+            </div>
+
+            <div class="reverse-card__contenido">
+
+              <h3>{{ receta.titulo }}</h3>
+
+              <div class="receta-info">
+                <span>
+                  Tiempo:
+                  {{ receta.tiempo_preparacion_min ?? '—' }} min
+                </span>
+                <span>{{ receta.dificultad }}</span>
+                <span>★ {{ receta.valoracion_media.toFixed(1) }}</span>
+              </div>
+
+              <div class="indicadores">
+
+                <div class="indicador">
+
+                  <div class="indicador-header">
+                    <span>Compatibilidad final</span>
+                    <strong>{{ receta.compatibilidad }} %</strong>
+                  </div>
+
+                  <div class="indicador-barra">
+                    <div
+                      class="indicador-relleno compatibilidad"
+                      [style.width.%]="receta.compatibilidad"
+                    ></div>
+                  </div>
+
+                </div>
+
+                <div class="indicador">
+
+                  <div class="indicador-header">
+                    <span>Similitud nutricional</span>
+                    <strong>{{ receta.similitudNutricional }} %</strong>
+                  </div>
+
+                  <div class="indicador-barra">
+                    <div
+                      class="indicador-relleno nutricional"
+                      [style.width.%]="receta.similitudNutricional"
+                    ></div>
+                  </div>
+
+                </div>
+
+                <div class="indicador">
+
+                  <div class="indicador-header">
+                    <span>Afinidad personal</span>
+                    <strong>{{ receta.afinidad }} %</strong>
+                  </div>
+
+                  <div class="indicador-barra">
+                    <div
+                      class="indicador-relleno afinidad"
+                      [style.width.%]="receta.afinidad"
+                    ></div>
+                  </div>
+
+                </div>
+
+              </div>
+
+
+              <div class="receta-nutricion">
+
+                <div>
+                  <span>Calorías</span>
+                  <strong>{{ receta.kcal_racion ?? '—' }} kcal</strong>
+                </div>
+
+                <div>
+                  <span>Proteínas</span>
+                  <strong>{{ receta.proteinas_racion ?? '—' }} g</strong>
+                </div>
+
+                <div>
+                  <span>Hidratos</span>
+                  <strong>{{ receta.hidratos_racion ?? '—' }} g</strong>
+                </div>
+
+                <div>
+                  <span>Grasas</span>
+                  <strong>{{ receta.grasas_racion ?? '—' }} g</strong>
+                </div>
+
+                <div>
+                  <span>Azúcares</span>
+                  <strong>{{ receta.azucares_racion ?? '—' }} g</strong>
+                </div>
+
+              </div>
+
+              <div class="receta-motivo">
+                <strong>¿Por qué te la recomendamos?</strong>
+                <p>{{ receta.motivo }}</p>
+              </div>
+
+              <button
+                type="button"
+                class="button-primary"
+                (click)="onVerReceta(receta.recetaId)"
+              >
+                Ver receta →
+              </button>
+
+            </div>
+
+          </article>
+
+        }
+
+      </div>
+
+    }
+
+  </section>
+
+</main>

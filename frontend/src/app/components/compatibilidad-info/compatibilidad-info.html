@@ -1,0 +1,37 @@
+<div class="compatibilidad-explicacion">
+
+  <h3>ⓘ ¿Cómo calculamos tu compatibilidad?</h3>
+
+  <p>
+    Combinamos tus objetivos nutricionales con tus gustos y
+    preferencias personales para encontrar las recetas que
+    mejor se adaptan a ti.
+  </p>
+
+  <div class="compatibilidad-pesos">
+
+    <div
+      class="peso-nutricional"
+      [style.width.%]="pesoNutricional"
+    ></div>
+
+    <div
+      class="peso-afinidad"
+      [style.width.%]="pesoAfinidad"
+    ></div>
+
+  </div>
+
+  <div class="compatibilidad-leyenda">
+
+    <span class="leyenda-nutricional">
+      ● {{ pesoNutricional }} % Similitud nutricional
+    </span>
+
+    <span class="leyenda-afinidad">
+      ● {{ pesoAfinidad }} % Afinidad personal
+    </span>
+
+  </div>
+
+</div>
