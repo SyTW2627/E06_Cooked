@@ -1,0 +1,199 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Navbar } from './navbar';
+import { AuthService } from '../../services/auth.service';
+
+const PLANTILLA = `
+  <div class="navbar__user">
+    <button class="navbar__profile" (click)="alternarMenu()">Perfil</button>
+    <button class="navbar__logout" (click)="cerrarSesion()">Cerrar sesión</button>
+  </div>
+  <div class="fuera">Fuera</div>
+`;
+
+describe('Navbar', () => {
+  const auth = { logout: vi.fn() };
+  const router = { navigate: vi.fn() };
+
+  let fixture: ComponentFixture<Navbar>;
+  let componente: Navbar;
+
+  const elemento = <T extends HTMLElement>(selector: string) =>
+    fixture.nativeElement.querySelector(selector) as T;
+
+  const pulsarEscape = () =>
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    router.navigate.mockResolvedValue(true);
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: auth },
+        { provide: Router, useValue: router },
+      ],
+    });
+    TestBed.overrideComponent(Navbar, {
+      set: {
+        imports: [],
+        template: PLANTILLA,
+        templateUrl: undefined,
+        styleUrl: undefined,
+      },
+    });
+
+    fixture = TestBed.createComponent(Navbar);
+    componente = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  describe('menú de usuario', () => {
+    it('empieza cerrado', () => {
+      expect(componente.menuAbierto()).toBe(false);
+    });
+
+    it('expone el servicio de autenticación', () => {
+      expect(componente.auth).toBe(auth);
+    });
+
+    it('alternarMenu abre y cierra el menú', () => {
+      componente.alternarMenu();
+      expect(componente.menuAbierto()).toBe(true);
+
+      componente.alternarMenu();
+      expect(componente.menuAbierto()).toBe(false);
+    });
+
+    it('cerrarMenu cierra el menú abierto', () => {
+      componente.menuAbierto.set(true);
+
+      componente.cerrarMenu();
+
+      expect(componente.menuAbierto()).toBe(false);
+    });
+
+    it('cerrarMenu no hace nada si ya está cerrado', () => {
+      componente.cerrarMenu();
+
+      expect(componente.menuAbierto()).toBe(false);
+    });
+
+    it('el botón de perfil abre el menú y su propio clic no lo cierra', () => {
+      elemento('.navbar__profile').click();
+
+      expect(componente.menuAbierto()).toBe(true);
+    });
+
+    it('un segundo clic en el botón de perfil lo cierra', () => {
+      const boton = elemento('.navbar__profile');
+
+      boton.click();
+      boton.click();
+
+      expect(componente.menuAbierto()).toBe(false);
+    });
+  });
+
+  describe('cerrar al pulsar fuera', () => {
+    it('un clic fuera de la zona de usuario cierra el menú', () => {
+      componente.menuAbierto.set(true);
+
+      elemento('.fuera').click();
+
+      expect(componente.menuAbierto()).toBe(false);
+    });
+
+    it('un clic sobre el propio documento cierra el menú', () => {
+      componente.menuAbierto.set(true);
+
+      document.dispatchEvent(new Event('click'));
+
+      expect(componente.menuAbierto()).toBe(false);
+    });
+
+    it('un clic dentro de la zona de usuario no cierra el menú', () => {
+      componente.menuAbierto.set(true);
+
+      elemento('.navbar__logout').parentElement?.click();
+
+      expect(componente.menuAbierto()).toBe(true);
+    });
+
+    it('con el menú cerrado un clic fuera no hace nada', () => {
+      const cerrar = vi.spyOn(componente, 'cerrarMenu');
+
+      elemento('.fuera').click();
+
+      expect(cerrar).not.toHaveBeenCalled();
+      expect(componente.menuAbierto()).toBe(false);
+    });
+
+    it('ignora eventos cuyo destino no es un nodo', () => {
+      componente.menuAbierto.set(true);
+
+      componente.cerrarAlPulsarFuera({ target: null } as unknown as Event);
+
+      expect(componente.menuAbierto()).toBe(true);
+    });
+  });
+
+  describe('cerrar con Escape', () => {
+    it('cierra el menú y devuelve el foco al botón de perfil', () => {
+      const boton = elemento<HTMLButtonElement>('.navbar__profile');
+      componente.menuAbierto.set(true);
+
+      pulsarEscape();
+
+      expect(componente.menuAbierto()).toBe(false);
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('con el menú cerrado no hace nada ni mueve el foco', () => {
+      const foco = vi.spyOn(elemento<HTMLButtonElement>('.navbar__profile'), 'focus');
+
+      pulsarEscape();
+
+      expect(componente.menuAbierto()).toBe(false);
+      expect(foco).not.toHaveBeenCalled();
+    });
+
+    it('otras teclas no cierran el menú', () => {
+      componente.menuAbierto.set(true);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+      expect(componente.menuAbierto()).toBe(true);
+    });
+  });
+
+  describe('cerrar sesión', () => {
+    it('cierra la sesión, cierra el menú y navega al login', () => {
+      componente.menuAbierto.set(true);
+
+      componente.cerrarSesion();
+
+      expect(auth.logout).toHaveBeenCalledOnce();
+      expect(componente.menuAbierto()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/login']);
+      expect(auth.logout.mock.invocationCallOrder[0]).toBeLessThan(
+        router.navigate.mock.invocationCallOrder[0]
+      );
+    });
+
+    it('el botón de cerrar sesión hace lo mismo desde la plantilla', () => {
+      componente.menuAbierto.set(true);
+
+      elemento('.navbar__logout').click();
+
+      expect(auth.logout).toHaveBeenCalledOnce();
+      expect(componente.menuAbierto()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    });
+  });
+});

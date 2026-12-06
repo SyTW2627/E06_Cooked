@@ -15,16 +15,13 @@ import { PlanificadorService } from '../../services/planificador.service';
 export class Planificador implements OnInit {
   private planificadorService = inject(PlanificadorService);
 
-  // Estado de la semana que se está editando
   fechaInicio = signal('');
   numPersonas = signal(1);
   platos = signal<PlatoMenu[]>([]);
   completando = signal(false);
 
-  // Platos de la semana que aún no se han completado
   platosPendientes = computed(() => this.platos().filter((p) => !p.completado).length);
 
-  // Estado de la pantalla
   hayCambios = signal(false);
   cargando = signal(true);
   guardando = signal(false);
@@ -32,20 +29,16 @@ export class Planificador implements OnInit {
   errorGuardado = signal('');
   mensaje = signal('');
 
-  // Hueco para el que está abierto el selector de recetas (null = cerrado)
   hueco = signal<{ dia: number; franja: Franja } | null>(null);
 
-  // Hueco cuyo menú «⋯» está desplegado (null = ninguno)
   menuAbierto = signal<string | null>(null);
 
-  // Propuestas
   priorizarDespensa = signal(false);
   sugiriendo = signal(false);
   propuestas = signal<Propuesta[]>([]);
   cargandoPropuestas = signal(false);
   private peticionPropuestas = 0;
 
-  // Lista de la compra
   lista = signal<ItemLista[]>([]);
   usarDespensa = signal(true);
   generandoLista = signal(false);
@@ -56,7 +49,6 @@ export class Planificador implements OnInit {
   private peticionLista = 0;
   editandoId = signal<number | null>(null);
 
-  // El índice + 1 coincide con el número de día que guardamos (1 = lunes)
   dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   franjas: Franja[] = ['comida', 'cena'];
 
@@ -75,7 +67,6 @@ export class Planificador implements OnInit {
     return `${formato.format(inicio)} – ${formato.format(fin)}`;
   });
 
-  // Huecos vacíos de la semana, ordenados por día y, dentro del día, comida antes que cena
   huecosLibres = computed(() => {
     const ocupados = new Set(this.platos().map((p) => `${p.dia}-${p.franja}`));
     const libres: { dia: number; franja: Franja }[] = [];
@@ -89,7 +80,6 @@ export class Planificador implements OnInit {
     return libres;
   });
 
-  // La vista previa enseña los primeros ingredientes; «Ver lista completa» los muestra todos
   itemsVisibles = computed(() =>
     this.verTodo() ? this.lista() : this.lista().slice(0, 6)
   );
@@ -98,8 +88,6 @@ export class Planificador implements OnInit {
     this.fechaInicio.set(this.lunesDe(new Date()));
     this.cargarMenu();
   }
-
-  // ---------- Carga y guardado ----------
 
   cargarMenu(): void {
     const fecha = this.fechaInicio();
@@ -111,7 +99,6 @@ export class Planificador implements OnInit {
 
     this.planificadorService.obtenerMenu(fecha).subscribe({
       next: (menu) => {
-        // Si el usuario ya cambió de semana, ignoramos esta respuesta tardía
         if (fecha !== this.fechaInicio()) return;
         this.aplicarMenu(menu);
         this.cargando.set(false);
@@ -124,7 +111,6 @@ export class Planificador implements OnInit {
     });
   }
 
-    // `despues` se ejecuta solo si el guardado ha ido bien
   guardar(despues?: () => void): void {
     const fecha = this.fechaInicio();
 
@@ -165,8 +151,6 @@ export class Planificador implements OnInit {
     this.cargarLista();
   }
 
-  // ---------- Navegación entre semanas ----------
-
   cambiarSemana(dias: number): void {
     if (!this.confirmarDescarte()) return;
 
@@ -188,8 +172,6 @@ export class Planificador implements OnInit {
     );
   }
 
-  // ---------- Edición de la semana ----------
-
   cambiarPersonas(cambio: number): void {
     const nuevas = this.numPersonas() + cambio;
     if (nuevas < 1 || nuevas > 20) return;
@@ -197,7 +179,6 @@ export class Planificador implements OnInit {
     this.numPersonas.set(nuevas);
     this.marcarCambio();
 
-    // Con la despensa activada las cantidades dependen de las personas
     if (this.priorizarDespensa()) this.refrescarPropuestas();
   }
 
@@ -227,8 +208,6 @@ export class Planificador implements OnInit {
     this.refrescarPropuestas();
   }
   
-  // Quita todos los platos de la semana, como «Quitar» pero para todos a la vez.
-  // Como el resto de ediciones, se guarda al pulsar «Guardar menú»
   quitarTodos(): void {
     const total = this.totalPlatos();
     if (total === 0) return;
@@ -245,8 +224,6 @@ export class Planificador implements OnInit {
     this.marcarCambio();
     this.refrescarPropuestas();
   }
-
-    // ---------- Completar recetas ----------
 
   completarPlato(dia: number, franja: Franja): void {
     this.menuAbierto.set(null);
@@ -272,7 +249,6 @@ export class Planificador implements OnInit {
     );
   }
 
-  // Se completa lo guardado en la base de datos: si hay cambios, se guardan antes
   private ejecutarCompletar(
     peticion: (fecha: string) => Observable<ResultadoCompletar>,
     textoOk: string
@@ -290,7 +266,7 @@ export class Planificador implements OnInit {
           this.completando.set(false);
           if (fecha !== this.fechaInicio()) return;
 
-          this.aplicarMenu(resultado.menu); // refresca también propuestas y lista
+          this.aplicarMenu(resultado.menu); 
           this.listaDesactualizada.set(true);
           this.mensaje.set(`${textoOk} ${this.textoDespensa(resultado.despensa)}`);
         },
@@ -330,7 +306,6 @@ export class Planificador implements OnInit {
     return `Despensa: ${partes.join(', ')}.`;
   }
 
-  // Coloca una receta en un hueco; si ya había un plato, lo sustituye
   private ponerPlato(dia: number, franja: Franja, receta: RecetaPlato | RecetaResumen): void {
     const nuevo: PlatoMenu = {
       dia,
@@ -357,7 +332,6 @@ export class Planificador implements OnInit {
     this.listaDesactualizada.set(true);
   }
 
-  // Devuelve el plato de un hueco concreto, o undefined si está vacío
   platoEn(dia: number, franja: Franja): PlatoMenu | undefined {
     return this.platos().find((p) => p.dia === dia && p.franja === franja);
   }
@@ -371,13 +345,10 @@ export class Planificador implements OnInit {
     return this.menuAbierto() === `${dia}-${franja}`;
   }
 
-  // Un clic en cualquier otro sitio cierra el menú
   @HostListener('document:click')
   cerrarMenu(): void {
     this.menuAbierto.set(null);
   }
-
-  // ---------- Propuestas ----------
 
   cambiarDespensa(): void {
     this.priorizarDespensa.update((activo) => !activo);
@@ -393,7 +364,6 @@ export class Planificador implements OnInit {
     });
   }
 
-  // «Sugerir menú»: rellena solo los huecos vacíos, sin tocar lo ya elegido
   sugerirMenu(): void {
     if (this.huecosLibres().length === 0) {
       this.mensaje.set('No quedan huecos libres en esta semana.');
@@ -411,7 +381,6 @@ export class Planificador implements OnInit {
         this.sugiriendo.set(false);
         if (fecha !== this.fechaInicio()) return;
 
-        // Los huecos pudieron cambiar mientras llegaba la respuesta
         const libres = this.huecosLibres();
         const cantidad = Math.min(libres.length, lista.length);
 
@@ -443,7 +412,6 @@ export class Planificador implements OnInit {
     });
   }
 
-  // «Completa los huecos de tu semana»: tres propuestas para los huecos libres
   refrescarPropuestas(): void {
     const peticion = ++this.peticionPropuestas;
 
@@ -457,7 +425,6 @@ export class Planificador implements OnInit {
 
     this.pedirPropuestas(3).subscribe({
       next: (lista) => {
-        // Solo vale la respuesta de la última petición
         if (peticion !== this.peticionPropuestas) return;
         this.propuestas.set(lista);
         this.cargandoPropuestas.set(false);
@@ -470,7 +437,6 @@ export class Planificador implements OnInit {
     });
   }
 
-  // El «+» de una propuesta la coloca en el primer hueco libre
   anadirPropuesta(propuesta: Propuesta): void {
     const libre = this.huecosLibres()[0];
     if (!libre) return;
@@ -480,10 +446,6 @@ export class Planificador implements OnInit {
     this.refrescarPropuestas();
   }
   
-  // ---------- Lista de la compra ----------
-
-  // Lee la lista ya guardada de la semana
-  // Lee la lista ya guardada de la semana
   cargarLista(): void {
     const fecha = this.fechaInicio();
     const peticion = ++this.peticionLista;
@@ -508,8 +470,6 @@ export class Planificador implements OnInit {
     });
   }
 
-  // «Generar lista de la compra»: la lista sale del menú guardado,
-  // así que si hay cambios sin guardar se guardan antes
   generarLista(): void {
     if (this.platosPendientes() === 0 || this.generandoLista()) return;
 
@@ -552,7 +512,6 @@ export class Planificador implements OnInit {
     });
   }
 
-  // «200 g», «2 lomos»... y «Al gusto» cuando la receta no indica cantidad
   textoCantidad(item: ItemLista): string {
     if (item.cantidad === null) return 'Al gusto';
 
@@ -573,7 +532,7 @@ export class Planificador implements OnInit {
     this.planificadorService.actualizarItem(fecha, item.id, { comprado: nuevo }).subscribe({
       next: (lista) => {
         if (fecha !== this.fechaInicio()) return;
-        this.lista.set(lista.items); // el servidor manda los comprados al final
+        this.lista.set(lista.items); 
       },
       error: () => {
         if (fecha !== this.fechaInicio()) return;
@@ -602,7 +561,6 @@ export class Planificador implements OnInit {
   }
 
   guardarCantidad(item: ItemLista, texto: string): void {
-    // Enter y la pérdida de foco pueden llegar seguidos: solo vale la primera
     if (this.editandoId() !== item.id) return;
     this.editandoId.set(null);
 
@@ -635,7 +593,6 @@ export class Planificador implements OnInit {
     });
   }
 
-  // Fecha de hoy para el pie de la hoja imprimible
   fechaHoy(): string {
     return new Date().toLocaleDateString('es-ES', {
       day: 'numeric',
@@ -644,11 +601,9 @@ export class Planificador implements OnInit {
     });
   }
 
-  // Abre el diálogo de impresión: ahí el usuario elige «Guardar como PDF»
   imprimirLista(): void {
     if (this.lista().length === 0) return;
 
-    // El navegador propone el título de la página como nombre del archivo
     const tituloOriginal = document.title;
     document.title = `lista-compra-${this.fechaInicio()}`;
 
@@ -662,8 +617,6 @@ export class Planificador implements OnInit {
 
     window.print();
   }
-
-  // ---------- Fechas (siempre en hora local, formato 'AAAA-MM-DD') ----------
 
   private aFecha(texto: string): Date {
     const [anio, mes, dia] = texto.split('-').map(Number);
@@ -684,7 +637,7 @@ export class Planificador implements OnInit {
 
   private lunesDe(fecha: Date): string {
     const d = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
-    const diasDesdeLunes = (d.getDay() + 6) % 7; // getDay(): 0 = domingo
+    const diasDesdeLunes = (d.getDay() + 6) % 7;
     d.setDate(d.getDate() - diasDesdeLunes);
     return this.aTexto(d);
   }
