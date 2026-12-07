@@ -25,7 +25,7 @@ router.post('/recuperar-password', async (req, res, next) => {
 
     if (
         correoNormalizado.length > 255 ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoNormalizado)
+        !/^[^\s@]+@[^.\s@]+(?:\.[^.\s@]+)+$/.test(correoNormalizado)
     ) {
         return res.status(400).json({ error: 'Introduce un correo válido.' });
     }
