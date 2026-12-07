@@ -20,13 +20,15 @@ La tabla relaciona las tareas identificables en Git con sus entregas. La asignac
 | Gonzalo Barroso González | Acceso al planificador desde Inicio (SCRUM-117), descarga de la compra en PDF (SCRUM-135), descuento de ingredientes al completar platos (SCRUM-122), mejoras de búsqueda (SCRUM-132) y ampliación de pruebas (SCRUM-123). |
 | Ismael Acosta Febles | Indicador de afinidad (SCRUM-116), filtros nutricionales (SCRUM-120), notificaciones (SCRUM-134), mejoras visuales de despensa y catálogo (SCRUM-133) e informes de cobertura (SCRUM-126). |
 
-# Flujo de CI/CD
+# Cobertura de código con Coveralls
 
-## Test unitarios
+GitHub Actions ejecuta las pruebas unitarias del backend y del frontend con Vitest y mide su cobertura con el proveedor V8. Cada componente genera un informe en formato LCOV que el flujo envía a Coveralls con una etiqueta propia (`backend` y `frontend`), y Coveralls los combina cuando terminan ambos.
 
-GitHub Actions ejecuta las pruebas unitarias del backend y del frontend. Cada componente genera un informe de cobertura en formato LCOV que el flujo envía a Coveralls. [Configuración del flujo al cierre](https://github.com/SyTW2627/E06_Cooked/blob/f10fec6/.github/workflows/ci.yml).
+La cobertura se calcula sobre la lógica de la aplicación: los archivos `.ts` del frontend y los `.js` del backend. Se excluyen las plantillas, los modelos, la configuración, las rutas y los archivos de arranque y conexión del servidor (`server.js` y `db.js`), que se verifican con las pruebas de extremo a extremo.
 
-## Test end to end
+![Cobertura de backend y frontend.](imagenes/cubrimiento.png){#fig-cubrimiento width=30%}
+
+# Análisis de calidad con SonarQube Cloud
 
 Cuando pasan las pruebas unitarias, el siguiente trabajo prepara PostgreSQL, carga el esquema y los datos de prueba, arranca el backend y ejecuta Playwright en Chromium.
 
@@ -41,6 +43,7 @@ En la rama principal, el análisis de SonarQube Cloud se ejecuta después de est
 | Campo `completado` en `menu_plato`, con valor inicial falso | Distingue las comidas pendientes de las realizadas y permite identificar los platos que quedan por descontar de la despensa. |
 | Tabla `notificaciones_vistas`, con una fila por usuario y una marca temporal | Conserva hasta qué momento el usuario ha consultado sus avisos. |
 | Datos de gofio, papas y piña de millo en el catálogo | Permiten registrar recetas canarias con ingredientes identificables y con sus valores nutricionales por 100 g. |
+| Datos de demostración: 8 usuarios, 24 recetas y 79 reseñas | Permiten probar el recomendador, la afinidad y las notificaciones con una base de datos realista. |
 
 ## Integración con las funcionalidades existentes
 
@@ -48,10 +51,31 @@ El registro de un plato completado pertenece al menú del usuario. La receta ori
 
 # Desarrollo de funcionalidades y decisiones técnicas
 
-En «Recomiéndame» se incorporaron filtros de proteínas, hidratos y grasas. Esto permite, por ejemplo, pedir recetas que alcancen un mínimo de proteína y consultar la afinidad de cada propuesta. El catálogo incorporó mejoras en el buscador y en la presentación de las tarjetas. [Indicador de afinidad](https://github.com/SyTW2627/E06_Cooked/pull/96) · [Filtros nutricionales](https://github.com/SyTW2627/E06_Cooked/pull/101) · [Buscador](https://github.com/SyTW2627/E06_Cooked/pull/107).
+## Indicador de afinidad
 
-El flujo social permite compartir una receta con un amigo y consultar los avisos desde la campana de navegación. De este modo, el destinatario tiene un punto de entrada para descubrir la receta compartida cuando vuelve a la aplicación. [Compartir recetas](https://github.com/SyTW2627/E06_Cooked/pull/94) · [Campana de notificaciones](https://github.com/SyTW2627/E06_Cooked/pull/100).
+La ficha de cada receta muestra un porcentaje de afinidad con el usuario y su desglose por método. La afinidad combina tres métodos del recomendador con pesos distintos. Cuando un método no puede calcularse para esa persona, se omite y los pesos de los restantes se reescalan. 
 
+![Afinidad en la ficha de una receta](imagenes/afinidad.png){#fig-afinidad width=40%}
+
+## Notificaciones
+
+Campana en la barra de navegación con tres avisos: reseñas recibidas en las recetas propias, solicitudes de amistad pendientes y recetas que otras personas han compartido. Marca como leído si se despliegan las notificaciones.
+
+![Notificaciones desplegadas](imagenes/notificaciones.png){#fig-notificaciones width=30%}
+
+## Despensa y lista de compra
+
+Resolvimos una mejora pendiente de la iteración anterios. Para una receta y un número de raciones, añade a la lista de la compra los ingredientes que faltan en la despensa para una receta específica. Si el ingrediente ya está en la lista de la compra se actualiza la cantidad para evitar repetidos.
+
+![Botón de "Añadir lo que falta a la compra" en una receta de Despensa](imagenes/lista-compra.png){#fig-lista-compra width=70%}
+
+## Filtros nutricionales
+
+Sección propia de filtros para datos nutricionales en la pestaña "Recomiéndame". Estos filtros se aplican antes de puntuar las recetas, por lo que excluyen a las recetas que no los cumplen. 
+
+![Filtro nutricional en "Recomiéndame"](imagenes/filtro-nutricional.png){#fig-filtro-nutricional width=80%}
+
+<!-- REVISAR EL RESTO DE FUNCIONALIDADES A PARTIR DE AQUí-->
 ## Despensa inteligente
 
 Al marcar una comida del menú como completada, Cooked agrupa los ingredientes que requiere y descuenta las cantidades disponibles en la despensa. Así, las existencias que se consultan al planificar la siguiente compra reflejan lo que se ha cocinado. [Actualización de la despensa](https://github.com/SyTW2627/E06_Cooked/pull/103).
@@ -79,7 +103,7 @@ Se añadieron pruebas para los filtros nutricionales, las notificaciones y el se
 | Pruebas unitarias en la ejecución de GitHub Actions del 3 de diciembre | Pasaron 795 pruebas del backend y 239 del frontend, 1.034 en total. |
 | Pruebas de extremo a extremo en la misma ejecución | El trabajo de Playwright terminó correctamente. |
 | Análisis de SonarQube Cloud | La puerta de calidad de la solicitud de integración figuró como aprobada. El escáner ejecutado por GitHub Actions sobre la rama principal terminó con un error de autorización al crear el análisis. |
-| Cobertura | El flujo quedó configurado para publicar los informes de backend y frontend. No se dispone de un porcentaje de cobertura verificado para el cierre. |
+| Cobertura | El flujo quedó configurado para publicar los informes y porcentajes de backend y frontend. Además del porcentaje combinado. |
 
 Los recuentos corresponden a la ejecución enlazada. El 4 de diciembre se integraron más pruebas, entre ellas las del servicio del planificador. Por ese motivo, la cifra de 1.034 documenta una revisión concreta de la aplicación. [Ejecución de GitHub Actions](https://github.com/SyTW2627/E06_Cooked/actions/runs/47162407411) · [Ampliación de pruebas](https://github.com/SyTW2627/E06_Cooked/pull/111).
 
@@ -97,7 +121,7 @@ En la cuarta iteración se podía generar la lista y exportarla como texto. En l
 
 ## Dificultades y aspectos a mejorar
 
-El escáner de GitHub Actions llegó a localizar el proyecto en SonarQube, pero recibió un error de autorización al intentar crear el análisis. Queda por comprobar el permiso de ejecución del token sobre ese proyecto. Para el seguimiento del sprint también conviene conservar el burndown junto al listado de tareas al cerrar Jira.
+El escáner de GitHub Actions llegó a localizar el proyecto en SonarQube, pero recibió un error de autorización al intentar crear el análisis. Queda por comprobar el permiso de ejecución del token sobre ese proyecto. Para el seguimiento del sprint también conviene conservar el burndown junto al listado de tareas al cerrar Jira. 
 
 # Conclusiones y trabajo pendiente
 
