@@ -82,7 +82,43 @@ Al marcar una comida del menú como completada, Cooked agrupa los ingredientes q
 
 ## Planificador y lista de la compra
 
-El planificador ganó una tarjeta en Inicio y permite completar un plato o una semana. La lista de la compra se puede descargar en PDF, una mejora pendiente desde la iteración anterior. [Planificador en Inicio](https://github.com/SyTW2627/E06_Cooked/pull/98) · [Lista de la compra en PDF](https://github.com/SyTW2627/E06_Cooked/pull/97).
+Al planificador hecho en el anterior sprint se le han puesto mejoras que hacen más sencillo al usuario el uso de la aplicación. Ha consistido en mostrarlo desde la pantalla home, descargar la listad e la comora en un formato PDF en vez del .txt que teníamos en la anterior iteración y también que al dar por completados platos los ingredientes que llevan sean descontados de la despensa, así se mantiene  actualizada siempre.
+
+### Planificador en inicio
+
+Ahora desde la pantalla home el usuario encuentra una sección donde puede ver como tiene planificada la semana, pudiendo alternar entre comida y cena.
+
+![Planificador en home](imagenes/planificador-home.png){#fig-planificador-home width=100%}
+
+### Descarga de lista de la compra
+
+Si el usuari quiere descargar la lista de la compra ahora se le presentará en un formato adecuado con dieño y colores de la aplicación así como el logo. Se indican las cantidades que necesita para cada ingrediente y un cuadro al lado de cada ingrediente por si quiere ir marcando lo comprado.
+
+![Lista de la compra](imagenes/lista-pdf.png){#fig-lista-pdf width=80%}
+
+### Descuento de ingredientes al completar platos
+
+Se ha añadido un botón en el planificador para marcar platos como completados, de dos modos:
+
+- Le damos la opción al usuario de completarlos uno a uno, dándole a 'completar' que se encuentra dentro del botón '...'
+
+- La otra forma es que los complete todos a la vez, para lo que hay un boón verde para completarlos a la vez.
+
+Cuando el usuario completa un plato los ingredientes que haya usado para el mismo serán descontados de su despensa.
+
+![Competar planificador](imagenes/completar.png){#fig-completar width=80%}
+
+A parte de completar tambien se ha puesto un boón para limpiar el planificador entero.
+
+## Mejoras de búsqueda
+
+Esta tarea consistió en que nos dimos cuenta que al buscar recetas con palabras con tilde, si las escribíamos sin ella no se encontraban. Para ello en nuestra base de datos pusimos:
+
+```
+CREATE EXTENSION IF NOT EXISTS unaccent;
+```
+
+De esta forma da igual si el usuario escribe 'salmon' o 'salmón' que lo va a encontrar adecuadamente.
 
 ## Cocina guiada y temporizadores
 
