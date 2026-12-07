@@ -1,0 +1,33 @@
+<section class="radar-card">
+
+  <header class="radar-header">
+    <h3>Perfil nutricional</h3>
+
+    <p>
+      Compara tus preparaciones con tus objetivos
+      nutricionales por ración.
+    </p>
+  </header>
+
+  <div class="radar-container">
+    <canvas
+      #radarCanvas
+      role="img"
+      aria-label="Comparativa del perfil nutricional y los objetivos"
+    ></canvas>
+  </div>
+
+  @if (!tieneDatos) {
+    <p class="radar-aviso">
+      Finaliza preparaciones con información nutricional
+      para visualizar tu perfil.
+    </p>
+  }
+
+  <p class="radar-nota">
+    Cada nutriente utiliza una escala adaptativa.
+    Pasa el cursor sobre los puntos para consultar
+    las cantidades reales por ración.
+  </p>
+
+</section>

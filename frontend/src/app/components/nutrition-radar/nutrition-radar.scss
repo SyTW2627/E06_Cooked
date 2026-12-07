@@ -1,0 +1,64 @@
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+.radar-card {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid #e6dfe4;
+  border-radius: 16px;
+  color: #302830;
+}
+
+.radar-header {
+  h3 {
+    margin: 0 0 0.5rem;
+    color: #4e2a47;
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    color: #746b73;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+}
+
+.radar-container {
+  position: relative;
+  width: 100%;
+  height: 320px;
+  margin: 1rem 0;
+}
+
+.radar-aviso {
+  padding: 0.75rem;
+  background: #f8f5f0;
+  border-radius: 8px;
+  color: #746b73;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.radar-nota {
+  margin: 1rem 0 0;
+  color: #746b73;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .radar-card {
+    padding: 1rem;
+  }
+
+  .radar-container {
+    height: 280px;
+  }
+}

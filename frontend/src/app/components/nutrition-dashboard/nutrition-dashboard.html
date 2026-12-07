@@ -1,0 +1,170 @@
+<section class="nutrition-dashboard">
+
+  <header class="dashboard-header">
+
+    <div>
+      <span class="dashboard-label">
+        TUS ESTADÍSTICAS
+      </span>
+
+      <h2>Tu perfil nutricional</h2>
+
+      <p>
+        Analiza tus preparaciones y compáralas
+        con tus objetivos nutricionales.
+      </p>
+    </div>
+
+    <div class="periodo-selector"
+         role="group"
+         aria-label="Periodo de estadísticas">
+
+      <button
+        type="button"
+        [class.activo]="periodo() === '7'"
+        [attr.aria-pressed]="periodo() === '7'"
+        (click)="cambiarPeriodo('7')"
+      >
+        Últimos 7 días
+      </button>
+
+      <button
+        type="button"
+        [class.activo]="periodo() === 'all'"
+        [attr.aria-pressed]="periodo() === 'all'"
+        (click)="cambiarPeriodo('all')"
+      >
+        Todo el historial
+      </button>
+
+    </div>
+
+  </header>
+
+  @if (cargando()) {
+
+    <div class="dashboard-estado" role="status">
+      <span class="spinner"></span>
+
+      <p>Cargando estadísticas nutricionales...</p>
+    </div>
+
+  } @else if (error()) {
+
+    <div class="dashboard-estado dashboard-error"
+         role="alert">
+
+      <p>{{ error() }}</p>
+
+      <button
+        type="button"
+        class="reintentar"
+        (click)="cargarEstadisticas()"
+      >
+        Reintentar
+      </button>
+
+    </div>
+
+  } @else if (estadisticas(); as datos) {
+
+    @if (
+      datos.preparaciones_analizadas
+      < datos.preparaciones_totales
+    ) {
+      <p class="dashboard-aviso">
+        Se han analizado
+        {{ datos.preparaciones_analizadas }}
+        de {{ datos.preparaciones_totales }}
+        preparaciones finalizadas.
+        Las restantes no disponen de información
+        nutricional completa.
+      </p>
+    }
+
+    <div class="dashboard-graficas">
+
+      <app-nutrition-radar
+        [medias]="datos.medias"
+        [objetivos]="objetivos"
+      />
+
+      <app-nutrition-evolution
+        [estadisticas]="datos"
+        [objetivos]="objetivos"
+      />
+
+    </div>
+
+    @if (obtenerResumen(); as resumen) {
+
+      @if (resumen.length > 0) {
+
+        <section class="dashboard-resumen">
+
+          <h3>Comparativa con tus objetivos</h3>
+
+          <p>
+            Diferencia entre tu media histórica
+            y los objetivos seleccionados.
+          </p>
+
+          <div class="resumen-grid">
+
+            @for (nutriente of resumen;
+                  track nutriente.clave) {
+
+              <article class="resumen-item">
+
+                <span class="resumen-nombre">
+                  {{ nutriente.nombre }}
+                </span>
+
+                <strong
+                  [class.coincide]="
+                    nutriente.diferencia === 0
+                  "
+                >
+                  {{
+                    formatearDiferencia(
+                      nutriente.diferencia
+                    )
+                  }}
+                  {{ nutriente.unidad }}
+                </strong>
+
+                <span class="resumen-descripcion">
+
+                  @if (nutriente.diferencia > 0) {
+                    Por encima del objetivo
+
+                  } @else if (nutriente.diferencia < 0) {
+                    Por debajo del objetivo
+
+                  } @else {
+                    Coincide con el objetivo
+                  }
+
+                </span>
+
+              </article>
+
+            }
+
+          </div>
+
+        </section>
+
+      }
+
+    }
+
+  }
+
+  <p class="dashboard-nota">
+    Las estadísticas representan valores nutricionales
+    por ración de las preparaciones finalizadas,
+    no el consumo alimentario real.
+  </p>
+
+</section>

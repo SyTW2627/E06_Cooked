@@ -6,6 +6,8 @@ import { Subscription } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { ReverseService } from '../../services/reverse.service';
 import { CompatibilidadInfo } from '../../components/compatibilidad-info/compatibilidad-info';
+import { NutritionDashboard } from '../../components/nutrition-dashboard/nutrition-dashboard';
+import { EstadisticasReverse } from '../../models/reverse-estadisticas';
 
 import {
   ObjetivosNutricionales,
@@ -27,7 +29,7 @@ interface ConfiguracionNutriente {
 
 @Component({
   selector: 'app-reverse',
-  imports: [Navbar, CompatibilidadInfo],
+  imports: [Navbar, CompatibilidadInfo, NutritionDashboard,],
   templateUrl: './reverse.html',
   styleUrl: './reverse.scss',
 })
@@ -95,6 +97,8 @@ export class Reverse implements OnDestroy {
   cargando = signal(false);
   error = signal('');
   busquedaRealizada = signal(false);
+
+  readonly estadisticasNutricionales = signal<EstadisticasReverse | null>(null);
 
   readonly limite = 3;
 
@@ -230,6 +234,12 @@ export class Reverse implements OnDestroy {
           this.cargando.set(false);
         },
       });
+  }
+
+  actualizarEstadisticas(
+    estadisticas: EstadisticasReverse | null
+  ): void {
+    this.estadisticasNutricionales.set(estadisticas);
   }
 
   onVerReceta(id: number): void {

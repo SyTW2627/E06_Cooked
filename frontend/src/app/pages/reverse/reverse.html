@@ -12,8 +12,33 @@
       Define tus objetivos nutricionales y descubre las recetas
       que mejor se adaptan a tus preferencias.
     </p>
+
+    @if (estadisticasNutricionales(); as datos) {
+      <div class="reverse-contador">
+
+        <strong>
+          {{ datos.preparaciones_analizadas }}
+        </strong>
+
+        <span>Preparaciones analizadas</span>
+
+        @if (
+          datos.preparaciones_analizadas
+          < datos.preparaciones_totales
+        ) {
+          <small>
+            De {{ datos.preparaciones_totales }} finalizadas
+          </small>
+        }
+
+      </div>
+    }
   </section>
 
+  <app-nutrition-dashboard
+    [objetivos]="objetivos()"
+    (estadisticasActualizadas)="actualizarEstadisticas($event)"
+  />
 
   <section class="reverse-panel">
 
