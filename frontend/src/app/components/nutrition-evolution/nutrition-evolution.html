@@ -1,0 +1,54 @@
+<section class="evolution-card">
+
+  <header class="evolution-header">
+
+    <div>
+      <h3>Evolución nutricional</h3>
+
+      <p>
+        Consulta cómo han cambiado tus preparaciones
+        respecto a tus objetivos.
+      </p>
+    </div>
+
+    <select
+      #selector
+      class="nutriente-selector"
+      aria-label="Seleccionar nutriente"
+      [value]="nutrienteSeleccionado"
+      (change)="cambiarNutriente(selector.value)"
+    >
+      @for (nutriente of nutrientes; track nutriente.clave) {
+        <option [value]="nutriente.clave">
+          {{ nutriente.nombre }}
+        </option>
+      }
+    </select>
+
+  </header>
+
+  <div class="evolution-container">
+    <canvas
+      #evolutionCanvas
+      role="img"
+      aria-label="Gráfico de evolución nutricional"
+    ></canvas>
+  </div>
+
+  @if (!tieneDatos) {
+    <p class="evolution-aviso">
+      No hay preparaciones con información nutricional
+      para el periodo seleccionado.
+    </p>
+  }
+
+  <p class="evolution-nota">
+    Medias por ración agrupadas
+    {{ estadisticas?.periodo === 'all'
+      ? 'mensualmente'
+      : 'diariamente' }}.
+    Los periodos sin preparaciones no se contabilizan
+    como cero.
+  </p>
+
+</section>

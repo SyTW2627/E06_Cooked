@@ -10,12 +10,31 @@ import { RecomendacionReverse } from '../../models/reverse';
 import { Component } from '@angular/core';
 import { Navbar } from '../../components/navbar/navbar';
 
+import { Input, Output, EventEmitter } from '@angular/core';
+import { By } from '@angular/platform-browser';
+import { NutritionDashboard } from '../../components/nutrition-dashboard/nutrition-dashboard';
+import { EstadisticasReverse } from '../../models/reverse-estadisticas';
+import { ObjetivosNutricionales } from '../../models/reverse';
+
 @Component({
   selector: 'app-navbar',
   template: '',
   standalone: true,
 })
 class NavbarMock {}
+
+@Component({
+  selector: 'app-nutrition-dashboard',
+  template: '',
+  standalone: true,
+})
+class NutritionDashboardMock {
+
+  @Input() objetivos: ObjetivosNutricionales = {};
+
+  @Output() estadisticasActualizadas =
+    new EventEmitter<EstadisticasReverse | null>();
+}
 
 describe('Reverse', () => {
   let component: Reverse;
@@ -62,8 +81,18 @@ describe('Reverse', () => {
       ],
     })
       .overrideComponent(Reverse, {
-        remove: { imports: [Navbar] },
-        add: { imports: [NavbarMock] },
+        remove: {
+          imports: [
+            Navbar,
+            NutritionDashboard,
+          ],
+        },
+        add: {
+          imports: [
+            NavbarMock,
+            NutritionDashboardMock,
+          ],
+        },
       })
       .compileComponents();
 
@@ -265,5 +294,113 @@ describe('Reverse', () => {
 
     fixture.destroy();
     expect(tercera.observed).toBe(false);
+  });
+
+  it('integra las estadísticas nutricionales y sincroniza los objetivos con el dashboard', () => {
+    const estadisticas: EstadisticasReverse = {
+      periodo: '7',
+      preparaciones_totales: 3,
+      preparaciones_analizadas: 2,
+      medias: {
+        kcal_racion: 428,
+        proteinas_racion: 12.15,
+        hidratos_racion: 56.7,
+        grasas_racion: 17.75,
+        azucares_racion: 4.25,
+      },
+      evolucion: [],
+    };
+
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    const dashboard = fixture.debugElement
+      .query(By.directive(NutritionDashboardMock))
+      .componentInstance as NutritionDashboardMock;
+
+    expect(component.estadisticasNutricionales()).toBeNull();
+
+    expect(dashboard.objetivos)
+      .toEqual(component.objetivos());
+
+    expect(elemento.querySelector('.reverse-contador'))
+      .toBeNull();
+
+
+    dashboard.estadisticasActualizadas.emit(estadisticas);
+
+    fixture.detectChanges();
+
+    expect(component.estadisticasNutricionales())
+      .toEqual(estadisticas);
+
+    const contador = elemento.querySelector('.reverse-contador');
+
+    expect(contador?.querySelector('strong')?.textContent?.trim())
+      .toBe('2');
+
+    expect(contador?.textContent)
+      .toContain('Preparaciones analizadas');
+
+    expect(contador?.textContent)
+      .toContain('De 3 finalizadas');
+
+    dashboard.estadisticasActualizadas.emit({
+      ...estadisticas,
+      preparaciones_totales: 2,
+    });
+
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.reverse-contador small'))
+      .toBeNull();
+
+
+    component.actualizarObjetivo(
+      'kcal_racion',
+      evento('1000')
+    );
+
+    fixture.detectChanges();
+
+    expect(dashboard.objetivos.kcal_racion).toBe(1000);
+
+
+    component.alternarNutriente('proteinas_racion');
+
+    fixture.detectChanges();
+
+    expect(dashboard.objetivos.proteinas_racion)
+      .toBeUndefined();
+
+
+    component.restablecer();
+
+    fixture.detectChanges();
+
+    expect(dashboard.objetivos.kcal_racion).toBe(500);
+    expect(dashboard.objetivos.proteinas_racion).toBe(40);
+
+    dashboard.estadisticasActualizadas.emit({
+      ...estadisticas,
+      preparaciones_totales: 0,
+      preparaciones_analizadas: 0,
+    });
+
+    fixture.detectChanges();
+
+    expect(
+      elemento.querySelector('.reverse-contador strong')
+        ?.textContent?.trim()
+    ).toBe('0');
+
+
+    dashboard.estadisticasActualizadas.emit(null);
+
+    fixture.detectChanges();
+
+    expect(component.estadisticasNutricionales()).toBeNull();
+
+    expect(elemento.querySelector('.reverse-contador'))
+      .toBeNull();
   });
 });

@@ -1,0 +1,90 @@
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+.evolution-card {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid #e6dfe4;
+  border-radius: 16px;
+  color: #302830;
+}
+
+.evolution-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+
+  h3 {
+    margin: 0 0 0.5rem;
+    color: #4e2a47;
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    color: #746b73;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+}
+
+.nutriente-selector {
+  padding: 0.6rem 0.8rem;
+  background: #f8f5f0;
+  border: 1px solid #e6dfe4;
+  border-radius: 8px;
+  color: #4e2a47;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus {
+    outline: 2px solid #4e2a47;
+    outline-offset: 2px;
+  }
+}
+
+.evolution-container {
+  position: relative;
+  width: 100%;
+  height: 320px;
+  margin: 1rem 0;
+}
+
+.evolution-aviso {
+  padding: 0.75rem;
+  background: #f8f5f0;
+  border-radius: 8px;
+  color: #746b73;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.evolution-nota {
+  margin: 1rem 0 0;
+  color: #746b73;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .evolution-card {
+    padding: 1rem;
+  }
+
+  .evolution-container {
+    height: 280px;
+  }
+
+  .nutriente-selector {
+    width: 100%;
+  }
+}

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requerirAutenticacion } from '../middleware/auth.middleware.js';
 import { obtenerRecomendacionesReverse } from '../services/reverse-recomendaciones.service.js';
 import { NUTRIENTES } from '../services/reverse.service.js';
+import { obtenerEstadisticasReverse } from '../services/reverse-estadisticas.service.js';
 
 const router = Router();
 
@@ -97,6 +98,31 @@ router.post(
       );
 
       return res.status(200).json({ recomendaciones });
+    } catch (error) {
+      return next(error);
+    }
+  }
+);
+
+router.get(
+  '/estadisticas',
+  requerirAutenticacion,
+  async (req, res, next) => {
+    const periodo = req.query.periodo ?? '7';
+
+    if (!['7', 'all'].includes(periodo)) {
+      return res.status(400).json({
+        error: 'El periodo debe ser 7 o all.',
+      });
+    }
+
+    try {
+      const estadisticas = await obtenerEstadisticasReverse(
+        req.usuario.id,
+        periodo
+      );
+
+      return res.status(200).json({ estadisticas });
     } catch (error) {
       return next(error);
     }
