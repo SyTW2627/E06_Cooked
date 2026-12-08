@@ -109,7 +109,7 @@
                   @if (platoEn(i + 1, franja); as plato) {
                     <div class="celda tarjeta" [class.tarjeta--completada]="plato.completado">
                       @if (plato.receta.imagen_url) {
-                        <img class="foto" [src]="plato.receta.imagen_url" [alt]="plato.receta.titulo" />
+                        <img class="foto" [src]="plato.receta.imagen_url" [alt]="plato.receta.titulo" loading="lazy" decoding="async" />
                       } @else {
                         <div class="foto sin-foto"></div>
                       }
@@ -328,7 +328,7 @@
           @for (propuesta of propuestas(); track propuesta.id) {
             <li class="propuesta">
               @if (propuesta.imagen_url) {
-                <img [src]="propuesta.imagen_url" [alt]="propuesta.titulo" />
+                <img [src]="propuesta.imagen_url" [alt]="propuesta.titulo" loading="lazy" decoding="async" />
               } @else {
                 <div class="miniatura"></div>
               }
@@ -355,7 +355,7 @@
 
   <section class="hoja-impresion" aria-hidden="true">
     <header class="hoja-cabecera">
-      <img class="hoja-logo" src="/images/Cooked-logo.svg" alt="Cooked" />
+      <img class="hoja-logo" src="/images/Cooked-logo.svg" alt="Cooked"  loading="lazy" decoding="async"  />
       <div class="hoja-titulo">
         <h1>Lista de la compra</h1>
         <p>Semana del {{ rangoSemana() }} · {{ numPersonas() }} {{ numPersonas() === 1 ? 'persona' : 'personas' }}</p>

@@ -337,11 +337,7 @@ export class Perfil implements OnInit {
     .subscribe({
       next: respuesta => {
         this.usuario.set(respuesta.usuario);
-
-        localStorage.setItem(
-          'usuario',
-          JSON.stringify(respuesta.usuario)
-        );
+        this.auth.actualizarUsuario(respuesta.usuario);
 
         this.subiendoAvatar.set(false);
         this.mensajeAvatar.set('Foto actualizada correctamente.');

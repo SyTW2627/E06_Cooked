@@ -84,7 +84,7 @@
           <a class="catalogo__tarjeta" [routerLink]="['/recetas', r.id]">
             <div class="catalogo__imagen">
               @if (r.imagen_url) {
-                <img [src]="r.imagen_url" [alt]="r.titulo" />
+                <img [src]="r.imagen_url" [alt]="r.titulo" loading="lazy" decoding="async" />
               } @else {
                 <span aria-hidden="true">🍽️</span>
               }

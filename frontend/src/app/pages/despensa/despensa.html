@@ -195,7 +195,7 @@
               <li class="receta receta--vertical">
                 <div class="receta__imagen">
                   @if (receta.imagen_url) {
-                    <img [src]="receta.imagen_url" [alt]="receta.titulo" />
+                    <img [src]="receta.imagen_url" [alt]="receta.titulo" loading="lazy" decoding="async"/>
                   } @else {
                     <span aria-hidden="true">🍽️</span>
                   }
@@ -237,7 +237,7 @@
               <li class="receta receta--horizontal">
                 <div class="receta__imagen">
                   @if (receta.imagen_url) {
-                    <img [src]="receta.imagen_url" [alt]="receta.titulo" />
+                    <img [src]="receta.imagen_url" [alt]="receta.titulo" loading="lazy" decoding="async"/>
                   } @else {
                     <span aria-hidden="true">🍽️</span>
                   }

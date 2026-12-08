@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AuthService } from '../../app/services/auth.service';
 import { LoginRespuesta, Usuario } from '../../app/models/auth';
 import { vi } from 'vitest';
+import { computed } from '@angular/core';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -52,10 +53,9 @@ describe('AuthService: estado de la sesión', () => {
       String(Date.now() - 60_000)
     );
 
-    // Crear el servicio después de preparar el almacenamiento.
+
     const servicio = TestBed.inject(AuthService);
 
-    // Comprobar el resultado.
     expect(servicio.sesionActiva()).toBe(false);
   });
 
@@ -111,7 +111,6 @@ describe('AuthService: estado de la sesión', () => {
     expect(localStorage.getItem('usuario')).toBeNull();
   });
 
-  // Inicio de sesión (login)
 
   it('envía las credenciales y guarda la sesión tras un login correcto', () => {
     const ahora = 1_800_000_000_000;
@@ -180,7 +179,7 @@ describe('AuthService: estado de la sesión', () => {
     expect(localStorage.getItem('usuario')).toBeNull();
   });
 
-  // Lectura del usuario guardado
+
 
   it('devuelve null cuando no hay un usuario guardado', () => {
     const servicio = TestBed.inject(AuthService);
@@ -195,8 +194,6 @@ describe('AuthService: estado de la sesión', () => {
 
     expect(servicio.usuarioActual()).toBeNull();
   });
-
-  // Registro de usuario
 
   it('envía los datos de registro y devuelve el usuario creado', () => {
     const servicio = TestBed.inject(AuthService);
@@ -228,7 +225,7 @@ describe('AuthService: estado de la sesión', () => {
 
     expect(resultadoRecibido).toEqual(respuesta);
 
-    // El registro por sí solo no inicia sesión.
+
     expect(servicio.sesionActiva()).toBe(false);
     expect(localStorage.getItem('token')).toBeNull();
     expect(localStorage.getItem('usuario')).toBeNull();
@@ -262,5 +259,47 @@ describe('AuthService: estado de la sesión', () => {
       .toBe('El correo ya está registrado.');
     expect(servicio.sesionActiva()).toBe(false);
     expect(localStorage.getItem('token')).toBeNull();
+  });
+
+  it('sincroniza reactivamente el usuario, actualiza el avatar y limpia la sesión', () => {
+    localStorage.setItem('token', 'token-de-prueba');
+    localStorage.setItem(
+      'token_expira',
+      String(Date.now() + 60_000)
+    );
+    localStorage.setItem('usuario', JSON.stringify(usuarioPrueba));
+
+    const servicio = TestBed.inject(AuthService);
+    const usuario = computed(() => servicio.usuarioActual());
+
+
+    expect(servicio.sesionActiva()).toBe(true);
+    expect(usuario()).toEqual(usuarioPrueba);
+
+
+    const usuarioActualizado: Usuario = {
+      ...usuarioPrueba,
+      avatar_url: '/api/usuario/1/avatar?v=123456',
+    };
+
+    servicio.actualizarUsuario(usuarioActualizado);
+
+    expect(usuario()).toEqual(usuarioActualizado);
+    expect(JSON.parse(localStorage.getItem('usuario')!))
+      .toEqual(usuarioActualizado);
+
+
+    localStorage.setItem('usuario', JSON.stringify(usuarioPrueba));
+
+    servicio.sincronizarSesion();
+
+    expect(usuario()).toEqual(usuarioPrueba);
+
+
+    servicio.logout();
+
+    expect(usuario()).toBeNull();
+    expect(servicio.sesionActiva()).toBe(false);
+    expect(localStorage.getItem('usuario')).toBeNull();
   });
 });

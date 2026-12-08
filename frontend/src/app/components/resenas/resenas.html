@@ -128,7 +128,7 @@
         <li class="resenas__item">
           <div class="resenas__avatar" aria-hidden="true">
             @if (r.avatar_url) {
-              <img [src]="r.avatar_url" alt="" />
+              <img [src]="r.avatar_url" alt="" loading="lazy" decoding="async" />
             } @else {
               {{ r.nombre_visible.charAt(0).toUpperCase() }}
             }
