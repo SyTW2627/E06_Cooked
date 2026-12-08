@@ -151,11 +151,11 @@ jobs:
 
       - name: Instalar navegadores de Playwright
         working-directory: frontend
-        run: npx playwright install --with-deps chromium
+        run: npm run e2e:instalar
 
       - name: Tests end to end
         working-directory: frontend
-        run: npx playwright test --project=chromium
+        run: npm run e2e -- --project=chromium
 
       - name: Mostrar log del backend
         if: always()
