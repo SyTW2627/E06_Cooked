@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, OnChanges } from '@angular/core';
 import { NutritionChart, SegmentoNutricional } from '../nutritionchart/nutritionchart';
 import { Receta } from '../../models/receta';
 import { ETIQUETA_DIFICULTAD } from '../../models/catalogo';
@@ -10,7 +10,7 @@ import { IndicadorAfinidad } from '../indicador-afinidad/indicador-afinidad';
   templateUrl: './recipecard.html',
   styleUrl: './recipecard.scss',
 })
-export class RecipeCard {
+export class RecipeCard implements OnChanges{
   @Input({ required: true }) receta!: Receta;
   @Input() etiqueta = 'RECETA DEL DÍA';
   @Input() esFavorita = false;

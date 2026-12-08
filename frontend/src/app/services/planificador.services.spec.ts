@@ -207,10 +207,17 @@ describe('PlanificadorService', () => {
         it('usa la franja cena en la URL', () => {
             servicio.completarPlato(FECHA, 7, 'cena').subscribe();
 
-            http.expectOne({
+            const peticion = http.expectOne({
                 url: `${BASE}/${FECHA}/platos/7/cena/completar`,
                 method: 'POST',
-            }).flush({});
+            });
+
+            expect(peticion.request.url).toBe(
+                `${BASE}/${FECHA}/platos/7/cena/completar`,
+            );
+            expect(peticion.request.method).toBe('POST');
+
+            peticion.flush({});
         });
     });
 

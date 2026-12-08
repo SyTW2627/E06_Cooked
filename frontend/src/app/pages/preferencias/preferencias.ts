@@ -16,7 +16,7 @@ import { CategoriasService } from '../../services/categorias.service';
   styleUrl: './preferencias.scss',
   templateUrl: './preferencias.html',
 })
-export class Preferencias {
+export class Preferencias implements OnInit{
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private preferenciasService = inject(PreferenciasService);

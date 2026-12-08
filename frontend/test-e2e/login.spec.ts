@@ -5,10 +5,10 @@ test('Inicia sesión', async ({ page }) => {
   await page.goto('http://localhost:4200/login');
 
   await page.getByLabel('Correo electrónico', { exact: true })
-    .fill('prueba@gmail.com');
+    .fill('test@example.com');
 
   await page.getByLabel('Contraseña', { exact: true })
-    .fill('pruebaregistro');
+    .fill('12345');
 
   await page.getByRole('button', { name: 'Mostrar', exact: true }).click();
   await page.getByRole('button', { name: 'Ocultar', exact: true }).click();
@@ -23,17 +23,18 @@ test('Inicia sesión', async ({ page }) => {
 
 test('Inicia sesión con credenciales incorrectas', async ({ page }) => {
   await page.goto('http://localhost:4200/login');
-  await page.getByRole('textbox', { name: 'Correo electrónico' }).click();
+
   await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('correo@');
   await page.getByRole('textbox', { name: 'Correo electrónico' }).press('Enter');
-  await page.getByRole('textbox', { name: 'Contraseña' }).click();
   await page.getByRole('textbox', { name: 'Contraseña' }).fill('nalpassword');
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await page.getByText('Introduce un correo válido.').click();
-  await page.getByRole('textbox', { name: 'Correo electrónico' }).click();
+
+  await expect(page.getByText('Introduce un correo válido.')).toBeVisible();
+
   await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('correo@gmail.com');
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await page.getByText('Correo o contraseña').click();
+
+  await expect(page.getByText('Correo o contraseña')).toBeVisible();
 });
 
 test('Desde login se puede ir a recuperar contraseña', async ({ page }) => {
