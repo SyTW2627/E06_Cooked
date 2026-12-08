@@ -121,9 +121,7 @@ export async function guardarMenuSemana(
 
         // Guarda nuevos platos
         for (const plato of platos) {
-            const sigueCompletado = completados.has(
-                `${plato.dia}-${plato.franja}-${plato.receta_id}`
-            );
+            const sigueCompletado = plato.completado === true && completados.has(`${plato.dia}-${plato.franja}-${plato.receta_id}`);
 
             await client.query(
                 `INSERT INTO public.menu_plato (
@@ -534,6 +532,21 @@ async function completarPlatos(usuarioId, fechaInicio, hueco) {
             completados.rows,
             menu.num_personas
         );
+
+        const pendientes = await client.query(
+            `SELECT 1
+             FROM public.menu_plato
+             WHERE menu_id = $1 AND NOT completado
+             LIMIT 1`,
+            [menu.id]
+        );
+
+        if (pendientes.rows.length === 0) {
+            await client.query(
+                `DELETE FROM public.lista_compra WHERE menu_id = $1`,
+                [menu.id]
+            );
+        }
 
         await client.query('COMMIT');
     } catch (error) {

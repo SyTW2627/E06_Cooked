@@ -126,7 +126,8 @@ router.put('/:fechaInicio', requerirAutenticacion, async (req, res, next) => {
             plato.dia > 7 ||
             !['comida', 'cena'].includes(plato.franja) ||
             !Number.isInteger(plato.receta_id) ||
-            plato.receta_id < 1
+            plato.receta_id < 1 ||
+            (plato.completado !== undefined && typeof plato.completado !== 'boolean')
         ) {
             return res.status(400).json({
                 error: 'Uno o varios platos no son válidos',
@@ -260,7 +261,6 @@ router.patch('/:fechaInicio/lista/:itemId', requerirAutenticacion, async (req, r
 
         return res.status(200).json({ lista });
     } catch (error) {
-        // Línea sin cantidad ni unidad («al gusto»): no admite cantidad
         if (error.code === '23514') {
             return res.status(400).json({ error: 'Esa línea no admite cantidad.' });
         }
