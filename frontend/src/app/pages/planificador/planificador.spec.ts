@@ -340,7 +340,7 @@ describe('Planificador', () => {
 
             expect(servicio.guardarMenu).toHaveBeenCalledExactlyOnceWith(FECHA, {
                 num_personas: 2,
-                platos: [{ dia: 1, franja: 'comida', receta_id: 5 }],
+                platos: [{ dia: 1, franja: 'comida', receta_id: 5, completado: false }],
             });
         });
 
