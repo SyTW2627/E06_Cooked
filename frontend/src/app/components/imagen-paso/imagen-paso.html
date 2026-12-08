@@ -13,10 +13,11 @@
   } @else {
     @if (!ilustracionNoDisponible()) {
       <img
-        class="imagen-paso__ilustracion"
-        src="/images/paso-sin-imagen.png"
-        alt=""
-        (error)="ilustracionNoDisponible.set(true)"
+        class="imagen-paso__foto"
+        [src]="urlImagen()"
+        [alt]="'Imagen orientativa del paso ' + numero()"
+        decoding="async"
+        (error)="falloVisualizacion()"
       />
     }
 

@@ -34,6 +34,7 @@ describe('Perfil: carga y edición', () => {
 
   const auth = {
     logout: vi.fn(),
+    actualizarUsuario: vi.fn(),
   };
 
   const router = {
@@ -469,14 +470,14 @@ describe('Perfil: carga y edición', () => {
     );
   });
 
-  it('actualiza el usuario y su copia local tras subir el avatar', () => {
+  it('actualiza el usuario y sincroniza AuthService tras subir el avatar', () => {
     const archivo = new File(['imagen'], 'avatar.png', {
       type: 'image/png',
     });
 
     const usuarioActualizado: UsuarioPerfil = {
       ...usuarioPrueba,
-      avatar_url: '/api/usuario/1/avatar',
+      avatar_url: '/api/usuario/1/avatar?v=123456',
     };
 
     usuarios.subirAvatar.mockReturnValue(
@@ -487,10 +488,14 @@ describe('Perfil: carga y edición', () => {
 
     expect(usuarios.subirAvatar)
       .toHaveBeenCalledExactlyOnceWith(archivo);
+
     expect(componente.usuario()).toEqual(usuarioActualizado);
-    expect(JSON.parse(localStorage.getItem('usuario')!))
-      .toEqual(usuarioActualizado);
+
+    expect(auth.actualizarUsuario)
+      .toHaveBeenCalledExactlyOnceWith(usuarioActualizado);
+
     expect(componente.subiendoAvatar()).toBe(false);
+
     expect(componente.mensajeAvatar()).toBe(
       'Foto actualizada correctamente.'
     );

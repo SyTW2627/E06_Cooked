@@ -8,6 +8,7 @@ export class AuthService {
   private http = inject(HttpClient);
   private readonly apiUrl = '/api/auth';
   private readonly tokenActual = signal(localStorage.getItem('token'));
+  private readonly usuarioSignal = signal<Usuario | null>(this.leerUsuarioAlmacenado());
   constructor() {
     if (!this.sesionActiva()) {
       this.logout();
@@ -26,6 +27,7 @@ export class AuthService {
 
   sincronizarSesion(): void {
     this.tokenActual.set(localStorage.getItem('token'));
+    this.usuarioSignal.set(this.leerUsuarioAlmacenado());
   }
 
 
@@ -43,7 +45,7 @@ export class AuthService {
         tap((res) => {
           localStorage.setItem('token', res.token);
           localStorage.setItem('token_expira', String(Date.now() + res.expires_in * 1000));
-          localStorage.setItem('usuario', JSON.stringify(res.usuario));
+          this.actualizarUsuario(res.usuario);
           this.tokenActual.set(res.token);
         })
       );
@@ -116,7 +118,7 @@ export class AuthService {
 
     localStorage.setItem('token', res.token);
     localStorage.setItem('token_expira', String(expiracion));
-    localStorage.setItem('usuario', JSON.stringify(res.usuario));
+    this.actualizarUsuario(res.usuario);
 
     this.tokenActual.set(res.token);
   }
@@ -139,9 +141,20 @@ export class AuthService {
     localStorage.removeItem('usuario');
 
     this.tokenActual.set(null);
+    this.usuarioSignal.set(null);
   }
 
+
   usuarioActual(): Usuario | null {
+    return this.usuarioSignal();
+  }
+
+  actualizarUsuario(usuario: Usuario): void {
+    localStorage.setItem('usuario', JSON.stringify(usuario));
+    this.usuarioSignal.set(usuario);
+  }
+
+  private leerUsuarioAlmacenado(): Usuario | null {
     const datos = localStorage.getItem('usuario');
 
     if (!datos) return null;

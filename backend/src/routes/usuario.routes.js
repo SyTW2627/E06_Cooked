@@ -281,7 +281,7 @@ router.post(
     recibirAvatar,
     guardarAvatar,
     async (req, res, next) => {
-        const avatarUrl = `/api/usuario/${req.usuario.id}/avatar`;
+        const avatarUrl = `/api/usuario/${req.usuario.id}/avatar?v=${Date.now()}`;
 
         try {
             const resultado = await pool.query(
@@ -343,7 +343,7 @@ router.get('/:id/avatar', async (req, res, next) => {
         return res
             .set({
                 'Content-Type': 'image/webp',
-                'Cache-Control': 'no-store',
+                'Cache-Control': 'private, max-age=300',
                 'X-Content-Type-Options': 'nosniff'
             })
             .send(imagen);

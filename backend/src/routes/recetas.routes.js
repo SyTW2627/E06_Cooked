@@ -3,7 +3,6 @@ import { obtenerReceta, listarRecetas, crearReceta, eliminarReceta, editarReceta
 
 import { requerirAutenticacion } from '../middleware/auth.middleware.js';
 
-// Importar multer y sharp para manejo de imágenes de una receta
 import { pool } from '../db.js';
 import {
     recibirImagenReceta,
@@ -124,7 +123,7 @@ router.get('/', async (req, res) => {
   const tiempoMax = req.query.tiempo_max === undefined ? null : Number(req.query.tiempo_max);
   const kcalMax = req.query.kcal_max === undefined ? null : Number(req.query.kcal_max);
 
-  // Validar autor_id si está presente
+
   const autorParametro = req.query.autor_id;
   let autorId = null;
 
@@ -303,7 +302,7 @@ router.put('/:id', requerirAutenticacion, async (req, res) => {
     }
 });
 
-// Rutas para subir y guardar la imagen de una receta
+
 router.post(
     '/:id/imagen',
     requerirAutenticacion,
@@ -350,7 +349,7 @@ router.post(
     guardarImagenReceta,
 
     async (req, res, next) => {
-        const imagenUrl = `/api/recetas/${req.recetaId}/imagen`;
+        const imagenUrl = `/api/recetas/${req.recetaId}/imagen?v=${Date.now()}`;
 
         try {
             const resultado = await pool.query(
@@ -411,12 +410,12 @@ router.get('/:id/imagen', async (req, res, next) => {
         }
 
         return res
-            .set({
-                'Content-Type': 'image/webp',
-                'Cache-Control': 'no-store',
-                'X-Content-Type-Options': 'nosniff'
-            })
-            .send(imagen);
+          .set({
+              'Content-Type': 'image/webp',
+              'Cache-Control': 'private, max-age=300',
+              'X-Content-Type-Options': 'nosniff'
+          })
+          .send(imagen);
     } catch (error) {
         return next(error);
     }
