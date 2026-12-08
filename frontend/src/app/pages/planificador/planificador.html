@@ -207,11 +207,15 @@
       }
 
       @if (lista().length === 0) {
-        <p class="estado">
-          {{ listaGenerada()
-            ? 'Tu despensa cubre todo: no falta nada. 🎉'
-            : 'Aún no has generado la lista de esta semana.' }}
-        </p>
+        @if (totalPlatos() > 0 && platosPendientes() === 0) {
+          <p class="estado">Has completado todas las recetas de esta semana. 🎉</p>
+        } @else {
+          <p class="estado">
+            {{ listaGenerada()
+              ? 'Tu despensa cubre todo: no falta nada. 🎉'
+              : 'Aún no has generado la lista de esta semana.' }}
+          </p>
+        }
       } @else {
         <ul class="items">
           @for (item of itemsVisibles(); track item.id) {

@@ -182,7 +182,12 @@ describe('guardarMenuSemana', () => {
         ]);
         mocks.pool.query.mockResolvedValueOnce({ rows: [] });
 
-        await guardarMenuSemana(USUARIO, FECHA, 2, platos);
+        const platosConCompletado = [
+            { ...platos[0], completado: true },
+            platos[1],
+        ];
+
+        await guardarMenuSemana(USUARIO, FECHA, 2, platosConCompletado);
 
         const inserts = llamadasA(client, /INSERT INTO public\.menu_plato/).map(([, p]) => p);
         expect(inserts).toEqual([

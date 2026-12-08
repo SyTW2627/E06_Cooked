@@ -125,6 +125,7 @@ export class Planificador implements OnInit {
           dia: p.dia,
           franja: p.franja,
           receta_id: p.receta.id,
+          completado: p.completado,
         })),
       })
       .subscribe({
@@ -458,7 +459,7 @@ export class Planificador implements OnInit {
 
         if (lista.items.length > 0) {
           this.listaGenerada.set(true);
-        } else if (this.platos().length === 0) {
+        } else if (this.platosPendientes() === 0) {
           this.listaGenerada.set(false);
         }
       },
@@ -521,7 +522,6 @@ export class Planificador implements OnInit {
     return item.unidad ? `${numero} ${item.unidad}` : numero;
   }
 
-  // Marca o desmarca como comprado. Se actualiza al instante y se revierte si falla
   alternarComprado(item: ItemLista): void {
     const fecha = this.fechaInicio();
     const nuevo = !item.comprado;
