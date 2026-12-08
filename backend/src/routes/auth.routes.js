@@ -13,8 +13,6 @@ import {
     duracionTokenSegundos
 } from '../services/tokens.service.js';
 
-// ############################# REGISTER ###########################################
-
 router.post('/register', async (req, res, next) => {
     const datos = req.body ?? {};
     const {
@@ -24,7 +22,6 @@ router.post('/register', async (req, res, next) => {
         contrasena
     } = datos;
 
-    // Comprobamos los tipos antes de utilizar los datos.
     const campos = [correo, nombre_usuario, nombre_visible, contrasena];
     if(!campos.every(campo => typeof campo === 'string')) {
         return res.status(400).json({
@@ -67,7 +64,6 @@ router.post('/register', async (req, res, next) => {
 
     try {
 
-        // Guardamos el hash, conservando la contraseña tal como se escribió.
         const contrasenaHash = await argon2.hash(contrasena, {
             type: argon2.argon2id
         });
@@ -104,17 +100,6 @@ router.post('/register', async (req, res, next) => {
 
 });
 
-
-export default router;
-
-
-
-// ############################# LOGIN ###########################################
-
-
-
-// Se genera una sola vez al cargar el módulo.
-// Permite realizar una comprobación aunque el usuario no exista.
 const hashDeApoyoLogin = await argon2.hash(
     'Cooked-comprobacion-de-acceso',
     { type: argon2.argon2id }
@@ -156,7 +141,7 @@ router.post('/login', async (req, res, next) => {
     try {
         const resultado = await pool.query(
             `SELECT id, correo, nombre_usuario,
-                    nombre_visible, contrasena_hash, version_sesion
+                    nombre_visible, avatar_url, contrasena_hash, version_sesion
              FROM public.usuarios
              WHERE lower(correo) = $1
              LIMIT 1`,
@@ -201,7 +186,8 @@ router.post('/login', async (req, res, next) => {
                 id: usuario.id,
                 correo: usuario.correo,
                 nombre_usuario: usuario.nombre_usuario,
-                nombre_visible: usuario.nombre_visible
+                nombre_visible: usuario.nombre_visible,
+                avatar_url: usuario.avatar_url
             }
         });
 
@@ -210,8 +196,6 @@ router.post('/login', async (req, res, next) => {
         return next(error);
     }
 });
-
-// ############################# LOGIN CON GOOGLE ###########################################
 
 router.post('/google', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -231,7 +215,6 @@ router.post('/google', async (req, res, next) => {
     }
 
     try {
-        // Verificamos el token proporcionado por Google.
         let payload;
 
         try {
@@ -248,7 +231,6 @@ router.post('/google', async (req, res, next) => {
             });
         }
         
-        // Comprobamos datos de la cuenta de Google
         if (
                 !payload ||
                 !payload.sub ||
@@ -267,10 +249,9 @@ router.post('/google', async (req, res, next) => {
 
         const avatarUrl = payload.picture || null;
 
-        // Buscamos al usuario por su identificador de Google.
         const resultadoGoogle = await pool.query(
             `SELECT id, correo, nombre_usuario,
-                    nombre_visible, version_sesion
+                    nombre_visible, avatar_url, version_sesion
              FROM public.usuarios
              WHERE google_id = $1
              LIMIT 1`,
@@ -279,8 +260,6 @@ router.post('/google', async (req, res, next) => {
 
         let usuario = resultadoGoogle.rows[0];
 
-        /* Si no existe una cuenta vinculada a Google,
-        comprobamos si el correo ya pertenece a otro usuario.*/
         if (!usuario) {
             const resultadoCorreo = await pool.query(
                 `SELECT id
@@ -296,7 +275,6 @@ router.post('/google', async (req, res, next) => {
                 });
             }
 
-            // Generamos un nombre de usuario único.
             const parteLocal = correo
                 .split('@')[0]
                 .toLowerCase()
@@ -311,14 +289,13 @@ router.post('/google', async (req, res, next) => {
             const nombreUsuario =
                 `${baseUsuario.slice(0, 41)}-${sufijo}`;
 
-            // Creamos el usuario en PostgreSQL.
             const resultadoNuevo = await pool.query(
                 `INSERT INTO public.usuarios
                     (correo, contrasena_hash, nombre_usuario,
                      nombre_visible, avatar_url, google_id, version_sesion)
                  VALUES ($1, NULL, $2, $3, $4, $5, 0)
                  RETURNING id, correo, nombre_usuario,
-                           nombre_visible, version_sesion`,
+                           nombre_visible, avatar_url, version_sesion`,
                 [
                     correo,
                     nombreUsuario,
@@ -331,13 +308,11 @@ router.post('/google', async (req, res, next) => {
             usuario = resultadoNuevo.rows[0];
         }
 
-        // Generamos el JWT de Cooked.
         const token = crearTokenAcceso(
             usuario.id,
             usuario.version_sesion
         );
 
-        // Devolvemos la misma estructura que el login tradicional.
         return res.status(200).json({
             message: 'Sesión iniciada correctamente',
             token,
@@ -347,7 +322,8 @@ router.post('/google', async (req, res, next) => {
                 id: usuario.id,
                 correo: usuario.correo,
                 nombre_usuario: usuario.nombre_usuario,
-                nombre_visible: usuario.nombre_visible
+                nombre_visible: usuario.nombre_visible,
+                avatar_url: usuario.avatar_url
             }
         });
 
@@ -355,3 +331,5 @@ router.post('/google', async (req, res, next) => {
         return next(error);
     }
 });
+
+export default router;

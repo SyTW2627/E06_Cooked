@@ -1,9 +1,28 @@
 <header class="navbar">
+  <button
+    type="button"
+    class="navbar__hamburger"
+    aria-label="Abrir menú de navegación"
+    aria-controls="menu-principal"
+    [attr.aria-expanded]="menuLinksAbierto()"
+    (click)="alternarMenuLinks()"
+  >
+    <span></span>
+    <span></span>
+    <span></span>
+  </button>
+
   <a class="navbar__logo" routerLink="/">
     <img src="/images/Cooked-logo.svg" alt="Logo de Cooked" />
   </a>
 
-  <nav class="navbar__links" aria-label="Navegación principal">
+  <nav 
+    id="menu-principal"
+    class="navbar__links"
+    [class.navbar__links--abierto]="menuLinksAbierto()"
+    aria-label="Navegación principal"
+    (click)="cerrarMenuLinks()"
+  >
     <a
       routerLink="/"
       routerLinkActive="active"
@@ -20,11 +39,12 @@
     <a routerLink="/cocina-guiada" routerLinkActive="active">Cocina guiada</a>
   </nav>
 
-  <button type="button" class="navbar__create" routerLink="/recetas/nueva">
+  <button type="button" class="navbar__create" routerLink="/recetas/nueva" aria-label="Crear receta">
     + Crear receta
   </button>
 
 <app-campana-notificaciones />
+
 <div class="navbar__user">
   <button
     type="button"
@@ -34,7 +54,12 @@
     [attr.aria-expanded]="menuAbierto()"
     (click)="alternarMenu()"
   >
-    <img src="/images/avatar-default.svg" alt="" />
+    <img
+      [src]="avatarUrl()"
+      alt=""
+      referrerpolicy="no-referrer"
+      (error)="avatarConError()"
+    />
     <span aria-hidden="true">⌄</span>
   </button>
 

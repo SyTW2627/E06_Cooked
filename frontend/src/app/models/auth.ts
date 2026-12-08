@@ -3,6 +3,7 @@ export interface Usuario {
   correo: string;
   nombre_usuario: string;
   nombre_visible: string;
+  avatar_url?: string | null;
 }
 
 export interface LoginRespuesta {
