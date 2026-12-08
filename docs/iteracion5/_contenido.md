@@ -163,7 +163,7 @@ Durante esta iteración se reorganizó la pantalla de cocina guiada para que res
 
 En los pasos que tienen una duración definida, el temporizador muestra el tiempo restante en minutos y segundos. Un indicador circular permite apreciar de un vistazo cuánto queda. El usuario puede pausar la cuenta, reanudarla o añadir minutos si la elaboración necesita más tiempo. Por ejemplo, si al terminar la cuenta las papas todavía están duras, puede ampliar la cocción y completar el paso cuando compruebe que están en su punto. Los controles se muestran en la @fig-temporizador-paso.
 
-![Temporizador de un paso con la cuenta atrás, el indicador circular y la opción de añadir minutos.](imagenes/temporizador-paso.png){#fig-temporizador-paso width=65%}
+![Temporizador de un paso con la cuenta atrás, el indicador circular y la opción de añadir minutos.](imagenes/temporizador-paso.png){#fig-temporizador-paso width=25%}
 
 ## Cocina guiada en el Inicio
 
@@ -214,9 +214,9 @@ En la cuarta iteración, el equipo cerró 18 tareas y completó 15 puntos de his
 
 El 2 y el 3 de diciembre se integraron las mejoras del planificador, las notificaciones, los filtros nutricionales y el análisis de calidad. El 2 de diciembre también se integró el rediseño de cocina guiada. El 3 de diciembre se configuró el análisis de SonarQube Cloud para que se ejecutara en la rama principal después de las pruebas de extremo a extremo. El 4 de diciembre se incorporaron más pruebas y la configuración de cobertura.
 
-El informe de cierre de Jira permite comparar la velocidad de ambos sprints. En la quinta iteración se finalizaron 19 tareas y se completaron 15 puntos de historia, un total de puntos igual al de la cuarta iteración, con una tarea más. Como se observa en la @fig-jira-burndown, al llegar al fin planificado del 4 de diciembre quedaban 2,5 puntos pendientes y el trabajo registrado llegó a cero el 5 de diciembre.
+El informe de cierre de Jira permite comparar la velocidad de ambos sprints. En la quinta iteración se finalizaron 19 tareas y se completaron 15 puntos de historia, un total de puntos igual al de la cuarta iteración, con una tarea más. Como se observa en la @fig-jira-burndown-s4, al llegar al fin planificado del 4 de diciembre quedaban 2,5 puntos pendientes y el trabajo registrado llegó a cero el 5 de diciembre.
 
-![Trabajo pendiente del SPRINT 5 de Jira. La línea roja muestra los puntos pendientes y la marca vertical señala el fin planificado.](imagenes/burndown-sprint6-jira.png){#fig-jira-burndown width=100%}
+![Trabajo pendiente del SPRINT 5 de Jira. La línea roja muestra los puntos pendientes y la marca vertical señala el fin planificado.](imagenes/burndown-sprint6-jira.png){#fig-jira-burndown-s4 width=100%}
 
 ## Comparativa entre ambos sprints
 
