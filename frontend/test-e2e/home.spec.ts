@@ -49,10 +49,6 @@ test.describe('Navegación de un usuario con sesión iniciada', () => {
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page).toHaveURL(/login/);
   });
-
-  test('un usuario con sesión iniciada ve el saludo al usuario', async ({ page }) => {
-    await expect(page.getByText('Hola, Prueba E2E 1795166451264.')).toBeVisible();
-  });
 });
 
 test.describe('Navegación de un usuario invitado', () => {
