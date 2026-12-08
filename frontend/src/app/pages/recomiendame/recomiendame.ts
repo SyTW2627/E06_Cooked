@@ -20,7 +20,7 @@ const LIMITE_MAXIMO = 50;
   styleUrl: './recomiendame.scss',
   templateUrl: './recomiendame.html',
 })
-export class Recomiendame {
+export class Recomiendame implements OnDestroy, OnInit{
 
   private router = inject(Router);
   private recomendacionesService = inject(RecomendacionesService);

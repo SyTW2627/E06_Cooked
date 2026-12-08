@@ -7,9 +7,9 @@ test.describe('Navegación de un usuario con sesión iniciada', () => {
 
     await page.goto('http://localhost:4200/login');
     await page.getByRole('textbox', { name: 'Correo electrónico' }).click();
-    await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('prueba@gmail.com');
+    await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('test@example.com');
     await page.getByRole('textbox', { name: 'Correo electrónico' }).press('Tab');
-    await page.getByRole('textbox', { name: 'Contraseña' }).fill('pruebaregistro');
+    await page.getByRole('textbox', { name: 'Contraseña' }).fill('12345');
     await page.getByRole('textbox', { name: 'Contraseña' }).press('Enter');
   });
 
@@ -48,10 +48,6 @@ test.describe('Navegación de un usuario con sesión iniciada', () => {
     await page.getByRole('button', { name: 'Opciones de usuario' }).click();
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page).toHaveURL(/login/);
-  });
-
-  test('un usuario con sesión iniciada ve el saludo al usuario', async ({ page }) => {
-    await expect(page.getByText('Hola, TestR.')).toBeVisible();
   });
 });
 

@@ -37,7 +37,7 @@ export async function get_caloriasIngredientes(nombre) {
   const singular = (p) => (p.length > 3 && p.endsWith('s') && !p.endsWith('ss') ? p.slice(0, -1) : p);
   const palabrasDe = (texto) =>
     [...new Set(texto.toLowerCase().split(/[^a-z]+/).filter(Boolean).map(singular))];
-  const clave = (texto) => palabrasDe(texto).sort().join(' ');
+  const clave = (texto) => palabrasDe(texto).join(' ');
   const claveBuscada = clave(ingles);
   if (!claveBuscada) return null;
 
