@@ -155,7 +155,7 @@ jobs:
 
       - name: Tests end to end
         working-directory: frontend
-        run: px playwright test --project=chromium
+        run: npx playwright test --project=chromium
 
       - name: Mostrar log del backend
         if: always()
