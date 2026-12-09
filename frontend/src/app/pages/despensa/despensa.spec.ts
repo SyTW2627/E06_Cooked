@@ -271,4 +271,23 @@ describe('Despensa: gestionar mis ingredientes', () => {
       expect(componente.mensajeCompra()).toBe('');
     });
   });
+
+  it('no envía nada sin ingrediente elegido, sin unidad o sin edición abierta, y edita vacío lo que no tiene cantidad', () => {
+    componente.anadir();
+    expect(despensa.anadir, 'sin ingrediente elegido').not.toHaveBeenCalled();
+
+    componente.elegir({ id: 30, nombre: 'setas' });
+    componente.nuevaCantidad.set('200');
+    componente.anadir();
+    expect(componente.errorAccion(), 'cantidad sin unidad').toBe('Indica cantidad y unidad, o deja las dos vacías.');
+    expect(despensa.anadir, 'cantidad sin unidad').not.toHaveBeenCalled();
+
+    componente.empezarEdicion(sal);
+    expect(componente.edicionCantidad(), 'sal sin cantidad').toBe('');
+    expect(componente.edicionUnidad(), 'sal sin unidad').toBe('');
+
+    componente.cancelarEdicion();
+    componente.guardarEdicion();
+    expect(despensa.actualizar, 'sin edición abierta').not.toHaveBeenCalled();
+  });
 });

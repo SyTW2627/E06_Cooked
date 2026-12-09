@@ -250,4 +250,52 @@ describe('RecetasService', () => {
       peticion.flush({ message: 'ok', receta: { id: 9, imagen_url: '/img/9.png' } });
     });
   });
+
+  describe('editar e imágenes de los pasos', () => {
+    afterEach(() => localStorage.removeItem('token'));
+
+    it('edita con PUT y sube o quita la imagen de un paso con el token de la sesión', () => {
+      localStorage.setItem('token', 'token-de-prueba');
+      const archivo = new File(['x'], 'paso.png', { type: 'image/png' });
+      let id: number | undefined;
+
+      servicio.editar(9, { titulo: 'Arroz' } as NuevaReceta).subscribe(r => (id = r.id));
+      servicio.subirImagenPaso(9, 2, archivo).subscribe();
+      servicio.quitarImagenPaso(9, 2).subscribe();
+
+      const edicion = http.expectOne('/api/recetas/9');
+      expect(edicion.request.method, 'editar').toBe('PUT');
+      expect(edicion.request.body, 'editar').toEqual({ titulo: 'Arroz' });
+      expect(edicion.request.headers.get('Authorization'), 'editar').toBe('Bearer token-de-prueba');
+      edicion.flush({ id: 9 });
+      expect(id, 'respuesta de editar').toBe(9);
+
+      const [subida, borrado] = http.match('/api/recetas/9/pasos/2/imagen');
+      expect(subida.request.method, 'subir imagen del paso').toBe('POST');
+      expect((subida.request.body as FormData).get('imagen'), 'subir imagen del paso').toBe(archivo);
+      expect(subida.request.headers.get('Authorization'), 'subir imagen del paso').toBe('Bearer token-de-prueba');
+      expect(borrado.request.method, 'quitar imagen del paso').toBe('DELETE');
+      expect(borrado.request.headers.get('Authorization'), 'quitar imagen del paso').toBe('Bearer token-de-prueba');
+      subida.flush({ message: 'ok', paso: { id: 2, imagen_url: '/img/p2.png' } });
+      borrado.flush({});
+    });
+
+    it('sin sesión no envía Authorization al editar ni al subir imágenes', () => {
+      const archivo = new File(['x'], 'plato.png', { type: 'image/png' });
+
+      servicio.editar(9, {} as NuevaReceta).subscribe();
+      servicio.subirImagen(9, archivo).subscribe();
+      servicio.subirImagenPaso(9, 2, archivo).subscribe();
+
+      const peticiones = [
+        http.expectOne('/api/recetas/9'),
+        http.expectOne('/api/recetas/9/imagen'),
+        http.expectOne('/api/recetas/9/pasos/2/imagen'),
+      ];
+      peticiones.forEach(peticion => {
+        expect(peticion.request.headers.has('Authorization'), peticion.request.url).toBe(false);
+        peticion.flush({});
+      });
+    });
+  });
 });

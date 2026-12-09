@@ -12,7 +12,7 @@ import { IngredienteReceta, Receta } from '../../models/receta';
 describe('RecetaDetalle', () => {
   const recetas = { obtener: vi.fn() };
   const biblioteca = { guardar: vi.fn(), listar: vi.fn() };
-  const auth = { logout: vi.fn() };
+  const auth = { logout: vi.fn(), sesionActiva: vi.fn(), usuarioActual: vi.fn() };
   const router = { navigate: vi.fn() };
   const despensa = { disponibilidadReceta: vi.fn(), anadirFaltanALaCompra: vi.fn() };
 
@@ -256,5 +256,56 @@ describe('RecetaDetalle', () => {
       expect(componente.anadidaALaCompra()).toBe(false);
       expect(componente.anadiendoALaCompra()).toBe(false);
     });
+  });
+
+  it('reconoce al autor, desplaza a las reseñas si la ruta lo pide y sin receta o sin disponibilidad no hace nada', () => {
+    const componente = crearComponente();
+    componente.receta.set({ ...receta, autor: { id: 7 } } as Receta);
+    auth.sesionActiva.mockReturnValue(true);
+    auth.usuarioActual.mockReturnValue({ id: '7' });
+    expect(componente.esAutor(), 'mismo id').toBe(true);
+    auth.usuarioActual.mockReturnValue(null);
+    expect(componente.esAutor(), 'sin usuario').toBe(false);
+
+    const scrollIntoView = vi.fn();
+    componente.seccionResenas = { nativeElement: { scrollIntoView } } as never;
+    TestBed.inject(ActivatedRoute).snapshot.fragment = 'resenas';
+    componente.seccionResenas = undefined;
+    componente.seccionResenas = { nativeElement: { scrollIntoView } } as never;
+    TestBed.tick();
+    expect(scrollIntoView, 'desplaza a #resenas').toHaveBeenCalledExactlyOnceWith({ behavior: 'smooth', block: 'start' });
+
+    componente.disponibilidad.set(null);
+    expect(componente.textoFaltan(), 'sin disponibilidad').toBe('');
+    expect(componente.textoFaltaIngrediente({ id: 20 } as IngredienteReceta), 'sin falta').toBe('');
+    expect(componente.cantidad({ cantidad: 2, unidad: null } as IngredienteReceta, receta), 'sin unidad').toBe('2');
+
+    componente.receta.set(null);
+    componente.actualizarValoracion();
+    componente.guardarEnBiblioteca();
+    expect(recetas.obtener, 'sin receta no la vuelve a pedir').toHaveBeenCalledOnce();
+    expect(router.navigate, 'sin receta no intenta guardar').not.toHaveBeenCalled();
+  });
+
+  it('si fallan la disponibilidad o la biblioteca lo indica, y con 401 cierra la sesión', () => {
+    localStorage.setItem('token', 'token-de-prueba');
+    despensa.disponibilidadReceta.mockReturnValue(throwError(() => new Error('caída')));
+    biblioteca.listar.mockReturnValue(throwError(() => ({ status: 500 })));
+    const componente = crearComponente();
+    expect(componente.disponibilidad(), 'disponibilidad fallida').toBeNull();
+    expect(componente.errorGuardado(), 'biblioteca caída').toBe('No se pudo comprobar si esta receta está guardada.');
+
+    biblioteca.listar.mockReturnValue(throwError(() => ({ status: 401 })));
+    componente.comprobarBiblioteca(5);
+    expect(auth.logout, 'sesión caducada').toHaveBeenCalledOnce();
+    expect(componente.recetaGuardada(), 'sesión caducada').toBe(false);
+
+    biblioteca.guardar.mockReturnValue(throwError(() => ({ status: 500, error: { error: 'Límite de recetas alcanzado' } })));
+    componente.guardarEnBiblioteca();
+    expect(componente.errorGuardado(), 'mensaje del servidor').toBe('Límite de recetas alcanzado');
+
+    componente.recetaGuardada.set(true);
+    componente.guardarEnBiblioteca();
+    expect(biblioteca.guardar, 'ya guardada no se vuelve a enviar').toHaveBeenCalledOnce();
   });
 });

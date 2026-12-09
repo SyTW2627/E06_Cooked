@@ -77,6 +77,15 @@ describe('listarRecetas', () => {
 
     expect(simulados.query).toHaveBeenNthCalledWith(1, expect.stringContaining('r.autor_id = $1'), [4]);
     expect(simulados.query).toHaveBeenNthCalledWith(2, expect.any(String), [4, 8, 0]);
+
+    simulados.query
+      .mockResolvedValueOnce({ rows: [{ total: 0 }] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    await listarRecetas({ q: '', categorias: [], pagina: 1, limite: 8 });
+
+    expect(simulados.query.mock.calls[2][0], 'sin filtros').not.toContain('WHERE');
+    expect(simulados.query.mock.calls[3][1], 'sin filtros').toEqual([8, 0]);
   });
 });
 
