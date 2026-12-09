@@ -1,22 +1,19 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { Chart } from 'chart.js';
-
 import { NutritionEvolution } from './nutrition-evolution';
 import { EstadisticasReverse } from '../../models/reverse-estadisticas';
+
+import {
+  MEDIAS_PRUEBA as medias,
+  prepararComponente,
+  simularChart,
+  inicializarGrafico,
+} from '../../testing/nutrition-test.utils';
 
 describe('NutritionEvolution', () => {
 
   let component: NutritionEvolution;
   let fixture: ComponentFixture<NutritionEvolution>;
-
-  const medias = {
-    kcal_racion: 428,
-    proteinas_racion: 12.15,
-    hidratos_racion: 56.7,
-    grasas_racion: 17.75,
-    azucares_racion: 4.25,
-  };
 
   const estadisticas: EstadisticasReverse = {
     periodo: '7',
@@ -36,11 +33,7 @@ describe('NutritionEvolution', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 7, 12));
 
-    await TestBed.configureTestingModule({
-      imports: [NutritionEvolution],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(NutritionEvolution);
+    fixture = await prepararComponente(NutritionEvolution);
     component = fixture.componentInstance;
   });
 
@@ -193,26 +186,11 @@ describe('NutritionEvolution', () => {
       proteinas_racion: 40,
     };
 
-    const actualizar = vi.spyOn(
-      Chart.prototype,
-      'update'
-    ).mockImplementation(() => {});
-
-    const destruir = vi.spyOn(
-      Chart.prototype,
-      'destroy'
-    ).mockImplementation(() => {});
+    const { actualizar, destruir, restaurar } = simularChart();
 
     try {
-      // Ciclo de vida antes de crear la gráfica.
-      component.ngOnChanges();
-      component.ngOnDestroy();
 
-      component.canvas = {
-        nativeElement: document.createElement('canvas'),
-      };
-
-      component.ngAfterViewInit();
+      inicializarGrafico(component);
 
       const chart = (component as any).chart;
 
@@ -230,7 +208,7 @@ describe('NutritionEvolution', () => {
       expect(chart.data.datasets[1].pointRadius)
         .toBe(0);
 
-      // Comprobar los tooltips.
+
       const tooltip =
         chart.config.options.plugins.tooltip.callbacks.label;
 
@@ -244,7 +222,7 @@ describe('NutritionEvolution', () => {
         dataset: { label: 'Media histórica' },
       })).toBe('Media histórica: Sin datos');
 
-      // Actualizar los objetivos.
+
       component.objetivos = {
         ...component.objetivos,
         kcal_racion: 1000,
@@ -258,7 +236,7 @@ describe('NutritionEvolution', () => {
       expect(actualizar)
         .toHaveBeenLastCalledWith('none');
 
-      // Cambiar el nutriente.
+
       component.cambiarNutriente('proteinas_racion');
 
       expect(chart.data.datasets[0].data[6])
@@ -270,7 +248,6 @@ describe('NutritionEvolution', () => {
       expect(chart.options.scales.y.title.text)
         .toBe('g');
 
-      // Cambiar al historial mensual.
       component.estadisticas = {
         ...estadisticas,
         periodo: 'all',
@@ -296,7 +273,6 @@ describe('NutritionEvolution', () => {
       expect(chart.data.datasets[1].pointRadius)
         .toBe(5);
 
-      // Desactivar el objetivo.
       component.objetivos = {};
 
       component.ngOnChanges();
@@ -304,14 +280,12 @@ describe('NutritionEvolution', () => {
       expect(chart.data.datasets[1].data)
         .toEqual([null]);
 
-      // Destruir la gráfica.
       component.ngOnDestroy();
 
       expect(destruir).toHaveBeenCalledOnce();
 
     } finally {
-      actualizar.mockRestore();
-      destruir.mockRestore();
+      restaurar();
     }
   });
 });

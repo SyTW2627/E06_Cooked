@@ -1,20 +1,19 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { Chart } from 'chart.js';
 import { NutritionRadar } from './nutrition-radar';
+
+import {
+  MEDIAS_PRUEBA as medias,
+  prepararComponente,
+  simularChart,
+  inicializarGrafico,
+} from '../../testing/nutrition-test.utils';
 
 describe('NutritionRadar', () => {
 
   let component: NutritionRadar;
   let fixture: ComponentFixture<NutritionRadar>;
-
-  const medias = {
-    kcal_racion: 428,
-    proteinas_racion: 12.15,
-    hidratos_racion: 56.7,
-    grasas_racion: 17.75,
-    azucares_racion: 4.25,
-  };
 
   const objetivos = {
     kcal_racion: 500,
@@ -25,11 +24,7 @@ describe('NutritionRadar', () => {
   };
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [NutritionRadar],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(NutritionRadar);
+    fixture = await prepararComponente(NutritionRadar);
     component = fixture.componentInstance;
   });
 
@@ -132,25 +127,11 @@ describe('NutritionRadar', () => {
       return this;
     });
 
-    const actualizar = vi.spyOn(
-      Chart.prototype,
-      'update'
-    ).mockImplementation(() => {});
-
-    const destruir = vi.spyOn(
-      Chart.prototype,
-      'destroy'
-    ).mockImplementation(() => {});
+    const { actualizar, destruir, restaurar } = simularChart();
 
     try {
-      component.ngOnChanges();
-      component.ngOnDestroy();
 
-      component.canvas = {
-        nativeElement: document.createElement('canvas'),
-      };
-
-      component.ngAfterViewInit();
+      inicializarGrafico(component);
 
       const chart = (component as any).chart;
 
@@ -230,8 +211,7 @@ describe('NutritionRadar', () => {
 
     } finally {
       inicializar.mockRestore();
-      actualizar.mockRestore();
-      destruir.mockRestore();
+      restaurar();
     }
   });
 });
