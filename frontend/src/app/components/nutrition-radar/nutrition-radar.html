@@ -9,12 +9,12 @@
     </p>
   </header>
 
-  <div class="radar-container">
-    <canvas
-      #radarCanvas
-      role="img"
-      aria-label="Comparativa del perfil nutricional y los objetivos"
-    ></canvas>
+  <div
+    class="radar-container"
+    role="img"
+    aria-label="Comparativa del perfil nutricional y los objetivos"
+  >
+    <canvas #radarCanvas aria-hidden="true"></canvas>
   </div>
 
   @if (!tieneDatos) {
