@@ -354,11 +354,12 @@ describe('contenido: términos e idf', () => {
     expect(idf.get('c:5')).toBeCloseTo(Math.log(4));
   });
 
-  it('el vector de una receta tiene como peso el idf de cada término (tf = 1)', () => {
+  it('el vector de una receta tiene como peso el idf de cada término (tf = 1), y 0 si el término no está en el idf', () => {
     const vector = vectorTfIdf(R1, calcularIdf(CATALOGO));
     expect(vector.get('c:4')).toBeCloseTo(Math.log(2));
     expect(vector.get('i:8')).toBeCloseTo(Math.log(4));
     expect(vector.get('i:5')).toBe(0);
+    expect(vectorTfIdf(R1, new Map()).get('c:4')).toBe(0);
   });
 });
 

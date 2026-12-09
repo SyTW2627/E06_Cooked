@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const simulados = vi.hoisted(() => ({
   rutas: new Map(),
+  cadenas: new Map(),
+  query: vi.fn(),
+  requerirAutenticacion: vi.fn(),
   obtenerReceta: vi.fn(),
   listarRecetas: vi.fn(),
   crearReceta: vi.fn(),
@@ -15,6 +18,7 @@ vi.mock('express', () => ({
     for (const metodo of ['get', 'post', 'put', 'delete']) {
       router[metodo] = (ruta, ...handlers) => {
         simulados.rutas.set(`${metodo} ${ruta}`, handlers.at(-1));
+        simulados.cadenas.set(`${metodo} ${ruta}`, handlers);
       };
     }
     return router;
@@ -22,8 +26,10 @@ vi.mock('express', () => ({
 }));
 
 vi.mock('../../src/middleware/auth.middleware.js', () => ({
-  requerirAutenticacion: vi.fn(),
+  requerirAutenticacion: simulados.requerirAutenticacion,
 }));
+
+vi.mock('../../src/db.js', () => ({ pool: { query: simulados.query } }));
 
 vi.mock('../../src/services/recetas.service.js', () => ({
   obtenerReceta: simulados.obtenerReceta,
@@ -33,6 +39,7 @@ vi.mock('../../src/services/recetas.service.js', () => ({
   editarReceta: simulados.editarReceta,
 }));
 
+const { recibirImagenReceta, guardarImagenReceta } = await import('../../src/middleware/imagen-receta.middleware.js');
 await import('../../src/routes/recetas.routes.js');
 
 const receta = {
@@ -56,6 +63,7 @@ beforeEach(() => {
     status: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
     send: vi.fn().mockReturnThis(),
+    set: vi.fn().mockReturnThis(),
   };
 });
 
@@ -227,5 +235,172 @@ describe('DELETE /recetas/:id', () => {
 
     expect(simulados.eliminarReceta).toHaveBeenCalledWith(9, 7);
     expect(res.status).toHaveBeenCalledWith(codigo);
+  });
+});
+describe('GET /recetas: autor y kcal', () => {
+  it('filtra por autor y kcal máximas, y rechaza un autor_id o unas kcal_max inválidos', async () => {
+    simulados.listarRecetas.mockResolvedValue({ items: [] });
+
+    await ejecutar('get /', { query: { autor_id: '4', kcal_max: '500' } });
+    expect(simulados.listarRecetas).toHaveBeenCalledWith(expect.objectContaining({ autorId: 4, kcalMax: 500 }));
+
+    await ejecutar('get /', { query: { autor_id: ['1', '2'] } });
+    await ejecutar('get /', { query: { autor_id: '0' } });
+    await ejecutar('get /', { query: { autor_id: '9007199254740993' } });
+    await ejecutar('get /', { query: { kcal_max: 'x' } });
+
+    expect(res.status.mock.calls).toEqual([[400], [400], [400], [400]]);
+    expect(res.json).toHaveBeenCalledWith({ error: 'autor_id inválido' });
+    expect(res.json).toHaveBeenLastCalledWith({ error: 'parametros numericos inválidos' });
+    expect(simulados.listarRecetas).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('POST y PUT /recetas: pasos y validación', () => {
+  const peticion = (body, params) => ({ params, usuario: { id: 7 }, body });
+
+  it('acepta pasos como objetos con id y temporizador, y guarda la descripción recortada al crear y al editar', async () => {
+    const pasos = [
+      { id: 1, instruccion: 'Batir los huevos', temporizador_segundos: 60 },
+      { id: null, instruccion: 'Cuajar', temporizador_segundos: null },
+    ];
+    const cuerpo = { ...receta, descripcion: ' Muy rica ', pasos };
+    simulados.crearReceta.mockResolvedValue(42);
+    simulados.editarReceta.mockResolvedValue('editada');
+
+    await ejecutar('post /', peticion(cuerpo));
+    await ejecutar('put /:id', peticion(cuerpo, { id: '9' }));
+
+    expect(simulados.crearReceta).toHaveBeenCalledWith(7, expect.objectContaining({ descripcion: 'Muy rica', pasos }));
+    expect(simulados.editarReceta).toHaveBeenCalledWith(9, 7, expect.objectContaining({ descripcion: 'Muy rica', pasos }));
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(res.json).toHaveBeenLastCalledWith({ id: 9 });
+  });
+
+  it('responde 400 con el mensaje de cada regla incumplida, sin guardar nada', async () => {
+    const paso = (cambios) => ({ instruccion: 'Batir', ...cambios });
+    const casos = [
+      [{ tiempo_preparacion_min: -1 }, 'El tiempo debe ser un entero entre 0 y 10000 minutos'],
+      [{ pasos: [null] }, 'Cada paso debe contener unas instrucciones válidas.'],
+      [{ pasos: [5] }, 'Cada paso debe contener unas instrucciones válidas.'],
+      [{ pasos: [['Batir']] }, 'Cada paso debe contener unas instrucciones válidas.'],
+      [{ pasos: [' '] }, 'Cada paso debe tener entre 1 y 1000 caracteres.'],
+      [{ pasos: [paso({ instruccion: 5 })] }, 'Cada paso debe tener entre 1 y 1000 caracteres.'],
+      [{ pasos: ['a'.repeat(1001)] }, 'Cada paso debe tener entre 1 y 1000 caracteres.'],
+      [{ pasos: [paso({ foto: 'x' })] }, 'El paso contiene campos no admitidos.'],
+      [{ pasos: [paso({ id: '1' })] }, 'Los identificadores de los pasos no son válidos.'],
+      [{ pasos: [paso({ id: 0 })] }, 'Los identificadores de los pasos no son válidos.'],
+      [{ pasos: [paso({ id: 1 }), paso({ id: 1 })] }, 'Los identificadores de los pasos no son válidos.'],
+      [{ pasos: [paso({ temporizador_segundos: 1.5 })] }, 'El tiempo del paso debe ser un entero positivo de segundos.'],
+      [{ pasos: [paso({ temporizador_segundos: 0 })] }, 'El tiempo del paso debe ser un entero positivo de segundos.'],
+      [{ pasos: [paso({ temporizador_segundos: 2147483648 })] }, 'El tiempo del paso debe ser un entero positivo de segundos.'],
+      [{ categorias: 'x' }, 'Las categorías deben ser un array de máximo 10 ids'],
+      [{ categorias: Array.from({ length: 11 }, (_, i) => i + 1) }, 'Las categorías deben ser un array de máximo 10 ids'],
+      [{ categorias: [0] }, 'Las categorías deben ser un array de máximo 10 ids'],
+      [{ ingredientes: undefined }, 'Añade entre 1 a 50 ingredientes'],
+      [{ ingredientes: [] }, 'Añade entre 1 a 50 ingredientes'],
+      [{ ingredientes: Array.from({ length: 51 }, () => ({ nombre: 'Huevo' })) }, 'Añade entre 1 a 50 ingredientes'],
+    ];
+
+    for (const [cambio, mensaje] of casos) {
+      res.json.mockClear();
+      await ejecutar('post /', peticion({ ...receta, ...cambio }));
+      expect(res.json).toHaveBeenCalledWith({ error: mensaje });
+    }
+
+    await ejecutar('post /', peticion(undefined));
+    await ejecutar('put /:id', peticion(undefined, { id: '9' }));
+    expect(res.json).toHaveBeenLastCalledWith({ error: 'El título es obligatorio y tiene un máximo de 200 caracteres.' });
+    expect(res.status).toHaveBeenCalledTimes(casos.length + 2);
+    expect(simulados.crearReceta).not.toHaveBeenCalled();
+    expect(simulados.editarReceta).not.toHaveBeenCalled();
+  });
+
+  it('traduce PASO_INVALIDO del servicio a 400 con su mensaje, al crear y al editar', async () => {
+    const error = { codigo: 'PASO_INVALIDO', message: 'Los identificadores de los pasos no son válidos para esta receta.' };
+    simulados.crearReceta.mockRejectedValue(error);
+    simulados.editarReceta.mockRejectedValue(error);
+
+    await ejecutar('post /', peticion(receta));
+    await ejecutar('put /:id', peticion(receta, { id: '9' }));
+
+    expect(res.status.mock.calls).toEqual([[400], [400]]);
+    expect(res.json).toHaveBeenNthCalledWith(1, { error: error.message });
+    expect(res.json).toHaveBeenNthCalledWith(2, { error: error.message });
+  });
+});
+
+describe('POST /recetas/:id/imagen', () => {
+  const cadena = () => simulados.cadenas.get('post /:id/imagen');
+  const peticion = (id) => ({ params: { id }, usuario: { id: 7 } });
+
+  it('solo deja cambiar la imagen al autor, la guarda y pasa los errores a next', async () => {
+    const [autenticacion, comprobar, recibir, guardar, actualizar] = cadena();
+    const next = vi.fn();
+    expect([autenticacion, recibir, guardar])
+      .toEqual([simulados.requerirAutenticacion, recibirImagenReceta, guardarImagenReceta]);
+
+    await comprobar(peticion('abc'), res, next);
+    simulados.query.mockResolvedValueOnce({ rows: [] });
+    await comprobar(peticion('5'), res, next);
+    simulados.query.mockResolvedValueOnce({ rows: [{ autor_id: 8 }] });
+    await comprobar(peticion('5'), res, next);
+    expect(res.status.mock.calls).toEqual([[400], [404], [403]]);
+    expect(next).not.toHaveBeenCalled();
+
+    const req = peticion('5');
+    simulados.query.mockResolvedValueOnce({ rows: [{ autor_id: 7 }] });
+    await comprobar(req, res, next);
+    expect(simulados.query).toHaveBeenLastCalledWith(expect.stringContaining('SELECT autor_id'), [5]);
+    expect(req.recetaId).toBe(5);
+    expect(next).toHaveBeenLastCalledWith();
+
+    const datos = Buffer.from('webp');
+    const guardada = { ...req, imagenRecetaGuardada: { datos } };
+    simulados.query.mockResolvedValueOnce({ rows: [{ id: 5, imagen_url: '/api/recetas/5/imagen?v=1' }] });
+    await actualizar(guardada, res, next);
+    expect(simulados.query).toHaveBeenLastCalledWith(
+      expect.stringContaining('UPDATE public.recetas'),
+      [datos, expect.stringMatching(/^\/api\/recetas\/5\/imagen\?v=\d+$/), 5, 7]
+    );
+    expect(res.status).toHaveBeenLastCalledWith(200);
+    expect(res.json).toHaveBeenLastCalledWith({
+      message: 'Imagen de la receta actualizada correctamente.',
+      receta: { id: 5, imagen_url: '/api/recetas/5/imagen?v=1' },
+    });
+
+    simulados.query.mockResolvedValueOnce({ rows: [] });
+    await actualizar(guardada, res, next);
+    expect(res.status).toHaveBeenLastCalledWith(404);
+
+    const error = new Error('BD caída');
+    simulados.query.mockRejectedValue(error);
+    await comprobar(peticion('5'), res, next);
+    await actualizar(guardada, res, next);
+    expect(next.mock.calls.slice(-2)).toEqual([[error], [error]]);
+  });
+});
+
+describe('GET /recetas/:id/imagen', () => {
+  it('envía la imagen guardada como webp, responde 400 o 404 si no puede y pasa los errores a next', async () => {
+    const descargar = simulados.cadenas.get('get /:id/imagen').at(-1);
+    const next = vi.fn();
+    const imagen = Buffer.from('webp');
+
+    await descargar({ params: { id: '0' } }, res, next);
+    simulados.query.mockResolvedValueOnce({ rows: [] });
+    await descargar({ params: { id: '5' } }, res, next);
+    expect(res.status.mock.calls).toEqual([[400], [404]]);
+
+    simulados.query.mockResolvedValueOnce({ rows: [{ imagen_datos: imagen }] });
+    await descargar({ params: { id: '5' } }, res, next);
+    expect(simulados.query).toHaveBeenLastCalledWith(expect.stringContaining('SELECT imagen_datos'), [5]);
+    expect(res.set).toHaveBeenCalledWith(expect.objectContaining({ 'Content-Type': 'image/webp' }));
+    expect(res.send).toHaveBeenCalledWith(imagen);
+
+    const error = new Error('BD caída');
+    simulados.query.mockRejectedValueOnce(error);
+    await descargar({ params: { id: '5' } }, res, next);
+    expect(next).toHaveBeenCalledWith(error);
   });
 });

@@ -102,4 +102,10 @@ describe('obtenerAfinidad', () => {
       motivo: 'Coincide con tu categoría favorita',
     });
   });
+
+  it('una receta sin autor (cuenta borrada) se puntúa con normalidad', async () => {
+    prepararDatos([fila(1, { autor_id: null }), fila(2)]);
+
+    expect(await obtenerAfinidad(7, 1)).toMatchObject({ estado: 'calculada', personalizada: false });
+  });
 });
