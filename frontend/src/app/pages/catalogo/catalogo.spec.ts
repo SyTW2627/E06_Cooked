@@ -210,4 +210,71 @@ describe('Catalogo: recetas por autor', () => {
     expect(componente.recetas()).toEqual(items);
     expect(componente.total()).toBe(9);
   });
+
+  it('resume los filtros de la URL y enseña las dos páginas a cada lado de la actual', () => {
+    rutaSimulada.queryParamMap = of(convertToParamMap({
+      q: 'pasta',
+      categoria: ['2', 'x'],
+      tiempo_max: '30',
+      pagina: '5',
+    }));
+    categoriasSimuladas.listar.mockReturnValue(of([{ id: 2, nombre: 'Pasta' }]));
+    recetasSimuladas.listar.mockReturnValue(of({ items: [{ id: 1 }], total: 80, pagina: 5, limite: 8 }));
+
+    componente.ngOnInit();
+
+    expect(componente.filtros()).toMatchObject({ q: 'pasta', categorias: [2], tiempoMax: '30', pagina: 5 });
+    expect(componente.totalPaginas()).toBe(10);
+    expect(componente.numerosDePagina()).toEqual([3, 4, 5, 6, 7]);
+    expect(componente.hayFiltros()).toBe(true);
+    expect(componente.textoTiempo()).toBe('Hasta 30 min');
+    expect(componente.nombreCategoria(2)).toBe('Pasta');
+    expect(componente.nombreCategoria(9)).toBe('Categoría');
+
+    componente.filtros.set({ q: '', categorias: [], tiempoMax: '20', pagina: 1 });
+    expect(componente.textoTiempo()).toBe('Hasta 20 min');
+    expect(componente.numerosDePagina()).toEqual([1, 2, 3]);
+
+    componente.filtros.set({ q: '', categorias: [], tiempoMax: '', pagina: 1 });
+    expect(componente.hayFiltros()).toBe(false);
+  });
+
+  it('cambiar el tiempo o alternar una categoría navega conservando el resto y vuelve a la primera página', () => {
+    rutaSimulada.queryParamMap = of(convertToParamMap({ categoria: '2' }));
+    componente.ngOnInit();
+
+    componente.cambiarTiempo('45');
+    componente.cambiarTiempo('');
+    componente.alternarCategoria(3);
+    componente.alternarCategoria(2);
+
+    const navegacion = (cambios: object) => [[], {
+      relativeTo: rutaSimulada,
+      queryParams: cambios,
+      queryParamsHandling: 'merge',
+    }];
+    expect(routerSimulado.navigate.mock.calls).toEqual([
+      navegacion({ tiempo_max: '45', pagina: null }),
+      navegacion({ tiempo_max: null, pagina: null }),
+      navegacion({ categoria: [2, 3], pagina: null }),
+      navegacion({ categoria: null, pagina: null }),
+    ]);
+  });
+
+  it('si fallan las categorías las deja vacías, y si la página pedida pasa de la última salta a la última', () => {
+    rutaSimulada.queryParamMap = of(convertToParamMap({ pagina: '9' }));
+    categoriasSimuladas.listar.mockReturnValue(throwError(() => new Error('Fallo simulado')));
+    recetasSimuladas.listar.mockReturnValue(of({ items: [], total: 20, pagina: 9, limite: 8 }));
+
+    componente.ngOnInit();
+
+    expect(componente.categorias()).toEqual([]);
+    expect(routerSimulado.navigate).toHaveBeenCalledExactlyOnceWith([], {
+      relativeTo: rutaSimulada,
+      queryParams: { pagina: 3 },
+      queryParamsHandling: 'merge',
+    });
+    expect(window.scrollTo).toHaveBeenCalled();
+    expect(componente.cargando()).toBe(true);
+  });
 });

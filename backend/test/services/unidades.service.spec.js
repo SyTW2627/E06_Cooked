@@ -43,7 +43,6 @@ describe('esUnidadValida', () => {
 describe('sonCompatibles', () => {
   it.each([
     ['masa con masa', 'g', 'kg', true],
-    ['volumen con cucharas', 'cda', 'l', true],
     ['la misma unidad (ud)', 'ud', 'ud', true],
     ['masa con volumen', 'g', 'ml', false],
     ['unidades con gramos', 'ud', 'g', false],

@@ -152,4 +152,38 @@ describe('obtenerRecomendaciones', () => {
 
     await expect(obtenerRecomendaciones(7)).rejects.toBe(error);
   });
+
+  it('acepta una receta sin autor, tiempo, calorías, categorías ni ingredientes', async () => {
+    prepararDatos([
+      receta(1, {
+        autor_id: null,
+        tiempo_preparacion_min: null,
+        kcal_racion: null,
+        categorias: null,
+        ingredientes: null,
+      }),
+    ]);
+
+    const [resultado] = await obtenerRecomendaciones(7);
+
+    expect(resultado).toMatchObject({ recetaId: 1, titulo: 'Receta 1' });
+    expect(resultado.tiempo_preparacion_min).toBeNull();
+    expect(resultado.kcal_racion).toBeNull();
+  });
+
+  it('rechaza identificadores o valores numéricos que faltan o no son válidos', async () => {
+    await expect(obtenerRecomendaciones(null))
+      .rejects.toThrow('Falta un identificador necesario para recomendar.');
+    await expect(obtenerRecomendaciones('x'))
+      .rejects.toThrow('Identificador inválido en los datos del recomendador.');
+    expect(simulados.query).not.toHaveBeenCalled();
+
+    prepararDatos([receta(1, { valoracion_media: null })]);
+    await expect(obtenerRecomendaciones(7))
+      .rejects.toThrow('Falta un valor numérico necesario para recomendar.');
+
+    prepararDatos([receta(1, { valoracion_media: 'abc' })]);
+    await expect(obtenerRecomendaciones(7))
+      .rejects.toThrow('Valor numérico inválido en los datos del recomendador.');
+  });
 });

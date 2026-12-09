@@ -91,13 +91,18 @@ describe('CampanaNotificaciones', () => {
   });
 
   describe('al abrir', () => {
-    it('pide la lista, marca todo como leído y quita el contador', () => {
+    it('pide la lista, marca todo como leído, quita el contador y al pulsar otra vez se cierra', () => {
       const fixture = abrir([aviso()]);
 
       expect(servicio.listar).toHaveBeenCalledOnce();
       expect(servicio.marcarLeidas).toHaveBeenCalledOnce();
       expect(html(fixture).querySelector('.campana__contador')).toBeNull();
       expect(boton(fixture).getAttribute('aria-expanded')).toBe('true');
+
+      boton(fixture).click();
+      fixture.detectChanges();
+
+      expect(html(fixture).querySelector('.campana__desplegable')).toBeNull();
     });
 
     it('si todas estaban leídas no vuelve a marcarlas', () => {
@@ -129,15 +134,6 @@ describe('CampanaNotificaciones', () => {
 
       expect(html(fixture).textContent).toContain('No se pudieron cargar las notificaciones.');
       expect(servicio.marcarLeidas).not.toHaveBeenCalled();
-    });
-
-    it('al pulsar otra vez se cierra', () => {
-      const fixture = abrir([aviso()]);
-
-      boton(fixture).click();
-      fixture.detectChanges();
-
-      expect(html(fixture).querySelector('.campana__desplegable')).toBeNull();
     });
   });
 

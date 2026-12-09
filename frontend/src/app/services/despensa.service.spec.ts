@@ -113,4 +113,14 @@ describe('DespensaService', () => {
 
     expect(resultado).toBe(2);
   });
+
+  it('sin sesión no envía la cabecera Authorization', () => {
+    localStorage.removeItem('token');
+
+    servicio.listar().subscribe();
+
+    const peticion = http.expectOne('/api/despensa');
+    expect(peticion.request.headers.has('Authorization'), 'sin token').toBe(false);
+    peticion.flush({ items: [] });
+  });
 });

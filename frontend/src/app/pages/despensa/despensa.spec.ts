@@ -38,23 +38,17 @@ describe('Despensa: gestionar mis ingredientes', () => {
     componente.ngOnInit();
   });
 
-  it('carga mi despensa al iniciar y muestra "250 g" o "Sin cantidad"', () => {
+  it('carga mi despensa al iniciar, muestra "250 g" o "Sin cantidad", filtra solo mi despensa y no sugiere lo que ya tengo', () => {
     expect(componente.items()).toEqual([arroz, sal]);
     expect(componente.cargando()).toBe(false);
     expect(componente.textoCantidad(arroz)).toBe('250 g');
     expect(componente.textoCantidad(sal)).toBe('Sin cantidad');
-  });
 
-  it('el buscador filtra solo mi despensa, sin consultar el catálogo', () => {
     componente.filtro.set('ARR');
+    componente.sugerencias.set([{ id: 20, nombre: 'arroz' }, { id: 30, nombre: 'setas' }]);
 
     expect(componente.itemsFiltrados()).toEqual([arroz]);
     expect(ingredientes.buscar).not.toHaveBeenCalled();
-  });
-
-  it('las sugerencias del catálogo no incluyen lo que ya tengo', () => {
-    componente.sugerencias.set([{ id: 20, nombre: 'arroz' }, { id: 30, nombre: 'setas' }]);
-
     expect(componente.sugerenciasFiltradas()).toEqual([{ id: 30, nombre: 'setas' }]);
   });
 
@@ -106,6 +100,66 @@ describe('Despensa: gestionar mis ingredientes', () => {
 
     expect(despensa.quitar).toHaveBeenCalledWith(20);
     expect(componente.items()).toEqual([sal]);
+  });
+
+  it('el buscador del catálogo espera 300 ms, ignora menos de 2 letras y vacía las sugerencias si el catálogo falla', () => {
+    vi.useFakeTimers();
+    componente.sugerencias.set([{ id: 1, nombre: 'antigua' }]);
+
+    componente.busquedaCatalogo.setValue(' a ');
+    vi.advanceTimersByTime(300);
+    expect(ingredientes.buscar).not.toHaveBeenCalled();
+    expect(componente.sugerencias()).toEqual([]);
+
+    ingredientes.buscar.mockReturnValue(of([{ id: 30, nombre: 'setas' }]));
+    componente.busquedaCatalogo.setValue('setas');
+    vi.advanceTimersByTime(299);
+    expect(ingredientes.buscar).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(ingredientes.buscar).toHaveBeenCalledWith('setas');
+    expect(componente.sugerencias()).toEqual([{ id: 30, nombre: 'setas' }]);
+
+    ingredientes.buscar.mockReturnValue(throwError(() => new Error('caída')));
+    componente.busquedaCatalogo.setValue('caldo');
+    vi.advanceTimersByTime(300);
+    expect(componente.sugerencias()).toEqual([]);
+
+    vi.useRealTimers();
+  });
+
+  it('si falla la carga muestra el error y deja de cargar', () => {
+    despensa.listar.mockReturnValue(throwError(() => new Error('caída')));
+
+    componente.ngOnInit();
+
+    expect(componente.errorCarga()).toBe('No se pudo cargar tu despensa.');
+    expect(componente.cargando()).toBe(false);
+  });
+
+  it('abre el formulario, cancela una edición y muestra los errores al guardar y al quitar', () => {
+    componente.alternarAnadir();
+    expect(componente.mostrarAnadir()).toBe(true);
+
+    componente.empezarEdicion(arroz);
+    componente.cancelarEdicion();
+    expect(componente.editandoId()).toBeNull();
+
+    componente.empezarEdicion(arroz);
+    componente.edicionUnidad.set('');
+    componente.guardarEdicion();
+    expect(componente.errorAccion()).toBe('Indica cantidad y unidad, o deja las dos vacías.');
+    expect(despensa.actualizar).not.toHaveBeenCalled();
+
+    despensa.actualizar.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    componente.edicionUnidad.set('g');
+    componente.guardarEdicion();
+    expect(despensa.actualizar).toHaveBeenCalledWith(20, { cantidad: 250, unidad: 'g' });
+    expect(componente.errorAccion()).toBe('No se pudo guardar el cambio.');
+
+    despensa.quitar.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    componente.quitar(20);
+    expect(componente.errorAccion()).toBe('No se pudo quitar el ingrediente.');
+    expect(componente.items()).toEqual([arroz, sal]);
   });
 
   describe('¿Qué puedes cocinar?', () => {
@@ -216,5 +270,24 @@ describe('Despensa: gestionar mis ingredientes', () => {
       expect(componente.anadiendoId()).toBeNull();
       expect(componente.mensajeCompra()).toBe('');
     });
+  });
+
+  it('no envía nada sin ingrediente elegido, sin unidad o sin edición abierta, y edita vacío lo que no tiene cantidad', () => {
+    componente.anadir();
+    expect(despensa.anadir, 'sin ingrediente elegido').not.toHaveBeenCalled();
+
+    componente.elegir({ id: 30, nombre: 'setas' });
+    componente.nuevaCantidad.set('200');
+    componente.anadir();
+    expect(componente.errorAccion(), 'cantidad sin unidad').toBe('Indica cantidad y unidad, o deja las dos vacías.');
+    expect(despensa.anadir, 'cantidad sin unidad').not.toHaveBeenCalled();
+
+    componente.empezarEdicion(sal);
+    expect(componente.edicionCantidad(), 'sal sin cantidad').toBe('');
+    expect(componente.edicionUnidad(), 'sal sin unidad').toBe('');
+
+    componente.cancelarEdicion();
+    componente.guardarEdicion();
+    expect(despensa.actualizar, 'sin edición abierta').not.toHaveBeenCalled();
   });
 });

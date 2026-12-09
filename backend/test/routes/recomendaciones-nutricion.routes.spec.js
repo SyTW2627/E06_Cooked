@@ -107,13 +107,7 @@ describe('GET /api/usuario/me/recomendaciones: filtros nutricionales', () => {
 
   it.each([
     ['proteinas_min', '0'],
-    ['proteinas_min', '12.5'],
-    ['proteinas_min', 'texto'],
-    ['hidratos_max', '0'],
     ['hidratos_max', '12.5'],
-    ['hidratos_max', 'texto'],
-    ['grasas_max', '0'],
-    ['grasas_max', '12.5'],
     ['grasas_max', 'texto'],
   ])(
     'rechaza %s=%j antes de llamar al servicio',

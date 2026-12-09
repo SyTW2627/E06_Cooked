@@ -67,6 +67,26 @@ describe('listarRecetas', () => {
       limite: 8,
     });
   });
+
+  it('filtra por autor cuando se indica', async () => {
+    simulados.query
+      .mockResolvedValueOnce({ rows: [{ total: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 3 }] });
+
+    await listarRecetas({ q: '', categorias: [], autorId: 4, pagina: 1, limite: 8 });
+
+    expect(simulados.query).toHaveBeenNthCalledWith(1, expect.stringContaining('r.autor_id = $1'), [4]);
+    expect(simulados.query).toHaveBeenNthCalledWith(2, expect.any(String), [4, 8, 0]);
+
+    simulados.query
+      .mockResolvedValueOnce({ rows: [{ total: 0 }] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    await listarRecetas({ q: '', categorias: [], pagina: 1, limite: 8 });
+
+    expect(simulados.query.mock.calls[2][0], 'sin filtros').not.toContain('WHERE');
+    expect(simulados.query.mock.calls[3][1], 'sin filtros').toEqual([8, 0]);
+  });
 });
 
 describe('obtenerReceta', () => {
@@ -244,6 +264,36 @@ describe('crearReceta', () => {
     expect(client.query).toHaveBeenCalledWith('ROLLBACK');
     expect(client.release).toHaveBeenCalled();
   });
+
+  it('guarda los ingredientes nuevos con sus nutrientes y falla con INGREDIENTE_NO_EXISTE si no aparece en la base', async () => {
+    simulados.calcularIngredientesNuevos.mockResolvedValue(new Map([
+      ['leche', { kcal_100g: 64, proteinas_100g: 3.3, hidratos_100g: 4.8, azucares_100g: 5, grasas_100g: 3.6, gramos_por_unidad: 1030 }],
+      ['sal', {}],
+    ]));
+    const conSal = { ...datos, ingredientes: [...datos.ingredientes, { nombre: 'SAL' }] };
+
+    expect(await crearReceta(7, conSal)).toBe(42);
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO ingredientes'),
+      ['Leche', 64, 3.3, 4.8, 5, 3.6, 1030]
+    );
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO ingredientes'),
+      ['Sal', null, null, null, null, null, null]
+    );
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO receta_ingredientes'),
+      [42, 5, null, null]
+    );
+
+    const original = client.query.getMockImplementation();
+    client.query.mockImplementation(async (sql, valores) =>
+      /SELECT\s+id\s+FROM\s+(?:public\.)?ingredientes\b/i.test(sql) ? { rows: [] } : original(sql, valores)
+    );
+
+    await expect(crearReceta(7, datos)).rejects.toMatchObject({ codigo: 'INGREDIENTE_NO_EXISTE', ingrediente: 'leche' });
+    expect(client.query).toHaveBeenLastCalledWith('ROLLBACK');
+  });
 });
 
 describe('editarReceta', () => {
@@ -356,6 +406,53 @@ describe('editarReceta', () => {
 
     expect(client.query).toHaveBeenCalledWith('ROLLBACK');
     expect(client.release).toHaveBeenCalled();
+  });
+
+  it('conserva los pasos que ya existían, mantiene su temporizador si no llega otro y guarda los ingredientes nuevos', async () => {
+    simulados.query.mockResolvedValue({ rows: [{ autor_id: 7 }] });
+    simulados.calcularIngredientesNuevos.mockResolvedValue(new Map([['leche', { kcal_100g: 64 }], ['agua', {}]]));
+    const original = client.query.getMockImplementation();
+    client.query.mockImplementation(async (sql, valores) =>
+      sql.includes('SELECT id, numero, temporizador_segundos')
+        ? { rows: [{ id: '11', numero: 1, temporizador_segundos: 90 }, { id: '12', numero: 2, temporizador_segundos: null }] }
+        : original(sql, valores)
+    );
+
+    const resultado = await editarReceta(1, 7, {
+      ...datos,
+      pasos: [' Mezclar bien ', { id: 12, instruccion: 'Servir', temporizador_segundos: 30 }, { instruccion: 'Decorar' }],
+      ingredientes: [...datos.ingredientes, { nombre: 'agua', cantidad: 1, unidad: 'l' }, { nombre: 'sal' }],
+    });
+
+    expect(resultado).toBe('editada');
+    expect(client.query).toHaveBeenCalledWith(expect.stringContaining('UPDATE public.pasos_receta'), [1, 'Mezclar bien', 90, '11', 1]);
+    expect(client.query).toHaveBeenCalledWith(expect.stringContaining('UPDATE public.pasos_receta'), [2, 'Servir', 30, 12, 1]);
+    expect(client.query).toHaveBeenCalledWith(expect.stringMatching(/INSERT INTO (?:public\.)?pasos_receta\b/i), [1, 3, 'Decorar', null]);
+    expect(client.query).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM public.pasos_receta'), [1, ['11', 12, 54]]);
+    expect(client.query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO ingredientes'), ['Agua', null, null, null, null, null, null]);
+    expect(client.query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO receta_ingredientes'), [1, 5, null, null]);
+  });
+
+  it('falla con PASO_INVALIDO ante un paso ajeno o repetido y con INGREDIENTE_NO_EXISTE si no aparece, deshaciendo la transacción', async () => {
+    simulados.query.mockResolvedValue({ rows: [{ autor_id: 7 }] });
+    const original = client.query.getMockImplementation();
+    let ingredienteExiste = true;
+    client.query.mockImplementation(async (sql, valores) => {
+      if (sql.includes('SELECT id, numero, temporizador_segundos')) return { rows: [{ id: '11', numero: 1, temporizador_segundos: null }] };
+      if (/SELECT\s+id\s+FROM\s+(?:public\.)?ingredientes\b/i.test(sql) && !ingredienteExiste) return { rows: [] };
+      return original(sql, valores);
+    });
+
+    await expect(editarReceta(1, 7, { ...datos, pasos: [{ id: 99, instruccion: 'Ajeno' }] }))
+      .rejects.toMatchObject({ codigo: 'PASO_INVALIDO' });
+    await expect(editarReceta(1, 7, { ...datos, pasos: [{ id: 11, instruccion: 'Uno' }, { id: 11, instruccion: 'Otro' }] }))
+      .rejects.toMatchObject({ codigo: 'PASO_INVALIDO' });
+
+    ingredienteExiste = false;
+    await expect(editarReceta(1, 7, datos)).rejects.toMatchObject({ codigo: 'INGREDIENTE_NO_EXISTE', ingrediente: 'leche' });
+
+    expect(client.query.mock.calls.filter(([sql]) => sql === 'ROLLBACK')).toHaveLength(3);
+    expect(client.release).toHaveBeenCalledTimes(3);
   });
 });
 
