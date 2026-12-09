@@ -345,14 +345,13 @@ describe('contenido: términos e idf', () => {
     expect(terminosReceta(R1)).toEqual(['c:4', 'i:7', 'i:8', 'i:5']);
   });
 
-  it.each([
-    ['i:5', 0],             
-    ['c:4', Math.log(2)],   
-    ['i:2', Math.log(2)],   
-    ['i:8', Math.log(4)],   
-    ['c:5', Math.log(4)],   
-  ])('idf de %s = %f', (termino, esperado) => {
-    expect(calcularIdf(CATALOGO).get(termino)).toBeCloseTo(esperado);
+  it('el idf de cada término es ln(N/df): 0 si está en todas, ln 2 en la mitad y ln 4 en una sola', () => {
+    const idf = calcularIdf(CATALOGO);
+    expect(idf.get('i:5')).toBeCloseTo(0);
+    expect(idf.get('c:4')).toBeCloseTo(Math.log(2));
+    expect(idf.get('i:2')).toBeCloseTo(Math.log(2));
+    expect(idf.get('i:8')).toBeCloseTo(Math.log(4));
+    expect(idf.get('c:5')).toBeCloseTo(Math.log(4));
   });
 
   it('el vector de una receta tiene como peso el idf de cada término (tf = 1)', () => {
@@ -628,21 +627,14 @@ describe('recomendar combinado', () => {
     expect(segunda).toMatchObject({ recetaId: 3, motivo: 'Popular en Cooked: 5 de media en 3 reseñas' });
   });
 
-  it('el colaborativo solo suma: la receta que ningún vecino vio no queda por debajo de otra igual', () => {
+  it('el colaborativo solo suma: la receta que ningún vecino vio no queda por debajo de otra igual, y cada una lleva su motivo', () => {
     const resultado = colaborativoCombinado();
     expect(ids(resultado)).toEqual([4, 5, 6]);
     expect(resultado[0].puntuacion).toBeCloseTo(0.19, 2);
     expect(resultado[1].puntuacion).toBe(0);
     expect(resultado[2].puntuacion).toBe(0);
-  });
-
-  it.each([
-    ['contenido', () => combinado()[0], MOTIVO_CONTENIDO],
-    ['popularidad (contenido 0)', () => combinado()[1], 'Popular en Cooked: 5 de media en 3 reseñas'],
-    ['colaborativo', () => colaborativoCombinado()[0], MOTIVO_COLAB],
-    ['popularidad (ningún método personal aporta)', () => colaborativoCombinado()[1], 'Receta nueva, todavía sin reseñas'],
-  ])('en recomendar, el motivo de la receta es el de %s', (_, elemento, motivo) => {
-    expect(elemento().motivo).toBe(motivo);
+    expect(resultado[0].motivo).toBe(MOTIVO_COLAB);
+    expect(resultado[1].motivo).toBe('Receta nueva, todavía sin reseñas');
   });
 
   it('el motivo personal gana aunque la popularidad aporte más', () => {

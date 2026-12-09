@@ -111,6 +111,53 @@ describe('calcularIngredientesNuevos', () => {
       .rejects.toMatchObject({ codigo: 'INGREDIENTE_NO_EXISTE' });
   });
 
+  it('entre las coincidencias de USDA elige la de kcal mediana, aunque las kcal vengan como "Energy"', async () => {
+    const fetchSimulado = vi.fn()
+      .mockResolvedValueOnce(respuesta({ translations: [{ text: 'Apple juice' }] }))
+      .mockResolvedValueOnce(respuesta({
+        foods: [
+          { fdcId: 1, description: 'Apple, juice, canned', foodNutrients: [{ nutrientId: 1008, value: 46 }] },
+          {
+            fdcId: 2,
+            description: 'Beverages, apple juice',
+            foodNutrients: [
+              { nutrientName: 'Energy', unitName: 'KCAL', value: 50 },
+              { nutrientName: 'Protein', value: 0.1 },
+            ],
+          },
+          { fdcId: 3, description: 'Apple, juice, frozen', foodNutrients: [{ nutrientId: 1008, value: 60 }] },
+        ],
+      }))
+      .mockRejectedValueOnce(new Error('sin conexión'));
+    vi.stubGlobal('fetch', fetchSimulado);
+    pool.query.mockResolvedValueOnce({ rows: [] });
+
+    const nuevos = await calcularIngredientesNuevos([{ nombre: 'Zumo de manzana' }]);
+
+    expect(nuevos.get('zumo de manzana')).toEqual({
+      kcal_100g: 50,
+      proteinas_100g: 0.1,
+      hidratos_100g: null,
+      azucares_100g: null,
+      grasas_100g: null,
+      gramos_por_unidad: null,
+    });
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    expect(fetchSimulado.mock.calls[2][0]).toContain('/food/2?');
+  });
+
+  it('lanza INGREDIENTE_NO_EXISTE si ninguna descripción de USDA coincide con el nombre traducido', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(respuesta({ translations: [{ text: 'Apple juice' }] }))
+      .mockResolvedValueOnce(respuesta({
+        foods: [{ fdcId: 4, description: 'Candies, chocolate', foodNutrients: [{ nutrientId: 1008, value: 500 }] }],
+      })));
+    pool.query.mockResolvedValueOnce({ rows: [] });
+
+    await expect(calcularIngredientesNuevos([{ nombre: 'Zumo de manzana' }]))
+      .rejects.toMatchObject({ codigo: 'INGREDIENTE_NO_EXISTE', ingrediente: 'Zumo de manzana' });
+  });
+
   it('lanza SERVICIO_NO_DISPONIBLE si falla una API', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(respuesta({}, false)));
     pool.query.mockResolvedValueOnce({ rows: [] });

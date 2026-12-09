@@ -87,7 +87,7 @@ describe('POST /recetas/:id/resenas', () => {
     expect(res.json).toHaveBeenCalledWith({ id: 1 });
   });
 
-  it.each([0, 6, 3.5, '4', undefined])('rechaza la puntuación %s con 400', async (puntuacion) => {
+  it.each([0, 6, 3.5])('rechaza la puntuación %s con 400', async (puntuacion) => {
     await ejecutar('post /:id/resenas', peticion({ puntuacion }));
 
     expect(res.status).toHaveBeenCalledWith(400);

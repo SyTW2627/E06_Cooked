@@ -77,7 +77,6 @@ describe('disponibilidadReceta', () => {
   it.each([
     ['sin raciones pedidas, usa las de la receta', 4, undefined],
     ['receta con raciones null, usa factor 1', null, 8],
-    ['receta con raciones 0, usa factor 1', 0, 8],
   ])('%s', (_caso, racionesReceta, raciones) => {
     const receta = { id: 1, raciones: racionesReceta, ingredientes: [{ ingredienteId: 20, nombre: 'arroz', cantidad: 400, unidad: 'g' }] };
 

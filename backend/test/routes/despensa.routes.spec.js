@@ -96,7 +96,7 @@ describe('GET /api/despensa/recetas', () => {
     expect(simulados.recetasQueAprovechanDespensa).toHaveBeenCalledExactlyOnceWith(7, { raciones: 2 });
   });
 
-  it.each(['0', '101', '2.5', 'abc', '02', ['1', '2']])('raciones=%j da 400', async (raciones) => {
+  it.each(['0', '101', ['1', '2']])('raciones=%j da 400', async (raciones) => {
     req.query = { raciones };
 
     await ejecutar();

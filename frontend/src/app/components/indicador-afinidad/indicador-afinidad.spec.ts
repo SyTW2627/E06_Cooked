@@ -93,9 +93,7 @@ describe('IndicadorAfinidad', () => {
 
     it.each([
       [50, true],
-      [72, true],
       [49, false],
-      [15, false],
     ])('con afinidad %i el motivo personal se muestra: %s', (valor, visible) => {
       const html = pintar(calculada(valor));
 

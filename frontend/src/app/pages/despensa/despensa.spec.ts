@@ -102,6 +102,66 @@ describe('Despensa: gestionar mis ingredientes', () => {
     expect(componente.items()).toEqual([sal]);
   });
 
+  it('el buscador del catálogo espera 300 ms, ignora menos de 2 letras y vacía las sugerencias si el catálogo falla', () => {
+    vi.useFakeTimers();
+    componente.sugerencias.set([{ id: 1, nombre: 'antigua' }]);
+
+    componente.busquedaCatalogo.setValue(' a ');
+    vi.advanceTimersByTime(300);
+    expect(ingredientes.buscar).not.toHaveBeenCalled();
+    expect(componente.sugerencias()).toEqual([]);
+
+    ingredientes.buscar.mockReturnValue(of([{ id: 30, nombre: 'setas' }]));
+    componente.busquedaCatalogo.setValue('setas');
+    vi.advanceTimersByTime(299);
+    expect(ingredientes.buscar).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(ingredientes.buscar).toHaveBeenCalledWith('setas');
+    expect(componente.sugerencias()).toEqual([{ id: 30, nombre: 'setas' }]);
+
+    ingredientes.buscar.mockReturnValue(throwError(() => new Error('caída')));
+    componente.busquedaCatalogo.setValue('caldo');
+    vi.advanceTimersByTime(300);
+    expect(componente.sugerencias()).toEqual([]);
+
+    vi.useRealTimers();
+  });
+
+  it('si falla la carga muestra el error y deja de cargar', () => {
+    despensa.listar.mockReturnValue(throwError(() => new Error('caída')));
+
+    componente.ngOnInit();
+
+    expect(componente.errorCarga()).toBe('No se pudo cargar tu despensa.');
+    expect(componente.cargando()).toBe(false);
+  });
+
+  it('abre el formulario, cancela una edición y muestra los errores al guardar y al quitar', () => {
+    componente.alternarAnadir();
+    expect(componente.mostrarAnadir()).toBe(true);
+
+    componente.empezarEdicion(arroz);
+    componente.cancelarEdicion();
+    expect(componente.editandoId()).toBeNull();
+
+    componente.empezarEdicion(arroz);
+    componente.edicionUnidad.set('');
+    componente.guardarEdicion();
+    expect(componente.errorAccion()).toBe('Indica cantidad y unidad, o deja las dos vacías.');
+    expect(despensa.actualizar).not.toHaveBeenCalled();
+
+    despensa.actualizar.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    componente.edicionUnidad.set('g');
+    componente.guardarEdicion();
+    expect(despensa.actualizar).toHaveBeenCalledWith(20, { cantidad: 250, unidad: 'g' });
+    expect(componente.errorAccion()).toBe('No se pudo guardar el cambio.');
+
+    despensa.quitar.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    componente.quitar(20);
+    expect(componente.errorAccion()).toBe('No se pudo quitar el ingrediente.');
+    expect(componente.items()).toEqual([arroz, sal]);
+  });
+
   describe('¿Qué puedes cocinar?', () => {
     const falta = (nombre: string) => ({ ingredienteId: 1, nombre, cantidad: 1, unidad: 'ud' });
     const tortilla = { id: 1, titulo: 'Tortilla', tieneTodo: true, faltan: [] };
