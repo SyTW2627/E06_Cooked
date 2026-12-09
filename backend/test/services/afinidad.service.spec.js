@@ -49,14 +49,6 @@ describe('obtenerAfinidad', () => {
     expect(await obtenerAfinidad(7, 99)).toBeNull();
   });
 
-  it('pide las preferencias del usuario de la sesión', async () => {
-    prepararDatos([fila(1)]);
-
-    await obtenerAfinidad(7, 1);
-
-    expect(simulados.preferencias).toHaveBeenCalledWith(7);
-  });
-
   it('una receta del usuario devuelve el estado propia', async () => {
     prepararDatos([fila(1, { autor_id: 7 })]);
 
@@ -75,18 +67,14 @@ describe('obtenerAfinidad', () => {
     expect(await obtenerAfinidad(7, 1)).toEqual({ estado: 'excluida' });
   });
 
-  it('sin historial ni favoritas calcula la afinidad pero no es personalizada', async () => {
+  it('sin historial ni favoritas pide las preferencias, no es personalizada y el desglose solo tiene popularidad', async () => {
     prepararDatos([fila(1), fila(2, { valoracion_media: 2 })]);
 
-    expect(await obtenerAfinidad(7, 1)).toMatchObject({ estado: 'calculada', personalizada: false });
-  });
+    const resultado = await obtenerAfinidad(7, 1);
 
-  it('incluye el desglose por método: sin historial solo hay popularidad', async () => {
-    prepararDatos([fila(1), fila(2, { valoracion_media: 2 })]);
-
-    const { desglose } = await obtenerAfinidad(7, 1);
-
-    expect(desglose).toEqual({
+    expect(simulados.preferencias).toHaveBeenCalledWith(7);
+    expect(resultado).toMatchObject({ estado: 'calculada', personalizada: false });
+    expect(resultado.desglose).toEqual({
       contenido: null,
       popularidad: { puntuacion: expect.any(Number), peso: 0.3 },
       colaborativo: null,

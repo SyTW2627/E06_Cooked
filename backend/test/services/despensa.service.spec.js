@@ -97,7 +97,7 @@ describe('anadirALaCompra', () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
-  it('en una transacción crea el menú si no existe y añade cada línea; devuelve cuántas', async () => {
+  it('en una transacción crea el menú si no existe y añade cada línea, sumando y desmarcando si ya estaba; devuelve cuántas', async () => {
     const anadidos = await anadirALaCompra(7, '2026-11-30', faltan);
 
     expect(anadidos).toBe(2);
@@ -109,11 +109,6 @@ describe('anadirALaCompra', () => {
     expect(cliente.query.mock.calls[4][1]).toEqual([9, 30, 1.5, 'ud']);
     expect(consultas().at(-1)).toBe('COMMIT');
     expect(cliente.release).toHaveBeenCalledOnce();
-  });
-
-  it('si el ingrediente ya está con la misma unidad, suma la cantidad y lo desmarca como comprado', async () => {
-    await anadirALaCompra(7, '2026-11-30', faltan.slice(0, 1));
-
     expect(consultas()[3]).toMatch(
       /ON CONFLICT \(menu_id, ingrediente_id, unidad\) DO UPDATE SET cantidad = lista_compra\.cantidad \+ EXCLUDED\.cantidad, comprado = FALSE/
     );

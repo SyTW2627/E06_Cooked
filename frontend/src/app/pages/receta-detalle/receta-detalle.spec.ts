@@ -47,12 +47,15 @@ describe('RecetaDetalle', () => {
 
   afterEach(() => localStorage.removeItem('token'));
 
-  it('carga la receta de la ruta y deja de mostrar el estado de carga', () => {
+  it('carga la receta de la ruta, deja de mostrar el estado de carga y muestra "–" en los nutrientes sin calcular', () => {
     const componente = crearComponente();
+    const [kcal, proteinas] = componente.nutrientes(receta);
 
     expect(recetas.obtener).toHaveBeenCalledWith(5);
     expect(componente.receta()).toEqual(receta);
     expect(componente.cargando()).toBe(false);
+    expect(kcal).toEqual({ etiqueta: 'kcal', texto: '~250' });
+    expect(proteinas.texto).toBe('–');
   });
 
   it.each([
@@ -85,13 +88,6 @@ describe('RecetaDetalle', () => {
     componente.cambiarRaciones(receta, -10);
     expect(componente.raciones(receta)).toBe(1);
     expect(componente.cantidad({ cantidad: null } as IngredienteReceta, receta)).toBe('');
-  });
-
-  it('muestra "–" en los nutrientes que no se han podido calcular', () => {
-    const [kcal, proteinas] = crearComponente().nutrientes(receta);
-
-    expect(kcal).toEqual({ etiqueta: 'kcal', texto: '~250' });
-    expect(proteinas.texto).toBe('–');
   });
 
   it('marca la receta como guardada si ya está en la biblioteca del usuario', () => {
@@ -202,17 +198,12 @@ describe('RecetaDetalle', () => {
       expect(componente.estadoIngrediente(arroz)).toBe('no');
     });
 
-    it('si no falta nada muestra "Tienes todo"', () => {
-      localStorage.setItem('token', 'token-de-prueba');
-      biblioteca.listar.mockReturnValue(of({ recetas: [] }));
-
-      expect(crearComponente().textoFaltan()).toBe('Tienes todo');
-    });
-
-    it('al cambiar las raciones vuelve a pedirla con el nuevo número', () => {
+    it('si no falta nada muestra "Tienes todo" y al cambiar las raciones vuelve a pedirla con el nuevo número', () => {
       localStorage.setItem('token', 'token-de-prueba');
       biblioteca.listar.mockReturnValue(of({ recetas: [] }));
       const componente = crearComponente();
+
+      expect(componente.textoFaltan()).toBe('Tienes todo');
 
       componente.cambiarRaciones(receta, 2);
 

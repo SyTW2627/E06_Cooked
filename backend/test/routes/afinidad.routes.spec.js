@@ -40,18 +40,7 @@ describe('GET /recetas/:id/afinidad', () => {
     expect(handlers()[0]).toBe(simulados.requerirAutenticacion);
   });
 
-  it('devuelve la afinidad del usuario de la sesión', async () => {
-    const afinidad = { estado: 'calculada', afinidad: 72, motivo: 'Popular', personalizada: true };
-    simulados.obtenerAfinidad.mockResolvedValue(afinidad);
-
-    await ejecutar(peticion('5'));
-
-    expect(simulados.obtenerAfinidad).toHaveBeenCalledWith(7, 5);
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ afinidad });
-  });
-
-  it('devuelve el desglose por método en el cuerpo', async () => {
+  it('devuelve la afinidad del usuario de la sesión con el desglose por método', async () => {
     const afinidad = {
       estado: 'calculada',
       afinidad: 41,
@@ -67,6 +56,8 @@ describe('GET /recetas/:id/afinidad', () => {
 
     await ejecutar(peticion('5'));
 
+    expect(simulados.obtenerAfinidad).toHaveBeenCalledWith(7, 5);
+    expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ afinidad });
     expect(res.json.mock.calls[0][0].afinidad.desglose.colaborativo).toBeNull();
   });

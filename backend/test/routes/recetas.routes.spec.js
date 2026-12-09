@@ -143,31 +143,29 @@ describe('POST /recetas', () => {
     await expect(ejecutar('post /', peticion())).rejects.toBe(error);
   });
 
-  it('responde 400 con el nombre del ingrediente si no existe', async () => {
-    simulados.crearReceta.mockRejectedValue({ codigo: 'INGREDIENTE_NO_EXISTE', ingrediente: 'Xyzzy' });
+  it.each([
+    ['INGREDIENTE_NO_EXISTE', 400, 'Xyzzy'],
+    ['SERVICIO_NO_DISPONIBLE', 503, 'Inténtalo de nuevo'],
+  ])('traduce el error %s a %i con su mensaje', async (codigo, estado, mensaje) => {
+    simulados.crearReceta.mockRejectedValue({ codigo, ingrediente: 'Xyzzy' });
 
     await ejecutar('post /', peticion());
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('Xyzzy') });
-  });
-
-  it('responde 503 si los servicios de ingredientes no están disponibles', async () => {
-    simulados.crearReceta.mockRejectedValue({ codigo: 'SERVICIO_NO_DISPONIBLE' });
-
-    await ejecutar('post /', peticion());
-
-    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.status).toHaveBeenCalledWith(estado);
+    expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining(mensaje) });
   });
 });
 
 describe('PUT /recetas/:id', () => {
   const peticion = (body = receta) => ({ params: { id: '9' }, usuario: { id: 7 }, body });
 
-  it('responde 400 si el id no es válido', async () => {
+  it('responde 400 si el id o el cuerpo no son válidos, sin editar nada', async () => {
     await ejecutar('put /:id', { ...peticion(), params: { id: 'abc' } });
+    await ejecutar('put /:id', peticion({ ...receta, pasos: [] }));
 
-    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.status).toHaveBeenNthCalledWith(1, 400);
+    expect(res.status).toHaveBeenNthCalledWith(2, 400);
+    expect(simulados.editarReceta).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -195,13 +193,6 @@ describe('PUT /recetas/:id', () => {
 
     expect(simulados.editarReceta).toHaveBeenCalledWith(9, 7, expect.objectContaining({ titulo: 'Tortilla' }));
     expect(res.json).toHaveBeenCalledWith({ id: 9 });
-  });
-
-  it('responde 400 si el cuerpo no es válido', async () => {
-    await ejecutar('put /:id', peticion({ ...receta, pasos: [] }));
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.editarReceta).not.toHaveBeenCalled();
   });
 
   it.each([

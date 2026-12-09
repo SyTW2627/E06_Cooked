@@ -65,11 +65,19 @@ async function ejecutar(clave = 'get /recetas') {
   await simulados.rutas.get(clave).at(-1)(req, res, next);
 }
 
-describe('GET /api/despensa/recetas', () => {
-  it('está protegida con el middleware de autenticación', () => {
-    expect(simulados.rutas.get('get /recetas')).toEqual([simulados.requerirAutenticacion, expect.any(Function)]);
-  });
+it.each([
+  'get /recetas',
+  'get /',
+  'post /',
+  'patch /:ingredienteId',
+  'delete /:ingredienteId',
+  'get /recetas/:id',
+  'post /recetas/:id/compra',
+])('%s está protegida con el middleware de autenticación', (clave) => {
+  expect(simulados.rutas.get(clave)).toEqual([simulados.requerirAutenticacion, expect.any(Function)]);
+});
 
+describe('GET /api/despensa/recetas', () => {
   it('sin raciones: el servicio recibe el id del usuario como número y raciones undefined', async () => {
     simulados.recetasQueAprovechanDespensa.mockResolvedValue([{ id: 2 }]);
 
@@ -112,13 +120,6 @@ describe('GET /api/despensa/recetas', () => {
 const arroz = { ingredienteId: 20, nombre: 'arroz', cantidad: 250, unidad: 'g' };
 
 describe('CRUD de /api/despensa', () => {
-  it.each(['get /', 'post /', 'patch /:ingredienteId', 'delete /:ingredienteId'])(
-    '%s está protegida con el middleware de autenticación',
-    (clave) => {
-      expect(simulados.rutas.get(clave)).toEqual([simulados.requerirAutenticacion, expect.any(Function)]);
-    }
-  );
-
   it('GET / devuelve mi despensa; el servicio recibe el id del usuario como número', async () => {
     simulados.listarDespensa.mockResolvedValue([arroz]);
 
@@ -251,10 +252,6 @@ describe('GET /api/despensa/recetas/:id', () => {
     simulados.calcularDisponibilidad.mockResolvedValue([disponibilidad]);
   });
 
-  it('está protegida con el middleware de autenticación', () => {
-    expect(simulados.rutas.get(clave)).toEqual([simulados.requerirAutenticacion, expect.any(Function)]);
-  });
-
   it('sin raciones: devuelve la disponibilidad; usuario y receta llegan como números', async () => {
     await ejecutar(clave);
 
@@ -315,10 +312,6 @@ describe('POST /api/despensa/recetas/:id/compra', () => {
     simulados.validarFechaInicio.mockReturnValue(true);
     simulados.calcularDisponibilidad.mockResolvedValue([{ recetaId: 5, tieneTodo: false, tiene: [], faltan }]);
     simulados.anadirALaCompra.mockResolvedValue(1);
-  });
-
-  it('está protegida con el middleware de autenticación', () => {
-    expect(simulados.rutas.get(clave)).toEqual([simulados.requerirAutenticacion, expect.any(Function)]);
   });
 
   it('recalcula lo que falta en el servidor y lo añade a la lista de esa semana', async () => {

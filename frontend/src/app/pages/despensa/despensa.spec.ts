@@ -38,23 +38,17 @@ describe('Despensa: gestionar mis ingredientes', () => {
     componente.ngOnInit();
   });
 
-  it('carga mi despensa al iniciar y muestra "250 g" o "Sin cantidad"', () => {
+  it('carga mi despensa al iniciar, muestra "250 g" o "Sin cantidad", filtra solo mi despensa y no sugiere lo que ya tengo', () => {
     expect(componente.items()).toEqual([arroz, sal]);
     expect(componente.cargando()).toBe(false);
     expect(componente.textoCantidad(arroz)).toBe('250 g');
     expect(componente.textoCantidad(sal)).toBe('Sin cantidad');
-  });
 
-  it('el buscador filtra solo mi despensa, sin consultar el catálogo', () => {
     componente.filtro.set('ARR');
+    componente.sugerencias.set([{ id: 20, nombre: 'arroz' }, { id: 30, nombre: 'setas' }]);
 
     expect(componente.itemsFiltrados()).toEqual([arroz]);
     expect(ingredientes.buscar).not.toHaveBeenCalled();
-  });
-
-  it('las sugerencias del catálogo no incluyen lo que ya tengo', () => {
-    componente.sugerencias.set([{ id: 20, nombre: 'arroz' }, { id: 30, nombre: 'setas' }]);
-
     expect(componente.sugerenciasFiltradas()).toEqual([{ id: 30, nombre: 'setas' }]);
   });
 

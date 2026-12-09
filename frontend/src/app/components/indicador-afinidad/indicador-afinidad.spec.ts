@@ -48,12 +48,6 @@ describe('IndicadorAfinidad', () => {
   }
 
   describe('carga', () => {
-    it('con sesión pide la afinidad de la receta', () => {
-      pintar(calculada(72));
-
-      expect(afinidadService.obtener).toHaveBeenCalledWith(5);
-    });
-
     it('sin sesión no pide nada ni muestra nada', () => {
       auth.sesionActiva.mockReturnValue(false);
 
@@ -83,9 +77,10 @@ describe('IndicadorAfinidad', () => {
   });
 
   describe('anillo', () => {
-    it('muestra el porcentaje, "Estimación para ti" y el aria-label de no comparar', () => {
+    it('con sesión pide la afinidad de la receta y muestra el porcentaje, "Estimación para ti" y el aria-label de no comparar', () => {
       const html = pintar(calculada(72));
 
+      expect(afinidadService.obtener).toHaveBeenCalledWith(5);
       expect(html.textContent).toContain('72 %');
       expect(html.textContent).toContain('de afinidad');
       expect(html.textContent).toContain('Estimación para ti');
@@ -141,18 +136,14 @@ describe('IndicadorAfinidad', () => {
       return html;
     }
 
-    it('está cerrado por defecto, con aria-expanded="false" y sin filas', () => {
-      const html = pintar(calculada(72));
+    it('está cerrado por defecto, se abre y se cierra con el botón, y aria-controls apunta al desglose', () => {
+      afinidadService.obtener.mockReturnValue(of(calculada(72)));
+      const fixture = crear();
+      const html = fixture.nativeElement as HTMLElement;
 
       expect(boton(html).textContent?.trim()).toBe('Ver cómo se calcula');
       expect(boton(html).getAttribute('aria-expanded')).toBe('false');
       expect(html.querySelector('.desglose')).toBeNull();
-    });
-
-    it('se abre y se cierra con el botón, y aria-controls apunta al desglose', () => {
-      afinidadService.obtener.mockReturnValue(of(calculada(72)));
-      const fixture = crear();
-      const html = fixture.nativeElement as HTMLElement;
 
       boton(html).click();
       fixture.detectChanges();

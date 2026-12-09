@@ -15,16 +15,11 @@ const manzana = { nombre: 'Manzana', cantidad: 150, unidad: 'g', kcal_100g: 59, 
 const huevos = { nombre: 'Huevos', cantidad: 2, unidad: 'ud', kcal_100g: 143, gramos_por_unidad: null };
 
 describe('calcularNutricion', () => {
-  it('suma las kcal de los ingredientes y las divide entre las raciones', () => {
+  it('suma las kcal de los ingredientes, las divide entre las raciones e ignora los nutrientes null', () => {
     const r = calcularNutricion([leche, manzana], 2);
 
     expect(r.total.kcal).toBe(217);
     expect(r.por_racion.kcal).toBe(108);
-  });
-
-  it('ignora los nutrientes null al sumar', () => {
-    const r = calcularNutricion([leche, manzana], 1);
-
     expect(r.total.azucares_g).toBe(15.8);
   });
 

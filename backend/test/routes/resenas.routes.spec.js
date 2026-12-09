@@ -94,18 +94,14 @@ describe('POST /recetas/:id/resenas', () => {
     expect(simulados.guardarResena).not.toHaveBeenCalled();
   });
 
-  it('rechaza un id inválido o un comentario que no es texto con 400', async () => {
+  it('rechaza un id inválido, un comentario que no es texto o de más de 1000 caracteres con 400', async () => {
     await ejecutar('post /:id/resenas', { ...peticion({ puntuacion: 4 }), params: { id: 'abc' } });
     await ejecutar('post /:id/resenas', peticion({ puntuacion: 4, comentario: 123 }));
-
-    expect(res.status).toHaveBeenCalledTimes(2);
-    expect(simulados.guardarResena).not.toHaveBeenCalled();
-  });
-
-  it('rechaza un comentario de más de 1000 caracteres con 400', async () => {
     await ejecutar('post /:id/resenas', peticion({ puntuacion: 4, comentario: 'a'.repeat(1001) }));
 
+    expect(res.status).toHaveBeenCalledTimes(3);
     expect(res.status).toHaveBeenCalledWith(400);
+    expect(simulados.guardarResena).not.toHaveBeenCalled();
   });
 
   it.each([

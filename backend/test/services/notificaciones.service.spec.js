@@ -17,7 +17,7 @@ beforeEach(() => {
 const sqlDe = (llamada) => query.mock.calls[llamada][0];
 
 describe('listarNotificaciones', () => {
-  it('devuelve las filas de la consulta para el usuario, con las 20 últimas por defecto', async () => {
+  it('devuelve las filas de la consulta para el usuario, las 20 últimas por defecto y de la más reciente a la más antigua', async () => {
     const fila = { tipo: 'resena', id: 3, receta_id: 5, receta_titulo: 'Gazpacho', leida: false };
     query.mockResolvedValue({ rows: [fila] });
 
@@ -26,6 +26,7 @@ describe('listarNotificaciones', () => {
     expect(LIMITE_NOTIFICACIONES).toBe(20);
     expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), [7, 20]);
     expect(notificaciones).toEqual([fila]);
+    expect(sqlDe(0)).toContain('ORDER BY av.fecha DESC');
   });
 
   it('respeta el límite indicado', async () => {
@@ -34,14 +35,6 @@ describe('listarNotificaciones', () => {
     await listarNotificaciones(7, 5);
 
     expect(query).toHaveBeenCalledWith(expect.any(String), [7, 5]);
-  });
-
-  it('ordena de la más reciente a la más antigua', async () => {
-    query.mockResolvedValue({ rows: [] });
-
-    await listarNotificaciones(7);
-
-    expect(sqlDe(0)).toContain('ORDER BY av.fecha DESC');
   });
 });
 
@@ -69,25 +62,16 @@ describe('listado y contador', () => {
     expect(sqlDe(1).startsWith(comun)).toBe(true);
   });
 
-  it('sin fila en notificaciones_vistas toma como referencia la fecha de alta del usuario', async () => {
+  it('sin fila en notificaciones_vistas usa la fecha de alta y aplica los filtros de cada tipo de aviso', async () => {
     query.mockResolvedValue({ rows: [] });
 
     await listarNotificaciones(7);
 
     expect(sqlDe(0)).toContain('COALESCE(v.vistas_en, u.creado_en)');
-  });
-
-  it.each([
-    ['reseñas solo de mis recetas y nunca las mías', 're.usuario_id <> $1'],
-    ['reseñas de recetas con autor (autor_id NULL queda fuera)', 'r.autor_id IS NOT NULL'],
-    ['solo solicitudes pendientes que he recibido', "a.estado = 'pendiente'"],
-    ['recetas compartidas conmigo', 'rc.receptor_id = $1'],
-  ])('filtra %s', async (_caso, fragmento) => {
-    query.mockResolvedValue({ rows: [] });
-
-    await listarNotificaciones(7);
-
-    expect(sqlDe(0)).toContain(fragmento);
+    expect(sqlDe(0)).toContain('re.usuario_id <> $1');
+    expect(sqlDe(0)).toContain('r.autor_id IS NOT NULL');
+    expect(sqlDe(0)).toContain("a.estado = 'pendiente'");
+    expect(sqlDe(0)).toContain('rc.receptor_id = $1');
   });
 });
 

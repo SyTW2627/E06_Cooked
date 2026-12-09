@@ -41,11 +41,18 @@ function ids(resultado) {
   return resultado.map(r => r.recetaId);
 }
 
-describe('puntuacionPopularidad', () => {
-  it('usa un mínimo de 3 votos', () => {
+describe('constantes acordadas', () => {
+  it('mínimo de 3 votos, bonus de 0.5, 2 recetas en común y 5 vecinos, pesos 0,5/0,3/0,2 y umbral de 0,1', () => {
     expect(MINIMO_VOTOS).toBe(3);
+    expect(BONUS_CATEGORIA_FAVORITA).toBe(0.5);
+    expect(MINIMO_EN_COMUN).toBe(2);
+    expect(K_VECINOS).toBe(5);
+    expect(PESOS).toEqual({ contenido: 0.5, popularidad: 0.3, colaborativo: 0.2 });
+    expect(UMBRAL_MOTIVO_PERSONAL).toBe(0.1);
   });
+});
 
+describe('puntuacionPopularidad', () => {
   it.each([
     [0, 0, 3, 4, 4],
     [3, 5, 3, 4, 4.5],
@@ -286,10 +293,6 @@ describe('recomendar sin historial: categorías favoritas', () => {
     receta(2, { valoracion_media: 4, num_resenas: 5, categorias: [2, 7] }),
   ];
 
-  it('usa un bonus de 0.5', () => {
-    expect(BONUS_CATEGORIA_FAVORITA).toBe(0.5);
-  });
-
   it('suma el bonus si la receta tiene alguna categoría favorita', () => {
     const resultado = recomendar({
       usuarioId: USUARIO,
@@ -407,13 +410,16 @@ describe('contenido: perfil del usuario', () => {
 });
 
 describe('contenido: puntuacionesContenido', () => {
-  it('con 5 a Pasta al pesto, Pasta con setas queda por delante del risotto y la ensalada', () => {
+  it('con 5 a Pasta al pesto, Pasta con setas queda por delante del risotto y la ensalada, que quedan a 0 sin motivo', () => {
     const puntuaciones = puntuacionesContenido({
       usuarioId: USUARIO, recetas: CATALOGO, resenas: [resena(1, 5)],
     });
     expect(puntuaciones.get(2).puntuacion).toBeCloseTo(0.471, 3);
     expect(puntuaciones.get(3).puntuacion).toBe(0);
     expect(puntuaciones.get(4).puntuacion).toBe(0);
+    expect(puntuaciones.get(3)).toEqual({ puntuacion: 0, motivo: null });
+    expect(puntuaciones.get(4)).toEqual({ puntuacion: 0, motivo: null });
+    expect(puntuaciones.get(2).motivo).toBe('Se parece a «Pasta al pesto», que valoraste con 5');
   });
 
   it.each([
@@ -484,15 +490,6 @@ describe('contenido: puntuacionesContenido', () => {
   ])('devuelve null si el perfil tiene norma 0: %s', (_, recetas, resenas) => {
     expect(puntuacionesContenido({ usuarioId: USUARIO, recetas, resenas })).toBeNull();
   });
-
-  it('el motivo es null cuando la puntuación es 0', () => {
-    const puntuaciones = puntuacionesContenido({
-      usuarioId: USUARIO, recetas: CATALOGO, resenas: [resena(1, 5)],
-    });
-    expect(puntuaciones.get(3)).toEqual({ puntuacion: 0, motivo: null });
-    expect(puntuaciones.get(4)).toEqual({ puntuacion: 0, motivo: null });
-    expect(puntuaciones.get(2).motivo).toBe('Se parece a «Pasta al pesto», que valoraste con 5');
-  });
 });
 
 const CATALOGO_COLAB = [1, 2, 3, 4, 5, 6].map(id => receta(id));
@@ -516,11 +513,6 @@ function colaborativo(resenas) {
 
 describe('colaborativo: similitud entre usuarios', () => {
   const u = new Map([[1, 2], [2, 1], [3, -2]]);
-
-  it('usa un mínimo de 2 recetas en común y 5 vecinos', () => {
-    expect(MINIMO_EN_COMUN).toBe(2);
-    expect(K_VECINOS).toBe(5);
-  });
 
   it('ejemplo del plan: U y V ≈ 0,889', () => {
     expect(similitudUsuarios(u, new Map([[1, 2], [2, 2], [3, -1], [4, 2]]))).toBeCloseTo(8 / 9);
@@ -624,21 +616,14 @@ function colaborativoCombinado() {
 }
 
 describe('recomendar combinado', () => {
-  it('usa los pesos contenido 0,5, popularidad 0,3 y colaborativo 0,2', () => {
-    expect(PESOS).toEqual({ contenido: 0.5, popularidad: 0.3, colaborativo: 0.2 });
-  });
-
-  it('combina contenido y popularidad', () => {
+  it('combina contenido y popularidad: una receta parecida a lo que le gustó supera a otra más popular', () => {
     const resultado = combinado();
+    const [primera, segunda] = resultado;
     expect(ids(resultado)).toEqual([2, 3, 4]);
     expect(resultado[0].puntuacion).toBeCloseTo(0.56, 2);
     expect(resultado[0].afinidad).toBe(56);
     expect(resultado[1].puntuacion).toBeCloseTo(0.34, 2);
     expect(resultado[2].puntuacion).toBeCloseTo(0.3, 2);
-  });
-
-  it('una receta parecida a lo que le gustó supera a otra más popular', () => {
-    const [primera, segunda] = combinado();
     expect(primera).toMatchObject({ recetaId: 2, motivo: MOTIVO_CONTENIDO });
     expect(segunda).toMatchObject({ recetaId: 3, motivo: 'Popular en Cooked: 5 de media en 3 reseñas' });
   });
@@ -671,10 +656,6 @@ describe('elegirMotivo', () => {
   const POP = { puntuacion: 1, motivo: 'popularidad' };
   const cont = puntuacion => ({ puntuacion, motivo: 'Se parece a «Pasta al pesto», que valoraste con 5' });
   const colab = puntuacion => ({ puntuacion, motivo: MOTIVO_COLAB });
-
-  it('usa un umbral de 0,1 para los motivos personales', () => {
-    expect(UMBRAL_MOTIVO_PERSONAL).toBe(0.1);
-  });
 
   it.each([
     ['contenido llega al umbral aunque popularidad aporte más', cont(0.3), null, 'Se parece'],
@@ -772,7 +753,7 @@ describe('afinidadReceta', () => {
     expect(afinidadReceta({ ...datos({ preferencias }), recetaId: 2 })).toEqual({ estado: 'excluida' });
   });
 
-  it.each([2, 3, 4])('la receta %i tiene la misma afinidad y motivo que en recomendar', (recetaId) => {
+  it.each([2, 3, 4])('la receta %i tiene la misma afinidad y motivo que en recomendar, y el desglose de desglosarRecomendaciones de 0 a 100', (recetaId) => {
     const enRecomendar = combinado().find(r => r.recetaId === recetaId);
 
     expect(afinidadReceta({ ...datos(), recetaId })).toMatchObject({
@@ -781,9 +762,7 @@ describe('afinidadReceta', () => {
       motivo: enRecomendar.motivo,
       personalizada: true,
     });
-  });
 
-  it.each([2, 3, 4])('el desglose de la receta %i es el de desglosarRecomendaciones, de 0 a 100', (recetaId) => {
     const { metodos } = desglosarRecomendaciones(datos()).find(e => e.receta.id === recetaId);
 
     expect(afinidadReceta({ ...datos(), recetaId }).desglose).toEqual({
@@ -802,34 +781,26 @@ describe('afinidadReceta', () => {
     expect(Math.abs(media - afinidad)).toBeLessThanOrEqual(1); // solo difiere por el redondeo
   });
 
-  it('sin reseñas positivas ni vecinos, contenido y colaborativo son null en el desglose', () => {
-    const { desglose } = afinidadReceta({ ...datos({ resenas: [] }), recetaId: 3 });
+  it('sin reseñas, sin vecinos y sin categorías favoritas no es personalizada y contenido y colaborativo son null en el desglose', () => {
+    const afinidad = afinidadReceta({ ...datos({ resenas: [] }), recetaId: 3 });
+    const { desglose } = afinidad;
 
     expect(desglose.contenido).toBeNull();
     expect(desglose.colaborativo).toBeNull();
     expect(desglose.popularidad.peso).toBe(PESOS.popularidad);
+    expect(afinidad).toMatchObject({ estado: 'calculada', personalizada: false });
   });
 
-  it('con solo el colaborativo, el desglose tiene colaborativo y no contenido', () => {
+  it('con solo el colaborativo, el desglose tiene colaborativo y no contenido, es personalizada y coincide con recomendar', () => {
     const resenas = [...DE_U, ...DE_V, ...DE_W, ...DE_X, ...DE_Y];
-    const { desglose } = afinidadReceta({ usuarioId: USUARIO, recetas: CATALOGO_COLAB, resenas, recetaId: 4 });
+    const enRecomendar = colaborativoCombinado().find(r => r.recetaId === 4);
+    const afinidad = afinidadReceta({ usuarioId: USUARIO, recetas: CATALOGO_COLAB, resenas, recetaId: 4 });
+    const { desglose } = afinidad;
 
     expect(desglose.contenido).toBeNull();
     expect(desglose.colaborativo).toEqual({ puntuacion: expect.any(Number), peso: PESOS.colaborativo });
     expect(desglose.colaborativo.puntuacion).toBeGreaterThan(0);
-  });
-
-  it('con solo el colaborativo también es personalizada y coincide con recomendar', () => {
-    const resenas = [...DE_U, ...DE_V, ...DE_W, ...DE_X, ...DE_Y];
-    const enRecomendar = colaborativoCombinado().find(r => r.recetaId === 4);
-
-    expect(afinidadReceta({ usuarioId: USUARIO, recetas: CATALOGO_COLAB, resenas, recetaId: 4 }))
-      .toMatchObject({ estado: 'calculada', afinidad: enRecomendar.afinidad, personalizada: true });
-  });
-
-  it('sin reseñas, sin vecinos y sin categorías favoritas no es personalizada', () => {
-    expect(afinidadReceta({ ...datos({ resenas: [] }), recetaId: 3 }))
-      .toMatchObject({ estado: 'calculada', personalizada: false });
+    expect(afinidad).toMatchObject({ estado: 'calculada', afinidad: enRecomendar.afinidad, personalizada: true });
   });
 
   it('con categorías favoritas es personalizada aunque no tenga reseñas', () => {
