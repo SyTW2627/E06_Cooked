@@ -13,6 +13,20 @@ import {
     duracionTokenSegundos
 } from '../services/tokens.service.js';
 
+function esCorreoValido(correo) {
+    if (correo.length > 255 || /\s/.test(correo)) {
+        return false;
+    }
+
+    const arroba = correo.indexOf('@');
+    if (arroba < 1 || arroba !== correo.lastIndexOf('@')) {
+        return false;
+    }
+
+    const punto = correo.indexOf('.', arroba + 2);
+    return punto !== -1 && punto < correo.length - 1;
+}
+
 router.post('/register', async (req, res, next) => {
     const datos = req.body ?? {};
     const {
@@ -33,10 +47,7 @@ router.post('/register', async (req, res, next) => {
     const nombreUsuarioNormalizado = nombre_usuario.trim().toLowerCase();
     const nombreVisibleNormalizado = nombre_visible.trim();
 
-    if(
-    correoNormalizado.length > 255 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoNormalizado)
-    ) {
+    if (!esCorreoValido(correoNormalizado)) {
         return res.status(400).json({
             error: 'Introduce un correo válido.'
         });
@@ -121,10 +132,7 @@ router.post('/login', async (req, res, next) => {
 
     const correoNormalizado = correo.trim().toLowerCase();
 
-    if (
-        correoNormalizado.length > 255 ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoNormalizado)
-    ) {
+    if (!esCorreoValido(correoNormalizado)) {
         return res.status(400).json({
             error: 'Introduce un correo válido.'
         });
