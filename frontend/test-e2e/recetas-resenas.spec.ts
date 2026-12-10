@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { crearUsuario, crearReceta, borrarReceta } from './usuarios-e2e';
 
 const BASE = 'http://localhost:4200';
 const AUTOR = { correo: 'prueba@gmail.com', contrasena: 'pruebaregistro' };
@@ -177,5 +178,43 @@ test.describe('Recetas y reseñas', () => {
 
     const biblioteca = page.getByRole('region', { name: 'Mis recetas' });
     await expect(biblioteca.getByRole('link', { name: TITULO_EDITADO, exact: true })).toBeVisible();
+  });
+});
+
+test.describe('Ficha de receta', () => {
+  test('muestra ingredientes y pasos y recalcula las cantidades al cambiar las raciones', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const autor = await crearUsuario(api, 'ficha');
+    const titulo = `E2E-FICHA Arroz ${Date.now()}`;
+    const recetaId = await crearReceta(api, autor, titulo);
+
+    try {
+      await page.goto(`${BASE}/recetas/${recetaId}`);
+      await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible();
+
+      const pasos = page.locator('.receta__pasos > li');
+      await expect(pasos).toHaveCount(2);
+      await expect(pasos.nth(0)).toContainText('Lavar el arroz.');
+      await expect(pasos.nth(1)).toContainText('Cocer el arroz con sal.');
+
+      const arroz = ingredientesFicha(page).getByRole('listitem').filter({ hasText: /arroz/i });
+      const sal = ingredientesFicha(page).getByRole('listitem').filter({ hasText: /sal/i });
+      const raciones = page.locator('.receta__raciones');
+      await expect(raciones).toContainText('2 raciones');
+      await expect(arroz).toContainText('200 g');
+
+      await page.getByRole('button', { name: 'Más raciones' }).click();
+      await expect(raciones).toContainText('3 raciones');
+      await expect(arroz).toContainText('300 g');
+      await expect(sal).toContainText('7,5 g');
+
+      await page.getByRole('button', { name: 'Menos raciones' }).click();
+      await page.getByRole('button', { name: 'Menos raciones' }).click();
+      await expect(raciones).toContainText('1 ración');
+      await expect(arroz).toContainText('100 g');
+    } finally {
+      await borrarReceta(api, autor, recetaId);
+      await api.dispose();
+    }
   });
 });
