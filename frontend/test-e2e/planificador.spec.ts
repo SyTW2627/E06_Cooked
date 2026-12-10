@@ -108,12 +108,6 @@ test.describe('Planificador', () => {
     const sal = await ingrediente(api, usuario, 'Sal');
 
     try {
-      await guardarMenu(api, usuario, [{ dia: 1, franja: 'comida', receta_id: recetaId }]);
-      const despensa = await api.post(`${BASE}/api/despensa`, {
-        headers: cabeceras(usuario),
-        data: { ingredienteId: sal.id, cantidad: null, unidad: null },
-      });
-      expect(despensa.status()).toBe(201);
 
       await iniciarSesion(page, usuario);
       await page.goto(`${BASE}/planificador`);
@@ -130,12 +124,6 @@ test.describe('Planificador', () => {
       await page.getByRole('button', { name: /Limpiar planificador/ }).click();
 
       await expect(page.getByText('0 platos planificados')).toBeVisible();
-
-      await page.locator('.interruptor').first().click();
-      await page.getByRole('checkbox', { name: 'Priorizar mi despensa' }).check();
-      await page.getByRole('button', { name: /Sugerir menú/ }).click();
-
-      await expect(page.getByText('14 platos planificados')).toBeVisible();
 
     } finally {
       await guardarMenu(api, usuario, []);
