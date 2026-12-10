@@ -41,9 +41,9 @@ INSERT INTO public.recetas (
     (1, 'Pasta al pesto', 'Pasta con salsa de albahaca, piñones y parmesano.', NULL, 2, 25, 'facil', 0.00, 0, now(), now()),
     (1, 'Gazpacho andaluz', 'Sopa fría de tomate, pimiento y pepino. Refrescante y muy ligera.', NULL, 4, 35, 'facil', 0.00, 0, now(), now()),
     (1, 'Pasta al pesto', 'Pasta con salsa de albahaca, piñones y parmesano.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
-    (1, 'Ensalada de espinacas, fresas y queso fresco', 'Contraste dulce y salado con espinacas tiernas, fresas y piñones tostados.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
+    (2, 'Ensalada de espinacas, fresas y queso fresco', 'Contraste dulce y salado con espinacas tiernas, fresas y piñones tostados.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
     (1, 'Gambas al ajillo', 'Tapa clásica en cazuela de barro: gambas, ajo y buen aceite.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
-    (1, 'Tortilla de espinacas', 'Tortilla jugosa con espinacas y cebolla', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
+    (1, 'Tortilla de espinacas casera', 'Tortilla jugosa con espinacas y cebolla', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
     (1, 'Lentejas estofadas con chorizo', 'Plato de cuchara de toda la vida, con verduras, papas y chorizo.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
     (1, 'Pollo al curry con leche de coco', 'Curry suave y cremoso servido con arroz blanco.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
     (1, 'Tortilla de papas con cebolla', 'Tortilla jugosa por dentro, con papas confitadas y cebolla.', NULL, 4, 35, 'facil', 0.00, 0, now(), now());
