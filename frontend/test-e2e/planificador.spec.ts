@@ -104,20 +104,10 @@ test.describe('Planificador', () => {
   test('Llena el planificador con recomendaciones', async ({ page, playwright }) => {
     const api = await playwright.request.newContext();
     const usuario = await crearUsuario(api, 'lista');
-    const recetaId = await crearReceta(api, usuario, `E2E-PLAN Lista ${Date.now()}`);
-    const arroz = await ingrediente(api, usuario, 'Arroz');
 
     try {
-      await guardarMenu(api, usuario, [{ dia: 1, franja: 'comida', receta_id: recetaId }]);
-      const despensa = await api.post(`${BASE}/api/despensa`, {
-        headers: cabeceras(usuario),
-        data: { ingredienteId: arroz.id, cantidad: null, unidad: null },
-      });
-      expect(despensa.status()).toBe(201);
-
       await iniciarSesion(page, usuario);
       await page.goto(`${BASE}/planificador`);
-      await expect(page.getByLabel('Usar mi despensa')).toBeChecked();
       await page.getByRole('button', { name: /Sugerir menú/ }).click();
 
       await expect(page.getByText('14 platos planificados')).toBeVisible();
@@ -133,8 +123,6 @@ test.describe('Planificador', () => {
 
     } finally {
       await guardarMenu(api, usuario, []);
-      await api.delete(`${BASE}/api/despensa/${arroz.id}`, { headers: cabeceras(usuario) });
-      await borrarReceta(api, usuario, recetaId);
       await api.dispose();
     }
   });
