@@ -100,4 +100,30 @@ test.describe('Planificador', () => {
       await api.dispose();
     }
   });
+
+  test('Llena el planificador con recomendaciones', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const usuario = await crearUsuario(api, 'lista');
+
+    try {
+      await iniciarSesion(page, usuario);
+      await page.goto(`${BASE}/planificador`);
+      await page.getByRole('button', { name: /Sugerir menú/ }).click();
+
+      await expect(page.getByText('14 platos planificados')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Sugerir menú' }).click();
+      page.once('dialog', dialog => {
+        console.log(`Dialog message: ${dialog.message()}`);
+        dialog.accept();
+      });
+      await page.getByRole('button', { name: /Limpiar planificador/ }).click();
+
+      await expect(page.getByText('0 platos planificados')).toBeVisible();
+
+    } finally {
+      await guardarMenu(api, usuario, []);
+      await api.dispose();
+    }
+  });
 });
