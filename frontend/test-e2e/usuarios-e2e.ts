@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-
+import { randomInt } from 'node:crypto';
 export const BASE = 'http://localhost:4200';
 
 export type UsuarioE2E = {
@@ -14,7 +14,7 @@ export type UsuarioE2E = {
 export const cabeceras = (usuario: UsuarioE2E) => ({ Authorization: `Bearer ${usuario.token}` });
 
 export async function crearUsuario(api: APIRequestContext, alias: string): Promise<UsuarioE2E> {
-  const marca = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const marca = `${Date.now()}${randomInt(1000)}`;
   const datos = {
     correo: `e2e-${alias}-${marca}@example.com`,
     contrasena: 'ClaveE2E123',
