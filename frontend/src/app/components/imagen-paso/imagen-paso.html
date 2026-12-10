@@ -8,16 +8,17 @@
       class="imagen-paso__foto"
       [src]="urlImagen()"
       [alt]="'Imagen orientativa del paso ' + numero()"
+      decoding="async"
       (error)="falloVisualizacion()"
     />
   } @else {
     @if (!ilustracionNoDisponible()) {
       <img
-        class="imagen-paso__foto"
-        [src]="urlImagen()"
-        [alt]="'Imagen orientativa del paso ' + numero()"
+        class="imagen-paso__ilustracion"
+        src="/images/paso-sin-imagen.png"
+        alt=""
         decoding="async"
-        (error)="falloVisualizacion()"
+        (error)="ilustracionNoDisponible.set(true)"
       />
     }
 
