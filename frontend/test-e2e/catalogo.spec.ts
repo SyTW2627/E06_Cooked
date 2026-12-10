@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { crearUsuario, crearReceta as crearRecetaDe, borrarReceta } from './usuarios-e2e';
 
 const BASE = 'http://localhost:4200';
 const USUARIO = { correo: 'test@example.com', contrasena: '12345' };
@@ -110,5 +111,32 @@ test.describe('Catálogo de recetas', () => {
     await expect(page).toHaveURL(/pagina=2/);
     await expect(paginador.getByRole('button', { name: '2', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('link', { name: new RegExp(PREFIJO) })).toHaveCount(1);
+  });
+});
+
+test.describe('Filtro de tiempo del catálogo', () => {
+  test('filtra por tiempo máximo y lo quita', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const autor = await crearUsuario(api, 'tiempo');
+    const prefijo = `E2E-TIEMPO-${Date.now()}`;
+    const rapida = await crearRecetaDe(api, autor, `${prefijo} rápida`, { tiempo_preparacion_min: 10 });
+    const lenta = await crearRecetaDe(api, autor, `${prefijo} lenta`, { tiempo_preparacion_min: 50 });
+
+    try {
+      await page.goto(`${BASE}/recetas?q=${encodeURIComponent(prefijo)}`);
+      await expect(page.getByRole('link', { name: new RegExp(prefijo) })).toHaveCount(2);
+
+      await page.getByLabel('Tiempo').selectOption('15');
+      await expect(page).toHaveURL(/tiempo_max=15/);
+      await expect(page.getByRole('link', { name: `${prefijo} rápida` })).toBeVisible();
+      await expect(page.getByRole('link', { name: `${prefijo} lenta` })).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Quitar el filtro de tiempo' }).click();
+      await expect(page.getByRole('link', { name: new RegExp(prefijo) })).toHaveCount(2);
+    } finally {
+      await borrarReceta(api, autor, rapida);
+      await borrarReceta(api, autor, lenta);
+      await api.dispose();
+    }
   });
 });

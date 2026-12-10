@@ -32,7 +32,12 @@ export async function crearUsuario(api: APIRequestContext, alias: string): Promi
   return { ...datos, id: Number(usuario.id), token };
 }
 
-export async function crearReceta(api: APIRequestContext, autor: UsuarioE2E, titulo: string): Promise<number> {
+export async function crearReceta(
+  api: APIRequestContext,
+  autor: UsuarioE2E,
+  titulo: string,
+  cambios: Record<string, unknown> = {}
+): Promise<number> {
   const respuesta = await api.post(`${BASE}/api/recetas`, {
     headers: cabeceras(autor),
     data: {
@@ -45,6 +50,7 @@ export async function crearReceta(api: APIRequestContext, autor: UsuarioE2E, tit
         { nombre: 'Arroz', cantidad: 200, unidad: 'g' },
         { nombre: 'Sal', cantidad: 5, unidad: 'g' },
       ],
+      ...cambios,
     },
   });
   expect(respuesta.status(), await respuesta.text()).toBe(201);

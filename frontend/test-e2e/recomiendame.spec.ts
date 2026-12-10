@@ -1,5 +1,6 @@
 
 import { test, expect } from '@playwright/test';
+import { crearUsuario, iniciarSesion } from './usuarios-e2e';
 
 const BASE = 'http://localhost:4200';
 const USUARIO = { correo: 'test@example.com', contrasena: '12345' };
@@ -122,5 +123,36 @@ test.describe('Preferencias en Recomiéndame', () => {
       expect((await guardar(preferencias.categorias_favoritas)).ok()).toBe(true);
       await api.dispose();
     }
+  });
+
+  test('guarda un ingrediente excluido, lo conserva al recargar y permite quitarlo', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const usuario = await crearUsuario(api, 'pref');
+    await api.dispose();
+
+    const guardar = async () => {
+      const guardado = page.waitForResponse((r) =>
+        r.url().endsWith('/api/usuario/me/preferencias') && r.request().method() === 'PUT'
+      );
+      await page.getByRole('button', { name: 'Guardar preferencias' }).click();
+      expect((await guardado).ok()).toBe(true);
+    };
+    const chip = page.getByRole('button', { name: 'Eliminar Arroz', exact: true });
+
+    await iniciarSesion(page, usuario);
+    await page.goto(`${BASE}/preferencias`);
+    await page.getByLabel('Búsqueda de ingredientes').fill('Arroz');
+    await page.getByRole('button', { name: 'Arroz +', exact: true }).click();
+    await expect(chip).toBeVisible();
+    await guardar();
+
+    await page.reload();
+    await expect(chip).toBeVisible();
+
+    await chip.click();
+    await guardar();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Guardar preferencias' })).toBeVisible();
+    await expect(chip).toHaveCount(0);
   });
 });

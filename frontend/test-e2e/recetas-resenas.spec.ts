@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
-import { crearUsuario, crearReceta, borrarReceta } from './usuarios-e2e';
+import { cabeceras, crearUsuario, crearReceta, borrarReceta } from './usuarios-e2e';
 
 const BASE = 'http://localhost:4200';
 const AUTOR = { correo: 'prueba@gmail.com', contrasena: 'pruebaregistro' };
@@ -212,6 +212,103 @@ test.describe('Ficha de receta', () => {
       await page.getByRole('button', { name: 'Menos raciones' }).click();
       await expect(raciones).toContainText('1 ración');
       await expect(arroz).toContainText('100 g');
+    } finally {
+      await borrarReceta(api, autor, recetaId);
+      await api.dispose();
+    }
+  });
+});
+
+test.describe('Formulario de receta y reseñas propias', () => {
+  test('no publica una receta sin título y muestra el error', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const autor = await crearUsuario(api, 'form');
+    await api.dispose();
+
+    let envios = 0;
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/recetas') envios++;
+    });
+
+    await iniciarSesion(page, autor);
+    await page.goto(`${BASE}/recetas/nueva`);
+    await page.getByRole('button', { name: 'Publicar receta' }).click();
+
+    await expect(page.getByRole('alert').filter({ hasText: /título/ })).toBeVisible();
+    await expect(page).toHaveURL(`${BASE}/recetas/nueva`);
+    expect(envios).toBe(0);
+  });
+
+  test('solo el autor ve Editar receta y no puede reseñar su propia receta', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const autor = await crearUsuario(api, 'autor');
+    const otro = await crearUsuario(api, 'otro');
+    const recetaId = await crearReceta(api, autor, `E2E-RES Autor ${Date.now()}`);
+
+    try {
+      await iniciarSesion(page, autor);
+      await page.goto(`${BASE}/recetas/${recetaId}`);
+      await expect(page.getByRole('link', { name: 'Editar receta' })).toBeVisible();
+      await expect(page.getByText('No puedes reseñar tu propia receta.')).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Puntuación' })).toHaveCount(0);
+
+      await page.evaluate(() => localStorage.clear());
+      await iniciarSesion(page, otro);
+      await page.goto(`${BASE}/recetas/${recetaId}`);
+      await expect(page.getByRole('group', { name: 'Puntuación' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Editar receta' })).toHaveCount(0);
+    } finally {
+      await borrarReceta(api, autor, recetaId);
+      await api.dispose();
+    }
+  });
+
+  test('edita la puntuación de su reseña y después la borra', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const autor = await crearUsuario(api, 'autor');
+    const revisor = await crearUsuario(api, 'revisor');
+    const recetaId = await crearReceta(api, autor, `E2E-RES Editar ${Date.now()}`);
+
+    try {
+      const resena = await api.post(`${BASE}/api/recetas/${recetaId}/resenas`, {
+        headers: cabeceras(revisor),
+        data: { puntuacion: 4, comentario: 'Reseña E2E' },
+      });
+      expect(resena.ok()).toBe(true);
+
+      await iniciarSesion(page, revisor);
+      await page.goto(`${BASE}/recetas/${recetaId}`);
+      await expect(page.getByText('4.0 (1 reseñas)')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Editar reseña' }).click();
+      await page.getByRole('group', { name: 'Puntuación' }).getByRole('button', { name: '2 de 5 estrellas' }).click();
+      await page.getByRole('button', { name: 'Guardar cambios' }).click();
+      await expect(page.getByText('2.0 (1 reseñas)')).toBeVisible();
+
+      page.once('dialog', (dialogo) => dialogo.accept());
+      await page.getByRole('button', { name: 'Borrar reseña' }).click();
+      await expect(page.getByRole('button', { name: 'Publicar reseña' })).toBeVisible();
+      await expect(page.getByText(/\(\d+ reseñas\)/)).toHaveCount(0);
+    } finally {
+      await borrarReceta(api, autor, recetaId);
+      await api.dispose();
+    }
+  });
+
+  test('no publica una reseña sin puntuación', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const autor = await crearUsuario(api, 'autor');
+    const revisor = await crearUsuario(api, 'revisor');
+    const recetaId = await crearReceta(api, autor, `E2E-RES Sin nota ${Date.now()}`);
+
+    try {
+      await iniciarSesion(page, revisor);
+      await page.goto(`${BASE}/recetas/${recetaId}`);
+      await page.getByLabel('Comentario', { exact: true }).fill('Sin estrellas');
+      await page.getByRole('button', { name: 'Publicar reseña' }).click();
+
+      await expect(page.getByRole('alert').filter({ hasText: /puntuación/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Editar reseña' })).toHaveCount(0);
     } finally {
       await borrarReceta(api, autor, recetaId);
       await api.dispose();
