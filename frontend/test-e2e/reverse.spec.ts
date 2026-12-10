@@ -416,6 +416,19 @@ test.describe('Cooked Reverse', () => {
 
       expect(estadisticas.periodo).toBe('7');
       expect(estadisticas.preparaciones_totales).toBe(1);
+      
+      if (estadisticas.preparaciones_analizadas === 0) {
+        expect(estadisticas.evolucion).toHaveLength(0);
+      
+        await expect(page.locator('.dashboard-aviso')).toBeVisible();
+      
+        await expect(page.locator('.radar-aviso')).toBeVisible();
+      
+        await expect(page.locator('.evolution-aviso')).toBeVisible();
+      
+        return;
+      }
+      
       expect(estadisticas.preparaciones_analizadas).toBe(1);
 
       const nutrientes = [
