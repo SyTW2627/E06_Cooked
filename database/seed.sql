@@ -48,3 +48,29 @@ WHERE NOT EXISTS (SELECT 1 FROM public.ingredientes WHERE lower(nombre) = 'arroz
 INSERT INTO public.ingredientes (nombre, kcal_100g, proteinas_100g, hidratos_100g, azucares_100g, grasas_100g, gramos_por_unidad)
 SELECT 'Sal', NULL, NULL, NULL, NULL, NULL, NULL
 WHERE NOT EXISTS (SELECT 1 FROM public.ingredientes WHERE lower(nombre) = 'sal');
+
+
+INSERT INTO public.categorias (nombre)
+VALUES
+    ('Rápidas'),
+    ('Comida reconfortante'),
+    ('Ligeras'),
+    ('Pasta'),
+    ('Arroces'),
+    ('Sopas y cremas'),
+    ('Carnes'),
+    ('Pescados'),
+    ('Ensaladas'),
+    ('Postres'),
+    ('Desayunos'),
+    ('Aperitivos y tapas'),
+    ('Cenas'),
+    ('Guisos y potajes'),
+    ('Verduras'),
+    ('Legumbres'),
+    ('Mojos y salsas'),
+    ('Panes y masas'),
+    ('Vegetarianas'),
+    ('Veganas'),
+    ('Cocina canaria')
+ON CONFLICT DO NOTHING;

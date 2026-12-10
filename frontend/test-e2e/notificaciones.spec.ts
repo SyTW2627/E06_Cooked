@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { crearUsuario, crearReceta as crearRecetaDe, borrarReceta, cabeceras as cabecerasDe } from './usuarios-e2e';
 
 const BASE = 'http://localhost:4200';
 const AUTOR = { correo: 'prueba@gmail.com', contrasena: 'pruebaregistro' };
@@ -130,5 +131,56 @@ test.describe('Notificaciones', () => {
 
     const noLeidas = await request.get(`${BASE}/api/notificaciones/no-leidas`, { headers: cabeceras(tokenAutor) });
     expect(await noLeidas.json()).toEqual({ total: 0 });
+  });
+});
+
+test.describe('Recetas compartidas', () => {
+  test('un amigo recibe en la campana la receta compartida y el aviso abre la ficha', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const ana = await crearUsuario(api, 'ana');
+    const beto = await crearUsuario(api, 'beto');
+    const titulo = `E2E-COMP Arroz ${Date.now()}`;
+    const id = await crearRecetaDe(api, ana, titulo);
+
+    try {
+      const solicitud = await api.post(`${BASE}/api/social/solicitudes`, {
+        headers: cabecerasDe(ana),
+        data: { destinatario_id: beto.id },
+      });
+      expect(solicitud.status()).toBe(201);
+      const aceptada = await api.patch(
+        `${BASE}/api/social/solicitudes/${(await solicitud.json()).solicitud.id}/aceptar`,
+        { headers: cabecerasDe(beto) }
+      );
+      expect(aceptada.ok()).toBe(true);
+
+      await iniciarSesion(page, ana);
+      await page.goto(`${BASE}/recetas/${id}`);
+      await page.getByRole('button', { name: 'Compartir con un amigo' }).click();
+      await page.getByLabel('Elige un amigo').selectOption({ label: `${beto.nombre_visible} (${beto.nombre_usuario})` });
+      const envio = page.waitForResponse((r) =>
+        r.url().endsWith('/api/social/recetas-compartidas') && r.request().method() === 'POST'
+      );
+      await page.getByRole('button', { name: 'Enviar receta' }).click();
+      expect((await envio).status()).toBe(201);
+
+      await page.evaluate(() => localStorage.clear());
+      await iniciarSesion(page, beto);
+      const campana = page.getByRole('button', { name: /^Notificaciones/ });
+      await expect(campana).toHaveAccessibleName(/sin leer/);
+      await campana.click();
+      await page.locator('#desplegable-notificaciones')
+        .getByRole('link', { name: `${ana.nombre_visible} te ha compartido «${titulo}»` })
+        .click();
+      await expect(page).toHaveURL(`${BASE}/recetas/${id}`);
+      await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible();
+    } finally {
+      const { amigos } = await (await api.get(`${BASE}/api/social/amigos`, { headers: cabecerasDe(ana) })).json();
+      for (const amigo of amigos) {
+        await api.delete(`${BASE}/api/social/amigos/${amigo.amistad_id}`, { headers: cabecerasDe(ana) });
+      }
+      await borrarReceta(api, ana, id);
+      await api.dispose();
+    }
   });
 });

@@ -1,5 +1,6 @@
 
 import { test, expect } from '@playwright/test';
+import { BASE, crearUsuario } from './usuarios-e2e';
 
 test('Inicia sesión', async ({ page }) => {
   await page.goto('http://localhost:4200/login');
@@ -63,4 +64,26 @@ test('Desde login se puede ir a registro', async ({ page }) => {
   await page.getByRole('link', { name: 'Regístrate aquí' }).click();
 
   await expect(page).toHaveURL('http://localhost:4200/registro');
+});
+
+test('Sin sesión, las rutas protegidas redirigen al login', async ({ page }) => {
+  for (const ruta of ['/despensa', '/planificador', '/recomiendame', '/recetas/nueva', '/preferencias']) {
+    await page.goto(`${BASE}${ruta}`);
+    await expect(page).toHaveURL(`${BASE}/login?returnUrl=${encodeURIComponent(ruta)}`);
+  }
+});
+
+test('Tras iniciar sesión vuelve a la ruta protegida que se pidió', async ({ page, playwright }) => {
+  const api = await playwright.request.newContext();
+  const usuario = await crearUsuario(api, 'login');
+  await api.dispose();
+
+  await page.goto(`${BASE}/planificador`);
+  await expect(page).toHaveURL(/\/login\?returnUrl=/);
+  await page.getByLabel('Correo electrónico', { exact: true }).fill(usuario.correo);
+  await page.getByLabel('Contraseña', { exact: true }).fill(usuario.contrasena);
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+
+  await expect(page).toHaveURL(`${BASE}/planificador`);
+  await expect(page.getByRole('heading', { name: 'Menú semanal' })).toBeVisible();
 });
