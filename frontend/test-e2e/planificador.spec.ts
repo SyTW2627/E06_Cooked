@@ -100,4 +100,74 @@ test.describe('Planificador', () => {
       await api.dispose();
     }
   });
+
+  test('Llena el planificador con recomendaciones', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const usuario = await crearUsuario(api, 'lista');
+    const recetaId = await crearReceta(api, usuario, `E2E-PLAN Lista ${Date.now()}`);
+    const sal = await ingrediente(api, usuario, 'Sal');
+
+    try {
+      await guardarMenu(api, usuario, [{ dia: 1, franja: 'comida', receta_id: recetaId }]);
+      const despensa = await api.post(`${BASE}/api/despensa`, {
+        headers: cabeceras(usuario),
+        data: { ingredienteId: sal.id, cantidad: null, unidad: null },
+      });
+      expect(despensa.status()).toBe(201);
+
+      await iniciarSesion(page, usuario);
+      await page.goto(`${BASE}/planificador`);
+      await expect(page.getByLabel('Usar mi despensa')).toBeChecked();
+      await page.getByRole('button', { name: /Sugerir menú/ }).click();
+
+      await expect(page.getByText('14 platos planificados')).toBeVisible();
+
+    } finally {
+      await guardarMenu(api, usuario, []);
+      await api.delete(`${BASE}/api/despensa/${sal.id}`, { headers: cabeceras(usuario) });
+      await borrarReceta(api, usuario, recetaId);
+      await api.dispose();
+    }
+  });
+
+  test('Llena el planificador con recomendaciones basadas en la despensa, y luego las limpia', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext();
+    const usuario = await crearUsuario(api, 'lista');
+    const recetaId = await crearReceta(api, usuario, `E2E-PLAN Lista ${Date.now()}`);
+    const sal = await ingrediente(api, usuario, 'Sal');
+
+    try {
+      await guardarMenu(api, usuario, [{ dia: 1, franja: 'comida', receta_id: recetaId }]);
+      const despensa = await api.post(`${BASE}/api/despensa`, {
+        headers: cabeceras(usuario),
+        data: { ingredienteId: sal.id, cantidad: null, unidad: null },
+      });
+      expect(despensa.status()).toBe(201);
+
+      await iniciarSesion(page, usuario);
+      await page.goto(`${BASE}/planificador`);
+      await expect(page.getByLabel('Usar mi despensa')).toBeChecked();
+
+      await page.locator('.interruptor').first().click();
+      await page.getByRole('checkbox', { name: 'Priorizar mi despensa' }).check();
+      await page.getByRole('button', { name: /Sugerir menú/ }).click();
+
+      await expect(page.getByText('14 platos planificados')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Sugerir menú' }).click();
+      page.once('dialog', dialog => {
+        console.log(`Dialog message: ${dialog.message()}`);
+        dialog.accept();
+      });
+      await page.getByRole('button', { name: /Limpiar planificador/ }).click();
+
+      await expect(page.getByText('0 platos planificados')).toBeVisible();
+
+    } finally {
+      await guardarMenu(api, usuario, []);
+      await api.delete(`${BASE}/api/despensa/${sal.id}`, { headers: cabeceras(usuario) });
+      await borrarReceta(api, usuario, recetaId);
+      await api.dispose();
+    }
+  });
 });
