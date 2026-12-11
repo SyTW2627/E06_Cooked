@@ -1,6 +1,6 @@
 # Cooked
 
-[![CI](https://github.com/SyTW2627/E06_Cooked/actions/workflows/ci.yml/badge.svg?event=deployment)](https://github.com/SyTW2627/E06_Cooked/actions/workflows/ci.yml)
+[![CI](https://github.com/SyTW2627/E06_Cooked/actions/workflows/ci.yml/badge.svg)](https://github.com/SyTW2627/E06_Cooked/actions/workflows/ci.yml)
 [![Coverage Status](https://coveralls.io/repos/github/SyTW2627/E06_Cooked/badge.svg?branch=main)](https://coveralls.io/github/SyTW2627/E06_Cooked?branch=main)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=SyTW2627_E06_Cooked&metric=alert_status&token=792b33ea91b99ddb2cdbb01fac095ece49a809c6)](https://sonarcloud.io/summary/new_code?id=SyTW2627_E06_Cooked)
 [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=SyTW2627_E06_Cooked&metric=security_rating&token=792b33ea91b99ddb2cdbb01fac095ece49a809c6)](https://sonarcloud.io/summary/new_code?id=SyTW2627_E06_Cooked)
