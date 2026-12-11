@@ -1,5 +1,6 @@
 # Cooked
 
+[![CI](https://github.com/SyTW2627/E06_Cooked/actions/workflows/ci.yml/badge.svg?event=deployment)](https://github.com/SyTW2627/E06_Cooked/actions/workflows/ci.yml)
 [![Coverage Status](https://coveralls.io/repos/github/SyTW2627/E06_Cooked/badge.svg?branch=main)](https://coveralls.io/github/SyTW2627/E06_Cooked?branch=main)
 
 **Plataforma web de recetas y planificación alimentaria.**
