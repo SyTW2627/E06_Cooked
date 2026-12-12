@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router, provideRouter } from '@angular/router';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Home } from './home';
@@ -628,6 +630,56 @@ describe('Home', () => {
 
       expect(aviso).toHaveBeenCalledWith('No se pudo guardar la receta del día', expect.any(Error));
       expect(componente.recetaDelDia()).toEqual(receta(11));
+    });
+  });
+  describe('plantilla', () => {
+    const recetaDelDia = {
+      id: 7, titulo: 'Gazpacho', descripcion: null, imagen_url: null, raciones: 2, tiempo_preparacion_min: 15,
+      dificultad: 'facil', valoracion_media: 4, num_resenas: 2, creado_en: HOY, autor: { id: 1, nombre_visible: 'Ana', avatar_url: null },
+      ingredientes: [], pasos: [], categorias: [], nutricion: { por_racion: {} },
+    };
+
+    it.each([
+      ['con datos', true, (c: Home) => {
+        c.recetaDelDia.set(recetaDelDia as never);
+        c.despensa.set(Array.from({ length: 8 }, (_, i) => ingrediente(i + 1)));
+        c.platosSemana.set([plato(1, 'comida'), { ...plato(5, 'comida', 2), receta: { ...plato(5, 'comida', 2).receta, imagen_url: '/r2.webp' } }] as never);
+        c.preparacionPendiente.set({
+          id: 3, receta_id: 7, titulo: 'Lentejas guisadas', imagen_url: null, raciones: 4, estado: 'pausada',
+          paso_actual: 2, actualizado_en: HOY, total_pasos: 5, pasos_completados: 2,
+        });
+      }, ['Gazpacho', 'ingrediente 6', 'Receta 1', 'Receta 2', 'Lentejas guisadas', 'Pausada · 4 raciones', '2 de 5']],
+      ['sin sesión', false, (c: Home) => c.cargandoRecetaDelDia.set(false),
+        ['No hay receta disponible por ahora.', 'Para ver tu despensa', 'Para ver tu semana', '¿Cocinamos paso a paso?']],
+      ['con errores', true, (c: Home) => {
+        c.errorDespensa.set('Despensa no disponible');
+        c.errorSemana.set('Semana no disponible');
+        c.errorPreparacion.set('Preparación no disponible');
+      }, ['Despensa no disponible', 'Semana no disponible', 'Preparación no disponible']],
+    ] as const)('muestra la portada %s', (_caso, sesion, preparar, textos) => {
+      auth.sesionActiva.mockReturnValue(sesion);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: RecetasService, useValue: recetas },
+          { provide: RecomendacionesService, useValue: recomendaciones },
+          { provide: AuthService, useValue: auth },
+          { provide: DespensaService, useValue: despensa },
+          { provide: PreparacionesService, useValue: preparaciones },
+          { provide: PlanificadorService, useValue: planificador },
+        ],
+      });
+      const fixture = TestBed.createComponent(Home);
+      fixture.detectChanges();
+      preparar(fixture.componentInstance);
+      fixture.detectChanges();
+
+      const contenido = (fixture.nativeElement as HTMLElement).textContent;
+      for (const texto of textos) {
+        expect(contenido).toContain(texto);
+      }
     });
   });
 });

@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { FormBuilder } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +12,8 @@ import { UsuarioService } from '../../services/usuario.service';
 import { AuthService } from '../../services/auth.service';
 import { ResenasService } from '../../services/resenas.service';
 import { UsuarioPerfil } from '../../models/usuario';
+import { PanelSocial } from '../../components/panel-social/panel-social';
+import { ListasRecetas } from '../../components/listas-recetas/listas-recetas';
 
 describe('Perfil: carga y edición', () => {
   let componente: Perfil;
@@ -571,4 +575,88 @@ describe('Perfil: carga y edición', () => {
         });
     }
   );
+  describe('plantilla', () => {
+    const persona = { avatar_url: null, creado_en: '2026-11-03T10:00:00Z' };
+    const resena = {
+      id: 1, puntuacion: 4, comentario: 'Muy rica', creado_en: '2026-11-02T10:00:00Z',
+      actualizado_en: '2026-11-02T10:00:00Z', receta_id: 8, receta_titulo: 'Arroz al horno',
+    };
+    const guardada = {
+      titulo: 'Lentejas', imagen_url: null, tiempo_preparacion_min: 30, valoracion_media: '4.0',
+      num_resenas: 2, guardada_en: '2026-11-02T10:00:00Z', estado_actualizado_en: '2026-11-02T10:00:00Z',
+    };
+
+    function renderizar() {
+      resenas.listarMias.mockReturnValue(of({
+        items: [resena, { ...resena, id: 2, comentario: null }], total: 12, pagina: 1, limite: 5,
+      }));
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: UsuarioService, useValue: usuarios },
+          { provide: AuthService, useValue: { ...auth, sesionActiva: () => false, usuarioActual: () => null } },
+          { provide: ResenasService, useValue: resenas },
+        ],
+      });
+
+      const fixture = TestBed.createComponent(Perfil);
+      fixture.detectChanges();
+
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne('/api/social/amigos').flush({
+        amigos: [{ ...persona, id: 2, nombre_usuario: 'ana', nombre_visible: 'Ana', amistad_id: 9, aceptado_en: persona.creado_en }],
+      });
+      http.expectOne('/api/social/solicitudes').flush({
+        recibidas: [{ ...persona, id: 4, usuario_id: 3, nombre_usuario: 'luis', nombre_visible: 'Luis', direccion: 'recibida' }],
+        enviadas: [{ ...persona, id: 5, usuario_id: 6, nombre_usuario: 'eva', nombre_visible: 'Eva', direccion: 'enviada' }],
+      });
+      http.expectOne(peticion => peticion.url === '/api/social/recetas-compartidas').flush({
+        recibidas: [{
+          ...persona, id: 7, receta_id: 8, emisor_id: 2, titulo: 'Paella compartida', imagen_url: '/img.webp',
+          emisor_nombre_usuario: 'ana', emisor_nombre_visible: 'Ana', emisor_avatar_url: null,
+        }],
+        total: 12, pagina: 1, total_paginas: 2,
+      });
+      http.expectOne('/api/recetas-guardadas').flush({
+        recetas: [
+          { ...guardada, id: 1, dificultad: 'facil', estado: 'pendiente' },
+          { ...guardada, id: 2, titulo: 'Crema', imagen_url: '/crema.webp', dificultad: 'media', estado: 'pendiente' },
+          { ...guardada, id: 3, titulo: 'Guiso', dificultad: 'dificil', estado: 'finalizada' },
+        ],
+      });
+      return fixture;
+    }
+
+    it.each([
+      ['amigos', 'pendiente', () => undefined, ['Ana', 'Arroz al horno', 'Muy rica', 'Página 1 de 3', 'Lentejas', 'Crema']],
+      ['solicitudes', 'finalizada', (perfil: Perfil) => {
+        perfil.abrirEdicion();
+        perfil.formPerfil.setValue({ nombre_visible: '', nombre_usuario: 'x' });
+        perfil.formPerfil.markAllAsTouched();
+        perfil.errorEdicion.set('Revisa los campos del formulario.');
+        perfil.mensajeAvatar.set('Avatar actualizado.');
+      }, ['Luis', 'Eva', 'Guiso', 'Revisa los campos del formulario.', 'Introduce un nombre', 'Avatar actualizado.']],
+      ['recetas', 'en_preparacion', (perfil: Perfil) => {
+        perfil.abrirCambioContrasena();
+        perfil.errorContrasena.set('Contraseña incorrecta.');
+        perfil.errorAvatar.set('Imagen no válida.');
+        perfil.estadisticas.set(null);
+        perfil.errorEstadisticas.set('Sin estadísticas.');
+      }, ['Paella compartida', 'Guardar contraseña', 'Contraseña incorrecta.', 'Imagen no válida.', 'Sin estadísticas.']],
+    ] as const)('muestra la vista social %s y la lista %s', (vista, estado, preparar, textos) => {
+      const fixture = renderizar();
+      fixture.debugElement.query(By.directive(PanelSocial)).componentInstance.cambiarVista(vista);
+      fixture.debugElement.query(By.directive(ListasRecetas)).componentInstance.seleccionarEstado(estado);
+      preparar(fixture.componentInstance);
+      fixture.detectChanges();
+
+      const contenido = (fixture.nativeElement as HTMLElement).textContent;
+      for (const texto of textos) {
+        expect(contenido).toContain(texto);
+      }
+    });
+  });
 });

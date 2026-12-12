@@ -56,6 +56,8 @@ vi.mock('../../src/services/resenas.service.js', () => ({
 }));
 
 await import('../../src/routes/usuario.routes.js');
+const { obtenerEstadisticasPerfil } = await import('../../src/services/estadisticas.service.js');
+const { listarMisResenas } = await import('../../src/services/resenas.service.js');
 
 describe('Actualización del perfil', () => {
   let req;
@@ -375,4 +377,51 @@ describe('Cambio de contraseña', () => {
     expect(res.status).not.toHaveBeenCalled();
     expect(simulados.hash).not.toHaveBeenCalled();
   });
+});
+
+describe('Datos propios y avatar', () => {
+  const imagen = Buffer.from('webp');
+  const usuario = { id: 7, nombre_usuario: 'joel' };
+
+  beforeEach(() => vi.resetAllMocks());
+
+  async function comprobarRuta({ clave, entrada = {}, simulado, valor, espera, llamada }) {
+    const req = { usuario: { id: 7 }, params: {}, query: {}, avatarGuardado: { datos: imagen }, ...entrada };
+    const res = Object.fromEntries(['status', 'json', 'set', 'send'].map(metodo => [metodo, vi.fn().mockReturnThis()]));
+    const next = vi.fn();
+    simulado?.mockResolvedValue(valor);
+
+    await simulados.rutas.get(clave)(req, res, next);
+
+    expect(res[espera[0]]).toHaveBeenCalledWith(...espera.slice(1));
+    if (llamada) expect(simulado).toHaveBeenCalledWith(...llamada);
+
+    if (simulado) {
+      const fallo = new Error('BD caída');
+      simulado.mockRejectedValue(fallo);
+      await simulados.rutas.get(clave)(req, res, next);
+      expect(next).toHaveBeenCalledWith(fallo);
+    }
+  }
+
+  it.each([
+    { clave: 'get /me', espera: ['json', { usuario: { id: 7 } }] },
+    { clave: 'get /me/estadisticas', simulado: obtenerEstadisticasPerfil, valor: { amigos: 2 }, espera: ['json', { estadisticas: { amigos: 2 } }], llamada: [7] },
+    { clave: 'get /me/resenas', entrada: { query: { pagina: 'x' } }, espera: ['status', 400] },
+    {
+      clave: 'get /me/resenas', entrada: { query: { pagina: '2', limite: '80' } }, simulado: listarMisResenas,
+      valor: { items: [] }, espera: ['json', { items: [] }], llamada: [7, 2, 50],
+    },
+  ])('$clave responde $espera', comprobarRuta);
+
+  it.each([
+    { clave: 'post /me/avatar', simulado: simulados.query, valor: { rows: [usuario] }, espera: ['status', 200], llamada: [expect.any(String), [imagen, expect.stringMatching(/^\/api\/usuario\/7\/avatar\?v=/), 7]] },
+    { clave: 'post /me/avatar', simulado: simulados.query, valor: { rows: [] }, espera: ['status', 404] },
+    { clave: 'get /:id/avatar', entrada: { params: { id: '0' } }, espera: ['status', 400] },
+    { clave: 'get /:id/avatar', entrada: { params: { id: '7' } }, simulado: simulados.query, valor: { rows: [] }, espera: ['status', 404] },
+    {
+      clave: 'get /:id/avatar', entrada: { params: { id: '7' } }, simulado: simulados.query,
+      valor: { rows: [{ avatar_datos: imagen }] }, espera: ['send', imagen], llamada: [expect.any(String), [7]],
+    },
+  ])('$clave responde $espera', comprobarRuta);
 });

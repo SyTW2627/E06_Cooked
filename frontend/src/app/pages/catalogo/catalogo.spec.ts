@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import {
   ActivatedRoute,
   convertToParamMap,
   Router,
   ParamMap,
+  provideRouter,
 } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import {
@@ -276,5 +279,43 @@ describe('Catalogo: recetas por autor', () => {
     });
     expect(window.scrollTo).toHaveBeenCalled();
     expect(componente.cargando()).toBe(true);
+  });
+  describe('plantilla', () => {
+    const receta = {
+      id: 1, titulo: 'Paella', imagen_url: '/p.webp', tiempo_preparacion_min: 45,
+      dificultad: 'media', valoracion_media: 4.25, num_resenas: 3,
+    } as const;
+
+    it.each([
+      ['con recetas y filtros', (c: Catalogo) => {
+        c.categorias.set([{ id: 2, nombre: 'Arroces' }]);
+        c.filtros.set({ q: 'arroz', categorias: [2], tiempoMax: '30', pagina: 1 });
+        c.recetas.set([receta, { ...receta, id: 2, titulo: 'Risotto', imagen_url: null, num_resenas: 0 }]);
+        c.total.set(20);
+        c.totalPaginas.set(3);
+      }, ['Búsqueda: «arroz»', 'Arroces', 'Hasta 30 min', '20 recetas', 'Paella', 'Risotto', '★ 4.3']],
+      ['vacío', (c: Catalogo) => c.recetas.set([]), ['No hay recetas que coincidan con tu búsqueda.']],
+    ] as const)('muestra el catálogo %s', (_caso, preparar, textos) => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: ActivatedRoute, useValue: rutaSimulada },
+          { provide: RecetasService, useValue: recetasSimuladas },
+          { provide: CategoriasService, useValue: categoriasSimuladas },
+        ],
+      });
+      const fixture = TestBed.createComponent(Catalogo);
+      fixture.detectChanges();
+      preparar(fixture.componentInstance);
+      fixture.detectChanges();
+
+      const contenido = (fixture.nativeElement as HTMLElement).textContent;
+      for (const texto of textos) {
+        expect(contenido).toContain(texto);
+      }
+    });
   });
 });

@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Planificador } from './planificador';
@@ -1285,6 +1288,45 @@ describe('Planificador', () => {
             window.dispatchEvent(new Event('afterprint'));
 
             expect(document.title).toBe('Cooked');
+        });
+    });
+    describe('plantilla', () => {
+        it.each([
+            ['semana llena', (c: Planificador) => {
+                c.platos.set(semanaLlena().map((p, i) =>
+                    i === 0 ? { ...p, completado: true, receta: { ...p.receta, imagen_url: '/r1.webp' } } : p));
+                c.lista.set([1, 2, 3, 4, 5, 6, 7].map(id => item(id, id === 2 ? { cantidad: null } : {})));
+                c.editandoId.set(3);
+                c.listaDesactualizada.set(true);
+                c.alternarMenu(2, 'comida');
+            }, ['Receta 1', '✓ Completada', 'Ingrediente 6', 'Ver lista completa', 'Has cambiado el menú', 'Completar']],
+            ['semana con huecos', (c: Planificador) => {
+                c.fechaInicio.set('2026-12-14');
+                c.platos.set([plato(1, 'comida', 1)]);
+                c.propuestas.set([{ ...propuesta(5), imagen_url: '/p5.webp' }, propuesta(6)]);
+                c.hayCambios.set(true);
+                c.mensaje.set('Menú guardado');
+                c.errorGuardado.set('No se pudo guardar');
+                c.errorLista.set('Lista no disponible');
+                c.abrirSelector(1, 'cena');
+            }, ['Receta 5', 'Receta 6', 'Añadir cena', 'Menú guardado', 'No se pudo guardar', 'Lista no disponible']],
+            ['semana completada', (c: Planificador) => {
+                c.platos.set([plato(1, 'comida', 1, true)]);
+                c.usarDespensa.set(false);
+            }, ['Has completado todas las recetas de esta semana.']],
+        ] as const)('muestra %s', (_caso, preparar, textos) => {
+            TestBed.configureTestingModule({
+                providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+            });
+            const fixture = TestBed.createComponent(Planificador);
+            fixture.detectChanges();
+            preparar(fixture.componentInstance);
+            fixture.detectChanges();
+
+            const contenido = (fixture.nativeElement as HTMLElement).textContent;
+            for (const texto of textos) {
+                expect(contenido).toContain(texto);
+            }
         });
     });
 });

@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecetaDetalle } from '../../pages/receta-detalle/receta-detalle';
@@ -8,6 +11,7 @@ import { RecetasGuardadasService } from '../../services/recetas-guardadas.servic
 import { AuthService } from '../../services/auth.service';
 import { DespensaService } from '../../services/despensa.service';
 import { IngredienteReceta, Receta } from '../../models/receta';
+import { CompartirReceta } from '../../components/compartir-receta/compartir-receta';
 
 describe('RecetaDetalle', () => {
   const recetas = { obtener: vi.fn() };
@@ -307,5 +311,65 @@ describe('RecetaDetalle', () => {
     componente.recetaGuardada.set(true);
     componente.guardarEnBiblioteca();
     expect(biblioteca.guardar, 'ya guardada no se vuelve a enviar').toHaveBeenCalledOnce();
+  });
+  describe('plantilla', () => {
+    const completa = {
+      ...receta, titulo: 'Tortilla', descripcion: 'Clásica', imagen_url: '/t.webp', tiempo_preparacion_min: 20,
+      dificultad: 'media', valoracion_media: 4.5, num_resenas: 3, creado_en: '2026-11-01T10:00:00Z',
+      autor: { id: 3, nombre_visible: 'Ana', avatar_url: '/ana.webp' }, categorias: [{ id: 1, nombre: 'Cenas' }],
+      ingredientes: [{ id: 1, nombre: 'huevo', cantidad: 4, unidad: 'ud' }, { id: 2, nombre: 'patata', cantidad: 500, unidad: 'g' },
+        { id: 3, nombre: 'sal', cantidad: null, unidad: null }],
+      pasos: [{ id: 1, numero: 1, instruccion: 'Batir', temporizador_segundos: 90, imagen_url: null },
+        { id: 2, numero: 2, instruccion: 'Cuajar', temporizador_segundos: null, imagen_url: null }],
+    } as unknown as Receta;
+    const amigo = { id: 4, nombre_usuario: 'luis', nombre_visible: 'Luis', avatar_url: null, amistad_id: 1, aceptado_en: '' };
+
+    it.each([
+      ['con faltas y siendo autor', completa, { tieneTodo: false, tiene: [1, 2], faltan: [{ ingredienteId: 2, nombre: 'patata', cantidad: 200, unidad: 'g' }] },
+        [amigo], (c: RecetaDetalle) => {
+          c.recetaGuardada.set(true);
+          c.mensajeGuardado.set('Receta guardada');
+          c.mensajeCompra.set('Añadido a la compra');
+        }, ['Tortilla', 'Clásica', 'Cenas', 'Batir', 'Luis', 'Receta guardada', 'Añadido a la compra']],
+      ['sin extras y con todo', { ...completa, imagen_url: null, descripcion: null, num_resenas: 0, categorias: [],
+        autor: { id: 8, nombre_visible: 'Eva', avatar_url: null } }, { tieneTodo: true, tiene: [1, 2, 3], faltan: [] },
+        [], (c: RecetaDetalle) => {
+          c.errorGuardado.set('No se pudo guardar');
+          c.errorCompra.set('Sin conexión');
+          c.anadidaALaCompra.set(true);
+        }, ['Eva', 'Cuajar', 'Añade amigos desde tu perfil', 'No se pudo guardar']],
+    ] as const)('muestra la receta %s', (_caso, datos, disponible, amigos, preparar, textos) => {
+      localStorage.setItem('token', 'token-de-prueba');
+      localStorage.setItem('usuario', JSON.stringify({ id: 3 }));
+      recetas.obtener.mockReturnValue(of(datos));
+      despensa.disponibilidadReceta.mockReturnValue(of({ recetaId: 5, cobertura: 0.5, ...disponible }));
+      biblioteca.listar.mockReturnValue(of({ recetas: [] }));
+      auth.sesionActiva.mockReturnValue(true);
+      auth.usuarioActual.mockReturnValue({ id: 3, avatar_url: null });
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }), fragment: null } } },
+          { provide: RecetasService, useValue: recetas },
+          { provide: RecetasGuardadasService, useValue: biblioteca },
+          { provide: AuthService, useValue: auth },
+          { provide: DespensaService, useValue: despensa },
+        ],
+      });
+      const fixture = TestBed.createComponent(RecetaDetalle);
+      fixture.detectChanges();
+      fixture.debugElement.query(By.directive(CompartirReceta)).componentInstance.alternar();
+      TestBed.inject(HttpTestingController).expectOne('/api/social/amigos').flush({ amigos });
+      preparar(fixture.componentInstance);
+      fixture.detectChanges();
+
+      const contenido = (fixture.nativeElement as HTMLElement).textContent;
+      for (const texto of textos) {
+        expect(contenido).toContain(texto);
+      }
+      localStorage.removeItem('usuario');
+    });
   });
 });

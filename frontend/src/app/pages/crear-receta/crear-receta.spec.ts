@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CrearReceta } from './crear-receta';
@@ -295,5 +296,46 @@ describe('CrearReceta', () => {
     await componente.enviar();
     expect(componente.error(), 'navegación fallida').toContain('Puedes abrirla con «Ver receta guardada».');
     expect(recetas.crear, 'el reintento no vuelve a crear la receta').toHaveBeenCalledTimes(5);
+  });
+  describe('plantilla', () => {
+    it.each([
+      ['creación', 'Crear receta', (): void => undefined, (c: CrearReceta) => {
+        c.vistaPrevia.set('blob:vista');
+        c.errorImagen.set('Imagen demasiado grande');
+        c.pendienteImagenes.set(true);
+        c.error.set('Revisa el formulario');
+        c.recetaCreadaId.set(9);
+      }, ['Reintentar imágenes pendientes', 'Imagen demasiado grande', 'Revisa el formulario', 'Ver receta guardada']],
+      ['edición', 'Editar receta', () => {
+        ruta.snapshot.paramMap = convertToParamMap({ id: '9' });
+        recetas.obtener.mockReturnValue(of(guardada));
+      }, (c: CrearReceta) => {
+        c.cambiarIngrediente(1, 'unidad', 'pizca');
+        c.quitarImagenPaso(0);
+      }, ['Paso 2', 'Guardar cambios', 'Postres', 'pizca', 'La imagen se quitará al guardar los cambios.', 'Cancelar']],
+      ['sin sesión', 'Crear receta', () => localStorage.removeItem('token'), (): void => undefined, ['iniciar sesión']],
+    ] as const)('muestra el formulario en %s', (_caso, titulo, antes, preparar, textos) => {
+      antes();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: ActivatedRoute, useValue: ruta },
+          { provide: RecetasService, useValue: recetas },
+          { provide: CategoriasService, useValue: categorias },
+        ],
+      });
+      const fixture = TestBed.createComponent(CrearReceta);
+      fixture.detectChanges();
+      preparar(fixture.componentInstance);
+      fixture.detectChanges();
+
+      const contenido = (fixture.nativeElement as HTMLElement).textContent;
+      for (const texto of [titulo, ...textos]) {
+        expect(contenido).toContain(texto);
+      }
+    });
   });
 });

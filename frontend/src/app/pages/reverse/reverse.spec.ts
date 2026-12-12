@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
+import { Router, provideRouter } from '@angular/router';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -402,5 +403,39 @@ describe('Reverse', () => {
 
     expect(elemento.querySelector('.reverse-contador'))
       .toBeNull();
+  });
+  describe('plantilla', () => {
+    const medias = { kcal_racion: 500, proteinas_racion: 20, hidratos_racion: 60, grasas_racion: 15, azucares_racion: 5 };
+
+    it.each([
+      ['con resultados', (c: Reverse) => {
+        c.recomendaciones.set([receta, { ...receta, recetaId: 42, titulo: 'Crema de calabaza' }]);
+        c.busquedaRealizada.set(true);
+        c.estadisticasNutricionales.set({ periodo: '7', preparaciones_totales: 9, preparaciones_analizadas: 4, medias, evolucion: [] });
+        c.alternarNutriente('kcal_racion');
+      }, ['Arroz con pollo y verduras', 'Crema de calabaza', 'De 9 finalizadas']],
+      ['sin resultados', (c: Reverse) => c.busquedaRealizada.set(true), ['No encontramos recetas compatibles']],
+      ['buscando', (c: Reverse) => c.cargando.set(true), ['Buscando tus recetas ideales', 'Buscando recetas...']],
+      ['con error', (c: Reverse) => c.error.set('Servidor caído'), ['No se pudo completar la búsqueda', 'Servidor caído']],
+    ] as const)('muestra la búsqueda %s', (_caso, preparar, textos) => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: ReverseService, useValue: servicio },
+        ],
+      });
+      const pagina = TestBed.createComponent(Reverse);
+      pagina.detectChanges();
+      preparar(pagina.componentInstance);
+      pagina.detectChanges();
+
+      const contenido = (pagina.nativeElement as HTMLElement).textContent;
+      for (const texto of textos) {
+        expect(contenido).toContain(texto);
+      }
+    });
   });
 });

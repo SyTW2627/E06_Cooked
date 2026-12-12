@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Despensa } from './despensa';
@@ -289,5 +291,55 @@ describe('Despensa: gestionar mis ingredientes', () => {
     componente.cancelarEdicion();
     componente.guardarEdicion();
     expect(despensa.actualizar, 'sin edición abierta').not.toHaveBeenCalled();
+  });
+  describe('plantilla', () => {
+    const receta = (id: number, faltan: number) => ({
+      id, titulo: `Receta ${id}`, imagen_url: id === 1 ? '/r1.webp' : null, tiempo_preparacion_min: id === 2 ? null : 20,
+      dificultad: 'facil', valoracion_media: '4', num_resenas: 1, kcal_racion: 300, tieneTodo: faltan === 0, tiene: [20],
+      cobertura: 50, faltan: Array.from({ length: faltan }, (_, i) => ({ ingredienteId: 60 + i, nombre: `falta ${i}`, cantidad: 1, unidad: 'g' })),
+    });
+
+    it.each([
+      ['con recetas', (c: Despensa) => {
+        c.editandoId.set(20);
+        c.mostrarAnadir.set(true);
+        c.sugerencias.set([{ id: 30, nombre: 'setas' }]);
+        c.recetas.set([receta(1, 0), receta(2, 4), receta(3, 1), receta(4, 1), receta(5, 1), receta(6, 1)] as never);
+        c.anadidasALaCompra.set([2]);
+        c.anadiendoId.set(3);
+        c.mensajeCompra.set('Añadido a la lista');
+      }, ['Tienes todo', 'Receta 1', 'Receta 2', 'falta 2', 'sal', 'setas', 'Añadido a la lista']],
+      ['vacía', (c: Despensa) => {
+        c.items.set([]);
+        c.mostrarAnadir.set(true);
+        c.elegido.set({ id: 30, nombre: 'setas' });
+        c.errorAccion.set('No se pudo guardar');
+      }, ['Tu despensa está vacía.', 'Añade ingredientes a tu despensa', 'setas', 'No se pudo guardar']],
+      ['con errores', (c: Despensa) => {
+        c.errorCarga.set('No se pudo cargar tu despensa.');
+        c.errorRecetas.set('No se pudieron cargar las recetas.');
+      }, ['No se pudo cargar tu despensa.', 'No se pudieron cargar las recetas.']],
+      ['sin recetas', (c: Despensa) => c.recetas.set([]), ['Ninguna receta usa todavía', 'arroz']],
+    ] as const)('muestra la despensa %s', (_caso, preparar, textos) => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: DespensaService, useValue: despensa },
+          { provide: IngredientesService, useValue: ingredientes },
+        ],
+      });
+      const fixture = TestBed.createComponent(Despensa);
+      fixture.detectChanges();
+      preparar(fixture.componentInstance);
+      fixture.detectChanges();
+
+      const contenido = (fixture.nativeElement as HTMLElement).textContent;
+      for (const texto of textos) {
+        expect(contenido).toContain(texto);
+      }
+    });
   });
 });

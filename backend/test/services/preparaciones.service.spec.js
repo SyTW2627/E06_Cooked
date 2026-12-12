@@ -26,6 +26,10 @@ import {
   listarPreparacionesPendientes,
   pausarPreparacion,
   reanudarPreparacion,
+  finalizarPreparacion,
+  abandonarPreparacion,
+  eliminarPreparacion,
+  listarHistorialPreparaciones,
 } from '../../src/services/preparaciones.service.js';
 
 const AHORA = '2030-01-01T12:00:00.000Z';
@@ -694,5 +698,77 @@ describe('errores de transacción', () => {
 
     expect(actualizacionesTemporizador()).toHaveLength(1);
     comprobarFin(false);
+  });
+});
+
+describe('cerrar, eliminar y consultar el historial', () => {
+  const PASO_HECHO = { id: 54, completado_en: AHORA };
+  const consultas = patron => client.query.mock.calls.filter(([sql]) => patron.test(sql));
+
+  it.each([
+    { caso: 'cerrar una preparación inexistente', ejecutar: () => abandonarPreparacion(7, 12), respuestas: [[]], status: 404 },
+    { caso: 'abandonar una preparación finalizada', ejecutar: () => abandonarPreparacion(7, 12), respuestas: [[{ estado: 'finalizada', receta_id: 3 }]], status: 409 },
+    { caso: 'finalizar con pasos pendientes', ejecutar: () => finalizarPreparacion(7, 12), respuestas: [[PREPARACION], [{ id: 54, completado_en: null }]], status: 409 },
+    { caso: 'finalizar con temporizadores activos', ejecutar: () => finalizarPreparacion(7, 12), respuestas: [[PREPARACION], [PASO_HECHO], [temporizador()]], status: 409 },
+    { caso: 'eliminar una preparación inexistente', ejecutar: () => eliminarPreparacion(7, 12), respuestas: [[]], status: 404 },
+    { caso: 'eliminar una preparación en curso', ejecutar: () => eliminarPreparacion(7, 12), respuestas: [[PREPARACION]], status: 409 },
+  ])('rechaza $caso', async ({ ejecutar, respuestas, status }) => {
+    preparar(...respuestas);
+
+    await comprobarRechazo(ejecutar, status);
+  });
+
+  it.each([
+    {
+      caso: 'finaliza y marca la receta como finalizada en la biblioteca',
+      ejecutar: () => finalizarPreparacion(7, 12),
+      respuestas: [[PREPARACION], [PASO_HECHO], [temporizador({ estado: 'finalizado' })], [{ ahora: AHORA }], [], [], ...lectura({ estado: 'finalizada' })],
+      comprobar: resultado => {
+        expect(resultado.estado).toBe('finalizada');
+        expect(consultas(/INSERT INTO public\.recetas_guardadas/)[0][1]).toEqual([7, 3]);
+      },
+    },
+    {
+      caso: 'abandona, pausa las cuentas activas y devuelve la receta a pendiente',
+      ejecutar: () => abandonarPreparacion(7, 12),
+      respuestas: [
+        [{ ...PREPARACION, estado: 'pausada' }],
+        [temporizador(), temporizador({ paso_id: 55, estado: 'pausado', termina_en: null }), temporizador({ paso_id: 56, estado: 'listo' })],
+        [{ ahora: AHORA }], [], [], [], [], ...lectura({ estado: 'abandonada' }),
+      ],
+      comprobar: resultado => {
+        expect(resultado.estado).toBe('abandonada');
+        expect(actualizacionesTemporizador().map(([, valores]) => valores)).toEqual([[54, 'pausado', 90], [55, 'pausado', 90]]);
+        expect(consultas(/UPDATE public\.recetas_guardadas/)).toHaveLength(1);
+      },
+    },
+    {
+      caso: 'repetir el cierre no modifica nada',
+      ejecutar: () => abandonarPreparacion(7, 12),
+      respuestas: [[{ estado: 'abandonada', receta_id: null }], ...lectura({ estado: 'abandonada' })],
+      comprobar: () => expect(consultas(/^\s*UPDATE/)).toHaveLength(0),
+    },
+    {
+      caso: 'elimina una preparación cerrada',
+      ejecutar: () => eliminarPreparacion(7, 12),
+      respuestas: [[{ estado: 'finalizada' }], []],
+      comprobar: () => expect(consultas(/DELETE FROM public\.preparaciones/)[0][1]).toEqual([12, 7]),
+    },
+    {
+      caso: 'lista el historial paginado',
+      ejecutar: () => listarHistorialPreparaciones(7, 2),
+      respuestas: [[{ total: '11' }], [{ id: 1 }]],
+      comprobar: resultado => expect(resultado).toEqual({ preparaciones: [{ id: 1 }], total: 11, pagina: 2, limite: 10 }),
+    },
+  ])('$caso', async ({ ejecutar, respuestas, comprobar }) => {
+    preparar(...respuestas);
+
+    comprobar(await ejecutar());
+    comprobarFin();
+  });
+
+  it('rechaza una página de historial inválida sin abrir conexión', async () => {
+    await expect(listarHistorialPreparaciones(7, 0)).rejects.toMatchObject({ status: 400 });
+    expect(db.connect).not.toHaveBeenCalled();
   });
 });

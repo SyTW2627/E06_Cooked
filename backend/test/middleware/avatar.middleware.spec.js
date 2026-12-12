@@ -40,6 +40,10 @@ import {
   recibirAvatar,
   guardarAvatar,
 } from '../../src/middleware/avatar.middleware.js';
+import {
+  recibirImagenReceta,
+  guardarImagenReceta,
+} from '../../src/middleware/imagen-receta.middleware.js';
 
 describe('Avatar del usuario', () => {
   let req;
@@ -246,5 +250,32 @@ describe('Avatar del usuario', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(req.avatarGuardado).toBeUndefined();
     expect(next).not.toHaveBeenCalled();
+  });
+  describe('Imagen de receta', () => {
+    const fallarRecepcion = codigo => simulados.recibirArchivo.mockImplementation(
+      (_req, _res, callback) => callback(new multer.MulterError(codigo))
+    );
+
+    it.each([
+      { caso: 'una imagen de más de 5 MB', middleware: recibirImagenReceta, preparar: () => fallarRecepcion('LIMIT_FILE_SIZE'), status: 413 },
+      { caso: 'varios archivos', middleware: recibirImagenReceta, preparar: () => fallarRecepcion('LIMIT_FILE_COUNT'), status: 400 },
+      { caso: 'una petición sin imagen', middleware: recibirImagenReceta, preparar: () => delete req.file, status: 400 },
+      { caso: 'una imagen animada', middleware: guardarImagenReceta, preparar: () => simulados.metadata.mockResolvedValue({ format: 'webp', pages: 2 }), status: 400 },
+      { caso: 'una imagen corrupta', middleware: guardarImagenReceta, preparar: () => simulados.metadata.mockRejectedValue(new Error('corrupta')), status: 400 },
+      { caso: 'una imagen válida', middleware: guardarImagenReceta, preparar: () => undefined, status: null },
+    ])('responde a $caso', async ({ middleware, preparar, status }) => {
+      preparar();
+
+      await middleware(req, res, next);
+
+      if (status) {
+        expect(res.status).toHaveBeenCalledWith(status);
+        expect(next).not.toHaveBeenCalled();
+      } else {
+        expect(simulados.resize).toHaveBeenCalledWith({ width: 1600, height: 1200, fit: 'inside', withoutEnlargement: true });
+        expect(req.imagenRecetaGuardada).toEqual({ datos: Buffer.from('imagen-webp') });
+        expect(next).toHaveBeenCalledExactlyOnceWith();
+      }
+    });
   });
 });
