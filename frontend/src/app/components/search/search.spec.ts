@@ -27,11 +27,18 @@ describe('Search', () => {
     return TestBed.runInInjectionContext(() => new Search());
   }
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
     TestBed.resetTestingModule();
     recetas.listar.mockReturnValue(of(pagina(0)));
-  });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
   describe('estado inicial', () => {
     it('empieza sin texto, sin buscar y sin error', () => {
@@ -44,158 +51,188 @@ describe('Search', () => {
   });
 
   describe('onInput', () => {
-    it('guarda el texto escrito en el campo', () => {
-      const componente = crear();
+    it('guarda el texto escrito en el campo, lee el valor de un input real y sustituye el texto anterior', () => {
+      {
+        const componente = crear();
 
-      componente.onInput(eventoConTexto('gazpacho'));
+        componente.onInput(eventoConTexto('gazpacho'));
 
-      expect(componente.searchText).toBe('gazpacho');
-    });
+        expect(componente.searchText).toBe('gazpacho');
+      }
 
-    it('lee el valor de un input real', () => {
-      const componente = crear();
-      const input = document.createElement('input');
-      input.addEventListener('input', (evento) => componente.onInput(evento));
+      reiniciar();
 
-      input.value = 'tortilla';
-      input.dispatchEvent(new Event('input'));
+      {
+        const componente = crear();
+        const input = document.createElement('input');
+        input.addEventListener('input', (evento) => componente.onInput(evento));
 
-      expect(componente.searchText).toBe('tortilla');
-    });
+        input.value = 'tortilla';
+        input.dispatchEvent(new Event('input'));
 
-    it('sustituye el texto anterior', () => {
-      const componente = crear();
+        expect(componente.searchText).toBe('tortilla');
+      }
 
-      componente.onInput(eventoConTexto('gaz'));
-      componente.onInput(eventoConTexto('gazpacho'));
+      reiniciar();
 
-      expect(componente.searchText).toBe('gazpacho');
-    });
+      {
+        const componente = crear();
+
+        componente.onInput(eventoConTexto('gaz'));
+        componente.onInput(eventoConTexto('gazpacho'));
+
+        expect(componente.searchText).toBe('gazpacho');
+      }
+    }, 15_000);
   });
 
   describe('search', () => {
-    it.each(['', '   ', '\t\n'])('no busca con el texto «%s»', (texto) => {
-      const componente = crear();
-      componente.searchText = texto;
+    it('no busca con el texto «»', () => {
+      for (const texto of ['', '   ', '\t\n']) {
+        reiniciar();
 
-      componente.search();
+        const componente = crear();
+        componente.searchText = texto;
 
-      expect(recetas.listar).not.toHaveBeenCalled();
-      expect(componente.buscando()).toBe(false);
-    });
+        componente.search();
 
-    it('busca con el texto sin espacios sobrantes', () => {
-      const componente = crear();
-      componente.searchText = '  gazpacho  ';
+        expect(recetas.listar).not.toHaveBeenCalled();
+        expect(componente.buscando()).toBe(false);
+      }
+    }, 15_000);
 
-      componente.search();
+    it('busca con el texto sin espacios sobrantes y funciona de principio a fin tras escribir en el campo', () => {
+      {
+        const componente = crear();
+        componente.searchText = '  gazpacho  ';
 
-      expect(recetas.listar).toHaveBeenCalledExactlyOnceWith({
-        q: 'gazpacho',
-        categorias: [],
-        tiempoMax: '',
-        pagina: 1,
-      });
-    });
+        componente.search();
 
-    it('funciona de principio a fin tras escribir en el campo', () => {
-      recetas.listar.mockReturnValue(of(pagina(1, [31])));
-      const componente = crear();
+        expect(recetas.listar).toHaveBeenCalledExactlyOnceWith({
+          q: 'gazpacho',
+          categorias: [],
+          tiempoMax: '',
+          pagina: 1,
+        });
+      }
 
-      componente.onInput(eventoConTexto(' gazpacho '));
-      componente.search();
+      reiniciar();
 
-      expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/recetas', 31]);
-    });
+      {
+        recetas.listar.mockReturnValue(of(pagina(1, [31])));
+        const componente = crear();
+
+        componente.onInput(eventoConTexto(' gazpacho '));
+        componente.search();
+
+        expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/recetas', 31]);
+      }
+    }, 15_000);
   });
 
   describe('buscar', () => {
-    it('queda buscando mientras espera la respuesta', () => {
-      recetas.listar.mockReturnValue(NEVER);
-      const componente = crear();
+    it('queda buscando mientras espera la respuesta, limpia el error anterior al empezar, sin resultados muestra el aviso y no navega, con un único resultado va directamente a su receta y con varios resultados va al catálogo con la búsqueda', () => {
+      {
+        recetas.listar.mockReturnValue(NEVER);
+        const componente = crear();
 
-      componente.buscar('gazpacho');
+        componente.buscar('gazpacho');
 
-      expect(componente.buscando()).toBe(true);
-    });
+        expect(componente.buscando()).toBe(true);
+      }
 
-    it('limpia el error anterior al empezar', () => {
-      recetas.listar.mockReturnValue(NEVER);
-      const componente = crear();
-      componente.errorBusqueda.set('error anterior');
+      reiniciar();
 
-      componente.buscar('gazpacho');
+      {
+        recetas.listar.mockReturnValue(NEVER);
+        const componente = crear();
+        componente.errorBusqueda.set('error anterior');
 
-      expect(componente.errorBusqueda()).toBe('');
-    });
+        componente.buscar('gazpacho');
 
-    it('sin resultados muestra el aviso y no navega', () => {
-      recetas.listar.mockReturnValue(of(pagina(0)));
-      const componente = crear();
+        expect(componente.errorBusqueda()).toBe('');
+      }
 
-      componente.buscar('xyz');
+      reiniciar();
 
-      expect(componente.errorBusqueda()).toBe('No se encontraron recetas con ese nombre.');
-      expect(componente.buscando()).toBe(false);
-      expect(router.navigate).not.toHaveBeenCalled();
-    });
+      {
+        recetas.listar.mockReturnValue(of(pagina(0)));
+        const componente = crear();
 
-    it('con un único resultado va directamente a su receta', () => {
-      recetas.listar.mockReturnValue(of(pagina(1, [31])));
-      const componente = crear();
+        componente.buscar('xyz');
 
-      componente.buscar('gazpacho');
+        expect(componente.errorBusqueda()).toBe('No se encontraron recetas con ese nombre.');
+        expect(componente.buscando()).toBe(false);
+        expect(router.navigate).not.toHaveBeenCalled();
+      }
 
-      expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/recetas', 31]);
-      expect(componente.errorBusqueda()).toBe('');
-      expect(componente.buscando()).toBe(false);
-    });
+      reiniciar();
 
-    it('con varios resultados va al catálogo con la búsqueda', () => {
-      recetas.listar.mockReturnValue(of(pagina(5, [1, 2, 3])));
-      const componente = crear();
+      {
+        recetas.listar.mockReturnValue(of(pagina(1, [31])));
+        const componente = crear();
 
-      componente.buscar('tortilla');
+        componente.buscar('gazpacho');
 
-      expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/recetas'], {
-        queryParams: { q: 'tortilla' },
-      });
-      expect(componente.errorBusqueda()).toBe('');
-      expect(componente.buscando()).toBe(false);
-    });
+        expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/recetas', 31]);
+        expect(componente.errorBusqueda()).toBe('');
+        expect(componente.buscando()).toBe(false);
+      }
 
-    it('usa el total y no el número de items de la página para decidir', () => {
-      recetas.listar.mockReturnValue(of(pagina(20, [7])));
-      const componente = crear();
+      reiniciar();
 
-      componente.buscar('arroz');
+      {
+        recetas.listar.mockReturnValue(of(pagina(5, [1, 2, 3])));
+        const componente = crear();
 
-      expect(router.navigate).toHaveBeenCalledWith(['/recetas'], {
-        queryParams: { q: 'arroz' },
-      });
-    });
+        componente.buscar('tortilla');
 
-    it('si falla la petición muestra el error y no navega', () => {
-      recetas.listar.mockReturnValue(throwError(() => new Error('500')));
-      const componente = crear();
+        expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/recetas'], {
+          queryParams: { q: 'tortilla' },
+        });
+        expect(componente.errorBusqueda()).toBe('');
+        expect(componente.buscando()).toBe(false);
+      }
+    }, 15_000);
 
-      componente.buscar('gazpacho');
+    it('usa el total y no el número de items de la página para decidir, si falla la petición muestra el error y no navega y una búsqueda correcta borra el error de la anterior', () => {
+      {
+        recetas.listar.mockReturnValue(of(pagina(20, [7])));
+        const componente = crear();
 
-      expect(componente.errorBusqueda()).toBe('No se pudo realizar la búsqueda.');
-      expect(componente.buscando()).toBe(false);
-      expect(router.navigate).not.toHaveBeenCalled();
-    });
+        componente.buscar('arroz');
 
-    it('una búsqueda correcta borra el error de la anterior', () => {
-      recetas.listar.mockReturnValue(throwError(() => new Error('500')));
-      const componente = crear();
-      componente.buscar('gazpacho');
-      expect(componente.errorBusqueda()).not.toBe('');
+        expect(router.navigate).toHaveBeenCalledWith(['/recetas'], {
+          queryParams: { q: 'arroz' },
+        });
+      }
 
-      recetas.listar.mockReturnValue(of(pagina(3, [1, 2, 3])));
-      componente.buscar('gazpacho');
+      reiniciar();
 
-      expect(componente.errorBusqueda()).toBe('');
-    });
+      {
+        recetas.listar.mockReturnValue(throwError(() => new Error('500')));
+        const componente = crear();
+
+        componente.buscar('gazpacho');
+
+        expect(componente.errorBusqueda()).toBe('No se pudo realizar la búsqueda.');
+        expect(componente.buscando()).toBe(false);
+        expect(router.navigate).not.toHaveBeenCalled();
+      }
+
+      reiniciar();
+
+      {
+        recetas.listar.mockReturnValue(throwError(() => new Error('500')));
+        const componente = crear();
+        componente.buscar('gazpacho');
+        expect(componente.errorBusqueda()).not.toBe('');
+
+        recetas.listar.mockReturnValue(of(pagina(3, [1, 2, 3])));
+        componente.buscar('gazpacho');
+
+        expect(componente.errorBusqueda()).toBe('');
+      }
+    }, 15_000);
   });
 });

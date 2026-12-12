@@ -29,7 +29,7 @@ describe('ReverseEstadisticasService', () => {
     azucares_racion: 4.25,
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     localStorage.removeItem('token');
 
     TestBed.configureTestingModule({
@@ -47,15 +47,23 @@ describe('ReverseEstadisticasService', () => {
     httpMock = TestBed.inject(
       HttpTestingController
     );
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     httpMock?.verify();
     localStorage.removeItem('token');
-  });
+  };
+  afterEach(limpiar);
 
-  it('obtiene estadísticas autenticadas para ambos periodos y el predeterminado', () => {
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
+  it('obtiene estadísticas autenticadas para ambos periodos y el predeterminado y propaga los errores devueltos por el backend', () => {
     expect(service).toBeTruthy();
 
     localStorage.setItem('token', 'token-prueba');
@@ -105,38 +113,39 @@ describe('ReverseEstadisticasService', () => {
 
       expect(resultado).toEqual(estadisticas);
     }
-  });
 
-  it('propaga los errores devueltos por el backend', () => {
+    reiniciar();
 
-    localStorage.setItem('token', 'token-prueba');
+    {
+      localStorage.setItem('token', 'token-prueba');
 
-    let estadoError: number | undefined;
+      let estadoError: number | undefined;
 
-    service.obtenerEstadisticas('all').subscribe({
-      next: () => {
-        throw new Error(
-          'No debería devolver estadísticas'
-        );
-      },
+      service.obtenerEstadisticas('all').subscribe({
+        next: () => {
+          throw new Error(
+            'No debería devolver estadísticas'
+          );
+        },
 
-      error: error => {
-        estadoError = error.status;
-      },
-    });
+        error: error => {
+          estadoError = error.status;
+        },
+      });
 
-    const req = httpMock.expectOne(
-      `${url}?periodo=all`
-    );
+      const req = httpMock.expectOne(
+        `${url}?periodo=all`
+      );
 
-    req.flush(
-      { error: 'Error interno del servidor' },
-      {
-        status: 500,
-        statusText: 'Internal Server Error',
-      }
-    );
+      req.flush(
+        { error: 'Error interno del servidor' },
+        {
+          status: 500,
+          statusText: 'Internal Server Error',
+        }
+      );
 
-    expect(estadoError).toBe(500);
-  });
+      expect(estadoError).toBe(500);
+    }
+  }, 15_000);
 });

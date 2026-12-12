@@ -16,7 +16,7 @@ describe('authGuard', () => {
     logout: vi.fn(),
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     TestBed.configureTestingModule({
@@ -28,7 +28,14 @@ describe('authGuard', () => {
         },
       ],
     });
-  });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
   function ejecutarGuard(url: string) {
     return TestBed.runInInjectionContext(() =>
@@ -39,41 +46,47 @@ describe('authGuard', () => {
     );
   }
 
-  it('permite acceder cuando la sesión está activa', () => {
-    authSimulado.sesionActiva.mockReturnValue(true);
+  it('permite acceder cuando la sesión está activa, redirige al login y limpia la sesión cuando no está activa y conserva la URL completa solicitada al redirigir', () => {
+    {
+      authSimulado.sesionActiva.mockReturnValue(true);
 
-    const resultado = ejecutarGuard('/perfil');
+      const resultado = ejecutarGuard('/perfil');
 
-    expect(resultado).toBe(true);
-    expect(authSimulado.logout).not.toHaveBeenCalled();
-  });
+      expect(resultado).toBe(true);
+      expect(authSimulado.logout).not.toHaveBeenCalled();
+    }
 
-  it('redirige al login y limpia la sesión cuando no está activa', () => {
-    authSimulado.sesionActiva.mockReturnValue(false);
+    reiniciar();
 
-    const resultado = ejecutarGuard('/perfil');
+    {
+      authSimulado.sesionActiva.mockReturnValue(false);
 
-    expect(authSimulado.logout).toHaveBeenCalledTimes(1);
-    expect(resultado).toBeInstanceOf(UrlTree);
+      const resultado = ejecutarGuard('/perfil');
 
-    const router = TestBed.inject(Router);
-    const destino = resultado as UrlTree;
+      expect(authSimulado.logout).toHaveBeenCalledTimes(1);
+      expect(resultado).toBeInstanceOf(UrlTree);
 
-    expect(router.serializeUrl(destino).split('?')[0])
-      .toBe('/login');
-    expect(destino.queryParams['returnUrl']).toBe('/perfil');
-  });
+      const router = TestBed.inject(Router);
+      const destino = resultado as UrlTree;
 
-  it('conserva la URL completa solicitada al redirigir', () => {
-    authSimulado.sesionActiva.mockReturnValue(false);
+      expect(router.serializeUrl(destino).split('?')[0])
+        .toBe('/login');
+      expect(destino.queryParams['returnUrl']).toBe('/perfil');
+    }
 
-    const url = '/recetas/nueva?categoria=2';
-    const resultado = ejecutarGuard(url);
+    reiniciar();
 
-    expect(resultado).toBeInstanceOf(UrlTree);
+    {
+      authSimulado.sesionActiva.mockReturnValue(false);
 
-    const destino = resultado as UrlTree;
+      const url = '/recetas/nueva?categoria=2';
+      const resultado = ejecutarGuard(url);
 
-    expect(destino.queryParams['returnUrl']).toBe(url);
-  });
+      expect(resultado).toBeInstanceOf(UrlTree);
+
+      const destino = resultado as UrlTree;
+
+      expect(destino.queryParams['returnUrl']).toBe(url);
+    }
+  }, 15_000);
 });

@@ -15,33 +15,43 @@ const manzana = { nombre: 'Manzana', cantidad: 150, unidad: 'g', kcal_100g: 59, 
 const huevos = { nombre: 'Huevos', cantidad: 2, unidad: 'ud', kcal_100g: 143, gramos_por_unidad: null };
 
 describe('calcularNutricion', () => {
-  it('suma las kcal de los ingredientes, las divide entre las raciones e ignora los nutrientes null', () => {
-    const r = calcularNutricion([leche, manzana], 2);
+  it('suma las kcal de los ingredientes, las divide entre las raciones e ignora los nutrientes null, marca como sin calcular una unidad "ud" sin peso conocido y usa el peso por unidad cuando se conoce', () => {
+    {
+      const r = calcularNutricion([leche, manzana], 2);
 
-    expect(r.total.kcal).toBe(217);
-    expect(r.por_racion.kcal).toBe(108);
-    expect(r.total.azucares_g).toBe(15.8);
+      expect(r.total.kcal).toBe(217);
+      expect(r.por_racion.kcal).toBe(108);
+      expect(r.total.azucares_g).toBe(15.8);
+    }
+
+    vi.clearAllMocks();
+
+    {
+      const r = calcularNutricion([manzana, huevos], 1);
+
+      expect(r.sin_calcular).toEqual(['Huevos']);
+    }
+
+    vi.clearAllMocks();
+
+    {
+      const r = calcularNutricion([{ ...huevos, gramos_por_unidad: 50 }], 1);
+
+      expect(r.total.kcal).toBe(143);
+    }
   });
 
-  it('marca como sin calcular una unidad "ud" sin peso conocido', () => {
-    const r = calcularNutricion([manzana, huevos], 1);
+  it('convierte a gramos', () => {
+    for (const [unidad, cantidad, kcal] of [
+      ['kg', 0.5, 500],
+      ['cda', 2, 30],
+    ]) {
+      vi.clearAllMocks();
 
-    expect(r.sin_calcular).toEqual(['Huevos']);
-  });
+      const r = calcularNutricion([{ ...manzana, kcal_100g: 100, cantidad, unidad }], 1);
 
-  it('usa el peso por unidad cuando se conoce', () => {
-    const r = calcularNutricion([{ ...huevos, gramos_por_unidad: 50 }], 1);
-
-    expect(r.total.kcal).toBe(143);
-  });
-
-  it.each([
-    ['kg', 0.5, 500],
-    ['cda', 2, 30],
-  ])('convierte %s a gramos', (unidad, cantidad, kcal) => {
-    const r = calcularNutricion([{ ...manzana, kcal_100g: 100, cantidad, unidad }], 1);
-
-    expect(r.total.kcal).toBe(kcal);
+      expect(r.total.kcal).toBe(kcal);
+    }
   });
 
   it('no cuenta un ingrediente sin cantidad', () => {
@@ -55,53 +65,65 @@ describe('calcularNutricion', () => {
 describe('calcularIngredientesNuevos', () => {
   const respuesta = (datos, ok = true) => ({ ok, json: async () => datos, text: async () => '' });
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
+  };
+  beforeEach(preparar);
 
-  it('no llama a las APIs si el ingrediente ya está en la base de datos', async () => {
-    const fetchSimulado = vi.fn();
-    vi.stubGlobal('fetch', fetchSimulado);
-    pool.query.mockResolvedValueOnce({ rows: [{}] });
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
 
-    const nuevos = await calcularIngredientesNuevos([{ nombre: 'Leche' }]);
+  it('no llama a las APIs si el ingrediente ya está en la base de datos, obtiene los nutrientes de un ingrediente nuevo, guarda el ingrediente sin nutrientes si USDA no da kcal y lanza INGREDIENTE_NO_EXISTE si USDA no lo reconoce', async () => {
+    {
+      const fetchSimulado = vi.fn();
+      vi.stubGlobal('fetch', fetchSimulado);
+      pool.query.mockResolvedValueOnce({ rows: [{}] });
 
-    expect(nuevos.size).toBe(0);
-    expect(fetchSimulado).not.toHaveBeenCalled();
-  });
+      const nuevos = await calcularIngredientesNuevos([{ nombre: 'Leche' }]);
 
-  it('obtiene los nutrientes de un ingrediente nuevo', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(respuesta({ translations: [{ text: 'Apple' }] }))
-      .mockResolvedValueOnce(respuesta({
-        foods: [{
-          fdcId: 1,
-          description: 'Apples, raw',
-          foodNutrients: [{ nutrientId: 1008, value: 52 }],
-        }],
-      }))
-      .mockResolvedValueOnce(respuesta({ foodPortions: [{ portionDescription: '1 medium', amount: 1, gramWeight: 182 }] })));
-    pool.query.mockResolvedValueOnce({ rows: [] });
+      expect(nuevos.size).toBe(0);
+      expect(fetchSimulado).not.toHaveBeenCalled();
+    }
 
-    const nuevos = await calcularIngredientesNuevos([{ nombre: 'Manzana' }]);
+    reiniciar();
 
-    expect(nuevos.get('manzana')).toMatchObject({ kcal_100g: 52, gramos_por_unidad: 182 });
-  });
+    {
+      vi.stubGlobal('fetch', vi.fn()
+        .mockResolvedValueOnce(respuesta({ translations: [{ text: 'Apple' }] }))
+        .mockResolvedValueOnce(respuesta({
+          foods: [{
+            fdcId: 1,
+            description: 'Apples, raw',
+            foodNutrients: [{ nutrientId: 1008, value: 52 }],
+          }],
+        }))
+        .mockResolvedValueOnce(respuesta({ foodPortions: [{ portionDescription: '1 medium', amount: 1, gramWeight: 182 }] })));
+      pool.query.mockResolvedValueOnce({ rows: [] });
 
-  it('guarda el ingrediente sin nutrientes si USDA no da kcal', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(respuesta({ translations: [{ text: 'Apple' }] }))
-      .mockResolvedValueOnce(respuesta({ foods: [{ fdcId: 1, description: 'Apples, raw', foodNutrients: [] }] })));
-    pool.query.mockResolvedValueOnce({ rows: [] });
+      const nuevos = await calcularIngredientesNuevos([{ nombre: 'Manzana' }]);
 
-    const nuevos = await calcularIngredientesNuevos([{ nombre: 'Manzana' }]);
+      expect(nuevos.get('manzana')).toMatchObject({ kcal_100g: 52, gramos_por_unidad: 182 });
+    }
 
-    expect(nuevos.get('manzana')).toEqual({});
-  });
+    reiniciar();
 
-  it('lanza INGREDIENTE_NO_EXISTE si USDA no lo reconoce', async () => {
+    {
+      vi.stubGlobal('fetch', vi.fn()
+        .mockResolvedValueOnce(respuesta({ translations: [{ text: 'Apple' }] }))
+        .mockResolvedValueOnce(respuesta({ foods: [{ fdcId: 1, description: 'Apples, raw', foodNutrients: [] }] })));
+      pool.query.mockResolvedValueOnce({ rows: [] });
+
+      const nuevos = await calcularIngredientesNuevos([{ nombre: 'Manzana' }]);
+
+      expect(nuevos.get('manzana')).toEqual({});
+    }
+
+    reiniciar();
+
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(respuesta({ translations: [{ text: 'Xyzzy' }] }))
       .mockResolvedValueOnce(respuesta({ foods: [] })));
@@ -111,7 +133,7 @@ describe('calcularIngredientesNuevos', () => {
       .rejects.toMatchObject({ codigo: 'INGREDIENTE_NO_EXISTE' });
   });
 
-  it('entre las coincidencias de USDA elige la de kcal mediana, aunque las kcal vengan como "Energy"', async () => {
+  it('entre las coincidencias de USDA elige la de kcal mediana, aunque las kcal vengan como "Energy", lanza INGREDIENTE_NO_EXISTE si ninguna descripción de USDA coincide con el nombre traducido y lanza SERVICIO_NO_DISPONIBLE si falla una API', async () => {
     const fetchSimulado = vi.fn()
       .mockResolvedValueOnce(respuesta({ translations: [{ text: 'Apple juice' }] }))
       .mockResolvedValueOnce(respuesta({
@@ -144,9 +166,9 @@ describe('calcularIngredientesNuevos', () => {
     });
     expect(fetchSimulado).toHaveBeenCalledTimes(3);
     expect(fetchSimulado.mock.calls[2][0]).toContain('/food/2?');
-  });
 
-  it('lanza INGREDIENTE_NO_EXISTE si ninguna descripción de USDA coincide con el nombre traducido', async () => {
+    reiniciar();
+
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(respuesta({ translations: [{ text: 'Apple juice' }] }))
       .mockResolvedValueOnce(respuesta({
@@ -156,9 +178,9 @@ describe('calcularIngredientesNuevos', () => {
 
     await expect(calcularIngredientesNuevos([{ nombre: 'Zumo de manzana' }]))
       .rejects.toMatchObject({ codigo: 'INGREDIENTE_NO_EXISTE', ingrediente: 'Zumo de manzana' });
-  });
 
-  it('lanza SERVICIO_NO_DISPONIBLE si falla una API', async () => {
+    reiniciar();
+
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(respuesta({}, false)));
     pool.query.mockResolvedValueOnce({ rows: [] });
 

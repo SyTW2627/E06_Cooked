@@ -12,7 +12,7 @@ describe('RecuperarPassword', () => {
     solicitarRecuperacion: vi.fn(),
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     TestBed.configureTestingModule({
@@ -23,7 +23,14 @@ describe('RecuperarPassword', () => {
         { provide: AuthService, useValue: authMock },
       ],
     });
-  });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
   async function crear() {
     const harness = await RouterTestingHarness.create();
@@ -44,80 +51,92 @@ describe('RecuperarPassword', () => {
     expect(componente.form.getRawValue()).toEqual({ correo: '' });
   });
 
-  it.each([
-    ['vacío', ''],
-    ['con formato inválido', 'no-es-un-correo'],
-  ])('no llama al servidor con un correo %s', async (_caso, correo) => {
-    const componente = await crear();
-    componente.form.setValue({ correo });
+  it('no llama al servidor con un correo', async () => {
+    for (const [_caso, correo] of [
+      ['vacío', ''],
+      ['con formato inválido', 'no-es-un-correo'],
+    ]) {
+      reiniciar();
 
-    componente.enviar();
+      const componente = await crear();
+      componente.form.setValue({ correo });
 
-    expect(authMock.solicitarRecuperacion).not.toHaveBeenCalled();
-    expect(componente.form.controls.correo.touched).toBe(true);
-    expect(componente.cargando()).toBe(false);
-    expect(componente.enviado()).toBe(false);
-  });
+      componente.enviar();
 
-  it('envía el correo y queda cargando mientras espera', async () => {
-    authMock.solicitarRecuperacion.mockReturnValue(NEVER);
-    const componente = await crear();
-    componente.form.setValue({ correo: 'prueba@example.com' });
-    componente.errorEnvio.set('error anterior');
+      expect(authMock.solicitarRecuperacion).not.toHaveBeenCalled();
+      expect(componente.form.controls.correo.touched).toBe(true);
+      expect(componente.cargando()).toBe(false);
+      expect(componente.enviado()).toBe(false);
+    }
+  }, 15_000);
 
-    componente.enviar();
+  it('envía el correo y queda cargando mientras espera, marca la solicitud como enviada cuando el servidor responde, muestra el error del servidor y deja de cargar y muestra un mensaje genérico si el servidor no responde', async () => {
+    {
+      authMock.solicitarRecuperacion.mockReturnValue(NEVER);
+      const componente = await crear();
+      componente.form.setValue({ correo: 'prueba@example.com' });
+      componente.errorEnvio.set('error anterior');
 
-    expect(authMock.solicitarRecuperacion).toHaveBeenCalledExactlyOnceWith(
-      'prueba@example.com'
-    );
-    expect(componente.cargando()).toBe(true);
-    expect(componente.enviado()).toBe(false);
-    expect(componente.errorEnvio()).toBe('');
-  });
+      componente.enviar();
 
-  it('marca la solicitud como enviada cuando el servidor responde', async () => {
-    authMock.solicitarRecuperacion.mockReturnValue(of({}));
-    const componente = await crear();
-    componente.form.setValue({ correo: 'prueba@example.com' });
+      expect(authMock.solicitarRecuperacion).toHaveBeenCalledExactlyOnceWith(
+        'prueba@example.com'
+      );
+      expect(componente.cargando()).toBe(true);
+      expect(componente.enviado()).toBe(false);
+      expect(componente.errorEnvio()).toBe('');
+    }
 
-    componente.enviar();
+    reiniciar();
 
-    expect(componente.enviado()).toBe(true);
-    expect(componente.cargando()).toBe(false);
-    expect(componente.errorEnvio()).toBe('');
-  });
+    {
+      authMock.solicitarRecuperacion.mockReturnValue(of({}));
+      const componente = await crear();
+      componente.form.setValue({ correo: 'prueba@example.com' });
 
-  it('muestra el error del servidor y deja de cargar', async () => {
-    authMock.solicitarRecuperacion.mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 400,
-            error: { error: 'Introduce un correo válido.' },
-          })
-      )
-    );
-    const componente = await crear();
-    componente.form.setValue({ correo: 'prueba@example.com' });
+      componente.enviar();
 
-    componente.enviar();
+      expect(componente.enviado()).toBe(true);
+      expect(componente.cargando()).toBe(false);
+      expect(componente.errorEnvio()).toBe('');
+    }
 
-    expect(componente.errorEnvio()).toBe('Introduce un correo válido.');
-    expect(componente.cargando()).toBe(false);
-    expect(componente.enviado()).toBe(false);
-  });
+    reiniciar();
 
-  it('muestra un mensaje genérico si el servidor no responde', async () => {
-    authMock.solicitarRecuperacion.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 0, error: null }))
-    );
-    const componente = await crear();
-    componente.form.setValue({ correo: 'prueba@example.com' });
+    {
+      authMock.solicitarRecuperacion.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { error: 'Introduce un correo válido.' },
+            })
+        )
+      );
+      const componente = await crear();
+      componente.form.setValue({ correo: 'prueba@example.com' });
 
-    componente.enviar();
+      componente.enviar();
 
-    expect(componente.errorEnvio()).toBe('No se pudo conectar con el servidor.');
-    expect(componente.cargando()).toBe(false);
-    expect(componente.enviado()).toBe(false);
-  });
+      expect(componente.errorEnvio()).toBe('Introduce un correo válido.');
+      expect(componente.cargando()).toBe(false);
+      expect(componente.enviado()).toBe(false);
+    }
+
+    reiniciar();
+
+    {
+      authMock.solicitarRecuperacion.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 0, error: null }))
+      );
+      const componente = await crear();
+      componente.form.setValue({ correo: 'prueba@example.com' });
+
+      componente.enviar();
+
+      expect(componente.errorEnvio()).toBe('No se pudo conectar con el servidor.');
+      expect(componente.cargando()).toBe(false);
+      expect(componente.enviado()).toBe(false);
+    }
+  }, 15_000);
 });

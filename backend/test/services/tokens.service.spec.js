@@ -15,7 +15,7 @@ let crearTokenAcceso;
 let verificarTokenAcceso;
 let duracionTokenSegundos;
 
-beforeEach(async () => {
+const preparar = async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-15T12:00:00Z'));
   vi.stubEnv('JWT_SECRET', secretoPrueba);
@@ -26,12 +26,20 @@ beforeEach(async () => {
   crearTokenAcceso = servicio.crearTokenAcceso;
   verificarTokenAcceso = servicio.verificarTokenAcceso;
   duracionTokenSegundos = servicio.duracionTokenSegundos;
-});
+};
+beforeEach(preparar);
 
-afterEach(() => {
+const limpiar = () => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
-});
+};
+afterEach(limpiar);
+
+async function reiniciar() {
+  await limpiar();
+  vi.clearAllMocks();
+  await preparar();
+}
 
 function firmarToken(cambios = {}, opciones = {}) {
   return jwt.sign(
@@ -54,7 +62,7 @@ function firmarToken(cambios = {}, opciones = {}) {
 }
 
 describe('Tokens de acceso', () => {
-  it('crea un token verificable con los datos de la sesión', () => {
+  it('crea un token verificable con los datos de la sesión y genera un identificador diferente para cada token', async () => {
     const token = crearTokenAcceso(1, 2);
     const datos = verificarTokenAcceso(token);
 
@@ -67,73 +75,86 @@ describe('Tokens de acceso', () => {
     expect(datos.jti.length).toBeGreaterThan(0);
     expect(datos.exp - datos.iat).toBe(3600);
     expect(duracionTokenSegundos).toBe(3600);
-  });
 
-  it('genera un identificador diferente para cada token', () => {
+    await reiniciar();
+
     const primero = verificarTokenAcceso(crearTokenAcceso(1, 0));
     const segundo = verificarTokenAcceso(crearTokenAcceso(1, 0));
 
     expect(primero.jti).not.toBe(segundo.jti);
   });
 
-  it.each([-1, 1.5, '1', undefined])(
-    'rechaza una versión de sesión inválida: %s',
-    (version) => {
+  it('rechaza una versión de sesión inválida', async () => {
+    for (const version of [-1, 1.5, '1', undefined]) {
+      await reiniciar();
+
       expect(() => crearTokenAcceso(1, version)).toThrow(
         'La versión de sesión debe ser un entero no negativo.'
       );
     }
-  );
-
-  it('rechaza un token cuando alcanza su caducidad', () => {
-    const token = crearTokenAcceso(1, 0);
-
-    vi.setSystemTime(new Date('2026-11-15T13:00:00Z'));
-
-    expect(() => verificarTokenAcceso(token))
-      .toThrow(jwt.TokenExpiredError);
   });
 
-  it('rechaza un token firmado con otra clave', () => {
-    const token = jwt.sign(
-      { tipo: 'acceso', version_sesion: 0 },
-      Buffer.from('cd'.repeat(32), 'hex'),
-      {
-        algorithm: 'HS256',
-        subject: '1',
-        jwtid: 'token-prueba',
-        issuer: 'cooked',
-        audience: 'cooked-api',
-        expiresIn: 900,
-      }
-    );
+  it('rechaza un token cuando alcanza su caducidad y rechaza un token firmado con otra clave', async () => {
+    {
+      const token = crearTokenAcceso(1, 0);
 
-    expect(() => verificarTokenAcceso(token))
-      .toThrow(jwt.JsonWebTokenError);
+      vi.setSystemTime(new Date('2026-11-15T13:00:00Z'));
+
+      expect(() => verificarTokenAcceso(token))
+        .toThrow(jwt.TokenExpiredError);
+    }
+
+    await reiniciar();
+
+    {
+      const token = jwt.sign(
+        { tipo: 'acceso', version_sesion: 0 },
+        Buffer.from('cd'.repeat(32), 'hex'),
+        {
+          algorithm: 'HS256',
+          subject: '1',
+          jwtid: 'token-prueba',
+          issuer: 'cooked',
+          audience: 'cooked-api',
+          expiresIn: 900,
+        }
+      );
+
+      expect(() => verificarTokenAcceso(token))
+        .toThrow(jwt.JsonWebTokenError);
+    }
   });
 
-  it.each([
-    { issuer: 'otro-emisor' },
-    { audience: 'otra-api' },
-    { algorithm: 'HS384' },
-  ])('rechaza opciones de firma no admitidas: %j', (opciones) => {
-    const token = firmarToken({}, opciones);
+  it('rechaza opciones de firma no admitidas', async () => {
+    for (const opciones of [
+      { issuer: 'otro-emisor' },
+      { audience: 'otra-api' },
+      { algorithm: 'HS384' },
+    ]) {
+      await reiniciar();
 
-    expect(() => verificarTokenAcceso(token))
-      .toThrow(jwt.JsonWebTokenError);
+      const token = firmarToken({}, opciones);
+
+      expect(() => verificarTokenAcceso(token))
+        .toThrow(jwt.JsonWebTokenError);
+    }
   });
 
-  it.each([
-    { tipo: 'recuperacion' },
-    { sub: '0' },
-    { sub: 'abc' },
-    { jti: '' },
-    { version_sesion: -1 },
-    { version_sesion: 1.5 },
-  ])('rechaza datos de acceso inválidos: %j', (cambios) => {
-    const token = firmarToken(cambios);
+  it('rechaza datos de acceso inválidos', async () => {
+    for (const cambios of [
+      { tipo: 'recuperacion' },
+      { sub: '0' },
+      { sub: 'abc' },
+      { jti: '' },
+      { version_sesion: -1 },
+      { version_sesion: 1.5 },
+    ]) {
+      await reiniciar();
 
-    expect(() => verificarTokenAcceso(token))
-      .toThrow(jwt.JsonWebTokenError);
+      const token = firmarToken(cambios);
+
+      expect(() => verificarTokenAcceso(token))
+        .toThrow(jwt.JsonWebTokenError);
+    }
   });
 });

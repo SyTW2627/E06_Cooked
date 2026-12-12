@@ -39,35 +39,41 @@ function prepararDatos(recetas, resenas = [], preferencias = {}) {
 }
 
 describe('obtenerAfinidad', () => {
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
-  });
+  };
+  beforeEach(preparar);
 
-  it('devuelve null si la receta no existe', async () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
+
+  it('devuelve null si la receta no existe, una receta del usuario devuelve el estado propia, una receta reseñada devuelve su nota y convierte los ids de los arrays a números para aplicar las exclusiones', async () => {
     prepararDatos([fila(1)]);
 
     expect(await obtenerAfinidad(7, 99)).toBeNull();
-  });
 
-  it('una receta del usuario devuelve el estado propia', async () => {
+    reiniciar();
+
     prepararDatos([fila(1, { autor_id: 7 })]);
 
     expect(await obtenerAfinidad(7, 1)).toEqual({ estado: 'propia' });
-  });
 
-  it('una receta reseñada devuelve su nota', async () => {
+    reiniciar();
+
     prepararDatos([fila(1)], [{ usuario_id: 7, receta_id: 1, puntuacion: 4 }]);
 
     expect(await obtenerAfinidad(7, 1)).toEqual({ estado: 'resenada', puntuacion: 4 });
-  });
 
-  it('convierte los ids de los arrays a números para aplicar las exclusiones', async () => {
+    reiniciar();
+
     prepararDatos([fila(1)], [], { ingredientes_excluidos: [10] });
 
     expect(await obtenerAfinidad(7, 1)).toEqual({ estado: 'excluida' });
   });
 
-  it('sin historial ni favoritas pide las preferencias, no es personalizada y el desglose solo tiene popularidad', async () => {
+  it('sin historial ni favoritas pide las preferencias, no es personalizada y el desglose solo tiene popularidad, el desglose usa las reseñas de la base: con una reseña de 5 hay contenido y con una categoría favorita de la receta es personalizada', async () => {
     prepararDatos([fila(1), fila(2, { valoracion_media: 2 })]);
 
     const resultado = await obtenerAfinidad(7, 1);
@@ -79,21 +85,23 @@ describe('obtenerAfinidad', () => {
       popularidad: { puntuacion: expect.any(Number), peso: 0.3 },
       colaborativo: null,
     });
-  });
 
-  it('el desglose usa las reseñas de la base: con una reseña de 5 hay contenido', async () => {
-    prepararDatos(
-      [fila(1, { ingredientes: ['10', '11'] }), fila(2, { ingredientes: ['10', '12'] }), fila(3, { ingredientes: ['13'] })],
-      [{ usuario_id: 7, receta_id: 1, puntuacion: 5 }]
-    );
+    reiniciar();
 
-    const { desglose } = await obtenerAfinidad(7, 2);
+    {
+      prepararDatos(
+        [fila(1, { ingredientes: ['10', '11'] }), fila(2, { ingredientes: ['10', '12'] }), fila(3, { ingredientes: ['13'] })],
+        [{ usuario_id: 7, receta_id: 1, puntuacion: 5 }]
+      );
 
-    expect(desglose.contenido).toEqual({ puntuacion: expect.any(Number), peso: 0.5 });
-    expect(desglose.contenido.puntuacion).toBeGreaterThan(0);
-  });
+      const { desglose } = await obtenerAfinidad(7, 2);
 
-  it('con una categoría favorita de la receta es personalizada', async () => {
+      expect(desglose.contenido).toEqual({ puntuacion: expect.any(Number), peso: 0.5 });
+      expect(desglose.contenido.puntuacion).toBeGreaterThan(0);
+    }
+
+    reiniciar();
+
     prepararDatos([fila(1)], [], { categorias_favoritas: [2] });
 
     expect(await obtenerAfinidad(7, 1)).toMatchObject({

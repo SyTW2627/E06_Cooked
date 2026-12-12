@@ -11,10 +11,16 @@ import {
   quitarIngrediente,
 } from '../../src/services/despensa.service.js';
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
   vi.unstubAllGlobals();
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 const filaArroz = { ingrediente_id: '20', nombre: 'arroz', cantidad: '250.00', unidad: 'g' };
 const arroz = { ingredienteId: 20, nombre: 'arroz', cantidad: 250, unidad: 'g' };
@@ -31,7 +37,7 @@ describe('listarDespensa', () => {
 });
 
 describe('anadirIngrediente', () => {
-  it('lo inserta y lo devuelve con su nombre, sin llamar a ninguna API externa', async () => {
+  it('lo inserta y lo devuelve con su nombre, sin llamar a ninguna API externa y devuelve null si ya estaba en la despensa (ON CONFLICT no inserta nada)', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
     query.mockResolvedValue({ rows: [filaArroz] });
@@ -41,9 +47,9 @@ describe('anadirIngrediente', () => {
     expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), [7, 20, 250, 'g']);
     expect(ingrediente).toEqual(arroz);
     expect(fetch).not.toHaveBeenCalled();
-  });
 
-  it('devuelve null si ya estaba en la despensa (ON CONFLICT no inserta nada)', async () => {
+    reiniciar();
+
     query.mockResolvedValue({ rows: [] });
 
     expect(await anadirIngrediente(7, { ingredienteId: 20, cantidad: null, unidad: null })).toBeNull();
@@ -51,28 +57,36 @@ describe('anadirIngrediente', () => {
 });
 
 describe('actualizarIngrediente', () => {
-  it.each([
-    ['devuelve el ingrediente actualizado', [filaArroz], arroz],
-    ['devuelve null si no está en mi despensa', [], null],
-  ])('%s', async (_caso, rows, esperado) => {
-    query.mockResolvedValue({ rows });
+  it('', async () => {
+    for (const [_caso, rows, esperado] of [
+      ['devuelve el ingrediente actualizado', [filaArroz], arroz],
+      ['devuelve null si no está en mi despensa', [], null],
+    ]) {
+      reiniciar();
 
-    const ingrediente = await actualizarIngrediente(7, 20, { cantidad: 250, unidad: 'g' });
+      query.mockResolvedValue({ rows });
 
-    expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), [7, 20, 250, 'g']);
-    expect(ingrediente).toEqual(esperado);
+      const ingrediente = await actualizarIngrediente(7, 20, { cantidad: 250, unidad: 'g' });
+
+      expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), [7, 20, 250, 'g']);
+      expect(ingrediente).toEqual(esperado);
+    }
   });
 });
 
 describe('quitarIngrediente', () => {
-  it.each([
-    ['true si lo ha borrado', 1, true],
-    ['false si no estaba', 0, false],
-  ])('devuelve %s', async (_caso, rowCount, esperado) => {
-    query.mockResolvedValue({ rowCount });
+  it('devuelve', async () => {
+    for (const [_caso, rowCount, esperado] of [
+      ['true si lo ha borrado', 1, true],
+      ['false si no estaba', 0, false],
+    ]) {
+      reiniciar();
 
-    expect(await quitarIngrediente(7, 20)).toBe(esperado);
-    expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), [7, 20]);
+      query.mockResolvedValue({ rowCount });
+
+      expect(await quitarIngrediente(7, 20)).toBe(esperado);
+      expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), [7, 20]);
+    }
   });
 });
 
@@ -83,21 +97,28 @@ describe('anadirALaCompra', () => {
     { ingredienteId: 30, nombre: 'setas', cantidad: 1.5, unidad: 'ud' },
   ];
 
-  beforeEach(() => {
+  const prepararPrueba = () => {
     connect.mockResolvedValue(cliente);
     cliente.query.mockImplementation(async (sql) =>
       sql.includes('SELECT id') ? { rows: [{ id: 9 }] } : { rows: [] }
     );
-  });
+  };
+  beforeEach(prepararPrueba);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+    prepararPrueba();
+  }
 
   const consultas = () => cliente.query.mock.calls.map(([sql]) => sql.replace(/\s+/g, ' ').trim());
 
-  it('sin nada que falte no toca la base de datos y devuelve 0', async () => {
+  it('sin nada que falte no toca la base de datos y devuelve 0, en una transacción crea el menú si no existe y añade cada línea, sumando y desmarcando si ya estaba; devuelve cuántas y si algo falla, hace ROLLBACK, libera la conexión y lanza el error', async () => {
     expect(await anadirALaCompra(7, '2026-11-30', [])).toBe(0);
     expect(connect).not.toHaveBeenCalled();
-  });
 
-  it('en una transacción crea el menú si no existe y añade cada línea, sumando y desmarcando si ya estaba; devuelve cuántas', async () => {
+    reiniciar();
+
     const anadidos = await anadirALaCompra(7, '2026-11-30', faltan);
 
     expect(anadidos).toBe(2);
@@ -112,9 +133,9 @@ describe('anadirALaCompra', () => {
     expect(consultas()[3]).toMatch(
       /ON CONFLICT \(menu_id, ingrediente_id, unidad\) DO UPDATE SET cantidad = lista_compra\.cantidad \+ EXCLUDED\.cantidad, comprado = FALSE/
     );
-  });
 
-  it('si algo falla, hace ROLLBACK, libera la conexión y lanza el error', async () => {
+    reiniciar();
+
     const error = new Error('BD caída');
     cliente.query.mockImplementation(async (sql) => {
       if (sql.includes('lista_compra')) throw error;

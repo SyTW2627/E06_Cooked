@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pool } from '../../src/db.js';
 import {
   obtenerEstadisticasReverse,
@@ -20,11 +20,17 @@ describe('obtenerEstadisticasReverse', () => {
     azucares_racion: 4.25,
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
-  });
+  };
+  beforeEach(preparar);
 
-  it('devuelve las estadísticas para ambos periodos y utiliza 7 por defecto', async () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
+
+  it('devuelve las estadísticas para ambos periodos y utiliza 7 por defecto, gestiona historiales vacíos o sin información nutricional completa y propaga los errores de PostgreSQL', async () => {
     for (const [periodo, esperado, fecha] of [
       [undefined, '7', '2026-12-07'],
       ['7', '7', '2026-12-07'],
@@ -62,9 +68,9 @@ describe('obtenerEstadisticasReverse', () => {
         [1, esperado]
       );
     }
-  });
 
-  it('gestiona historiales vacíos o sin información nutricional completa', async () => {
+    reiniciar();
+
     for (const total of [0, 3]) {
       const datos = {
         preparaciones_totales: total,
@@ -93,9 +99,9 @@ describe('obtenerEstadisticasReverse', () => {
         ...datos,
       });
     }
-  });
 
-  it('propaga los errores de PostgreSQL', async () => {
+    reiniciar();
+
     const error = new Error('Error de base de datos');
 
     pool.query.mockRejectedValueOnce(error);

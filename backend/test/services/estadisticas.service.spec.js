@@ -10,11 +10,17 @@ import { pool } from '../../src/db.js';
 import { obtenerEstadisticasPerfil } from '../../src/services/estadisticas.service.js';
 
 describe('Estadísticas del perfil', () => {
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
-  });
+  };
+  beforeEach(preparar);
 
-  it('consulta las estadísticas para el usuario indicado', async () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
+
+  it('consulta las estadísticas para el usuario indicado, conserva los contadores con valor cero y propaga un fallo de la base de datos', async () => {
     const estadisticas = {
       recetas_publicadas: 2,
       amigos: 3,
@@ -32,9 +38,9 @@ describe('Estadísticas del perfil', () => {
       [7]
     );
     expect(resultado).toEqual(estadisticas);
-  });
 
-  it('conserva los contadores con valor cero', async () => {
+    reiniciar();
+
     pool.query.mockResolvedValue({
       rows: [{
         recetas_publicadas: 0,
@@ -48,9 +54,9 @@ describe('Estadísticas del perfil', () => {
       amigos: 0,
       resenas_publicadas: 0,
     });
-  });
 
-  it('propaga un fallo de la base de datos', async () => {
+    reiniciar();
+
     const error = new Error('Base de datos no disponible');
     pool.query.mockRejectedValue(error);
 

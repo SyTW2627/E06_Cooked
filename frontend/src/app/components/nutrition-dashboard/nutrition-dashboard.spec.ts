@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { beforeEach, it, vi } from 'vitest';
 import { of, throwError, Subject } from 'rxjs';
 
 import { NutritionDashboard } from './nutrition-dashboard';
@@ -37,7 +37,7 @@ describe('NutritionDashboard', () => {
     ],
   };
 
-  beforeEach(async () => {
+  const preparar = async () => {
     vi.resetAllMocks();
 
     servicio.obtenerEstadisticas.mockReturnValue(
@@ -56,10 +56,16 @@ describe('NutritionDashboard', () => {
 
     fixture = TestBed.createComponent(NutritionDashboard);
     component = fixture.componentInstance;
-  });
+  };
+  beforeEach(preparar);
 
-  it('carga las estadísticas, cambia el periodo y comunica los resultados', () => {
+  async function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    await preparar();
+  }
 
+  it('carga las estadísticas, cambia el periodo y comunica los resultados, calcula y formatea las diferencias nutricionales y gestiona la carga, los errores, el reintento y la cancelación de peticiones', async () => {
     const emitir = vi.spyOn(
       component.estadisticasActualizadas,
       'emit'
@@ -107,9 +113,8 @@ describe('NutritionDashboard', () => {
     expect(component.estadisticas()).toEqual(mensual);
 
     expect(emitir).toHaveBeenLastCalledWith(mensual);
-  });
 
-  it('calcula y formatea las diferencias nutricionales', () => {
+    await reiniciar();
 
     component.estadisticas.set(estadisticas);
 
@@ -170,9 +175,8 @@ describe('NutritionDashboard', () => {
       .toBeNull();
 
     expect(component.obtenerResumen()).toEqual([]);
-  });
 
-  it('gestiona la carga, los errores, el reintento y la cancelación de peticiones', () => {
+    await reiniciar();
 
     const primera = new Subject<EstadisticasReverse>();
     const segunda = new Subject<EstadisticasReverse>();
@@ -230,5 +234,5 @@ describe('NutritionDashboard', () => {
     expect(component.error()).toBe('');
     expect(component.cargando()).toBe(false);
     expect(component.estadisticas()?.periodo).toBe('all');
-  });
+  }, 15_000);
 });

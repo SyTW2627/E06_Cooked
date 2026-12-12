@@ -10,14 +10,20 @@ import {
   marcarLeidas,
 } from '../../src/services/notificaciones.service.js';
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 const sqlDe = (llamada) => query.mock.calls[llamada][0];
 
 describe('listarNotificaciones', () => {
-  it('devuelve las filas de la consulta para el usuario, las 20 últimas por defecto y de la más reciente a la más antigua', async () => {
+  it('devuelve las filas de la consulta para el usuario, las 20 últimas por defecto y de la más reciente a la más antigua y respeta el límite indicado', async () => {
     const fila = { tipo: 'resena', id: 3, receta_id: 5, receta_titulo: 'Gazpacho', leida: false };
     query.mockResolvedValue({ rows: [fila] });
 
@@ -27,9 +33,9 @@ describe('listarNotificaciones', () => {
     expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), [7, 20]);
     expect(notificaciones).toEqual([fila]);
     expect(sqlDe(0)).toContain('ORDER BY av.fecha DESC');
-  });
 
-  it('respeta el límite indicado', async () => {
+    reiniciar();
+
     query.mockResolvedValue({ rows: [] });
 
     await listarNotificaciones(7, 5);
@@ -39,19 +45,23 @@ describe('listarNotificaciones', () => {
 });
 
 describe('contarNoLeidas', () => {
-  it.each([
-    ['devuelve el número de avisos nuevos', [{ total: 4 }], 4],
-    ['devuelve 0 si el usuario no existe (la consulta no da filas)', [], 0],
-  ])('%s', async (_caso, rows, esperado) => {
-    query.mockResolvedValue({ rows });
+  it('', async () => {
+    for (const [_caso, rows, esperado] of [
+      ['devuelve el número de avisos nuevos', [{ total: 4 }], 4],
+      ['devuelve 0 si el usuario no existe (la consulta no da filas)', [], 0],
+    ]) {
+      reiniciar();
 
-    expect(await contarNoLeidas(7)).toBe(esperado);
-    expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), [7]);
+      query.mockResolvedValue({ rows });
+
+      expect(await contarNoLeidas(7)).toBe(esperado);
+      expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), [7]);
+    }
   });
 });
 
 describe('listado y contador', () => {
-  it('usan exactamente los mismos avisos y la misma referencia de "leído"', async () => {
+  it('usan exactamente los mismos avisos y la misma referencia de "leído" y sin fila en notificaciones_vistas usa la fecha de alta y aplica los filtros de cada tipo de aviso', async () => {
     query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: 0 }] });
 
     await listarNotificaciones(7);
@@ -60,9 +70,9 @@ describe('listado y contador', () => {
     const comun = sqlDe(0).slice(0, sqlDe(0).indexOf(')\n  SELECT') + 1);
     expect(comun.length).toBeGreaterThan(100);
     expect(sqlDe(1).startsWith(comun)).toBe(true);
-  });
 
-  it('sin fila en notificaciones_vistas usa la fecha de alta y aplica los filtros de cada tipo de aviso', async () => {
+    reiniciar();
+
     query.mockResolvedValue({ rows: [] });
 
     await listarNotificaciones(7);

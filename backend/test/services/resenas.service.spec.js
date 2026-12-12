@@ -15,87 +15,101 @@ import {
 } from '../../src/services/resenas.service.js';
 
 describe('Listar reseñas propias', () => {
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
-  });
+  };
+  beforeEach(preparar);
 
-  it('devuelve las reseñas y calcula el desplazamiento de la página', async () => {
-    const resena = {
-      id: 19,
-      puntuacion: 4,
-      comentario: 'Muy buena receta',
-      creado_en: '2026-11-12T20:00:00Z',
-      actualizado_en: '2026-11-12T20:00:00Z',
-      receta_id: 2,
-      receta_titulo: 'Arroz cremoso con setas',
-    };
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
 
-    pool.query
-      .mockResolvedValueOnce({ rows: [{ total: 6 }] })
-      .mockResolvedValueOnce({ rows: [resena] });
+  it('devuelve las reseñas y calcula el desplazamiento de la página, devuelve una lista vacía si el usuario no tiene reseñas, propaga un error del conteo sin consultar la lista y propaga un error al consultar la lista', async () => {
+    {
+      const resena = {
+        id: 19,
+        puntuacion: 4,
+        comentario: 'Muy buena receta',
+        creado_en: '2026-11-12T20:00:00Z',
+        actualizado_en: '2026-11-12T20:00:00Z',
+        receta_id: 2,
+        receta_titulo: 'Arroz cremoso con setas',
+      };
 
-    const resultado = await listarMisResenas(7, 2, 5);
+      pool.query
+        .mockResolvedValueOnce({ rows: [{ total: 6 }] })
+        .mockResolvedValueOnce({ rows: [resena] });
 
-    expect(pool.query).toHaveBeenNthCalledWith(
-      1,
-      expect.stringContaining('WHERE usuario_id = $1'),
-      [7]
-    );
+      const resultado = await listarMisResenas(7, 2, 5);
 
-    expect(pool.query).toHaveBeenNthCalledWith(
-      2,
-      expect.stringContaining('WHERE re.usuario_id = $1'),
-      [7, 5, 5]
-    );
+      expect(pool.query).toHaveBeenNthCalledWith(
+        1,
+        expect.stringContaining('WHERE usuario_id = $1'),
+        [7]
+      );
 
-    expect(resultado).toEqual({
-      items: [resena],
-      total: 6,
-      pagina: 2,
-      limite: 5,
-    });
-  });
+      expect(pool.query).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining('WHERE re.usuario_id = $1'),
+        [7, 5, 5]
+      );
 
-  it('devuelve una lista vacía si el usuario no tiene reseñas', async () => {
-    pool.query
-      .mockResolvedValueOnce({ rows: [{ total: 0 }] })
-      .mockResolvedValueOnce({ rows: [] });
+      expect(resultado).toEqual({
+        items: [resena],
+        total: 6,
+        pagina: 2,
+        limite: 5,
+      });
+    }
 
-    const resultado = await listarMisResenas(7, 1, 5);
+    reiniciar();
 
-    expect(resultado).toEqual({
-      items: [],
-      total: 0,
-      pagina: 1,
-      limite: 5,
-    });
+    {
+      pool.query
+        .mockResolvedValueOnce({ rows: [{ total: 0 }] })
+        .mockResolvedValueOnce({ rows: [] });
 
-    expect(pool.query).toHaveBeenNthCalledWith(
-      2,
-      expect.any(String),
-      [7, 5, 0]
-    );
-  });
+      const resultado = await listarMisResenas(7, 1, 5);
 
-  it('propaga un error del conteo sin consultar la lista', async () => {
-    const error = new Error('Fallo al contar reseñas');
-    pool.query.mockRejectedValueOnce(error);
+      expect(resultado).toEqual({
+        items: [],
+        total: 0,
+        pagina: 1,
+        limite: 5,
+      });
 
-    await expect(listarMisResenas(7, 1, 5))
-      .rejects.toBe(error);
+      expect(pool.query).toHaveBeenNthCalledWith(
+        2,
+        expect.any(String),
+        [7, 5, 0]
+      );
+    }
 
-    expect(pool.query).toHaveBeenCalledTimes(1);
-  });
+    reiniciar();
 
-  it('propaga un error al consultar la lista', async () => {
-    const error = new Error('Fallo al consultar reseñas');
+    {
+      const error = new Error('Fallo al contar reseñas');
+      pool.query.mockRejectedValueOnce(error);
 
-    pool.query
-      .mockResolvedValueOnce({ rows: [{ total: 1 }] })
-      .mockRejectedValueOnce(error);
+      await expect(listarMisResenas(7, 1, 5))
+        .rejects.toBe(error);
 
-    await expect(listarMisResenas(7, 1, 5))
-      .rejects.toBe(error);
+      expect(pool.query).toHaveBeenCalledTimes(1);
+    }
+
+    reiniciar();
+
+    {
+      const error = new Error('Fallo al consultar reseñas');
+
+      pool.query
+        .mockResolvedValueOnce({ rows: [{ total: 1 }] })
+        .mockRejectedValueOnce(error);
+
+      await expect(listarMisResenas(7, 1, 5))
+        .rejects.toBe(error);
+    }
   });
 });
 describe('listarResenas', () => {
@@ -105,18 +119,24 @@ describe('listarResenas', () => {
       .mockResolvedValueOnce({ rows: items })
       .mockResolvedValueOnce({ rows: reparto });
 
-  beforeEach(() => vi.resetAllMocks());
+  const prepararPrueba = () => vi.resetAllMocks();
+  beforeEach(prepararPrueba);
 
-  it('devuelve la página pedida con la distribución de puntuaciones', async () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    prepararPrueba();
+  }
+
+  it('devuelve la página pedida con la distribución de puntuaciones y ordena por las más recientes si el orden no es válido', async () => {
     simular(12, [{ id: 1 }], [{ puntuacion: 5, cantidad: 3 }, { puntuacion: 1, cantidad: 2 }]);
 
     const r = await listarResenas(5, 2, 10, 'valoradas');
 
     expect(pool.query).toHaveBeenNthCalledWith(2, expect.stringContaining('r.puntuacion DESC'), [5, 10, 10]);
     expect(r).toEqual({ items: [{ id: 1 }], total: 12, pagina: 2, limite: 10, distribucion: [2, 0, 0, 0, 3] });
-  });
 
-  it('ordena por las más recientes si el orden no es válido', async () => {
+    reiniciar();
+
     simular();
 
     await listarResenas(5, 1, 10, 'otro');
@@ -126,16 +146,26 @@ describe('listarResenas', () => {
 });
 
 describe('guardarResena', () => {
-  beforeEach(() => vi.resetAllMocks());
+  const preparar2 = () => vi.resetAllMocks();
+  beforeEach(preparar2);
 
-  it.each([
-    ['la receta no existe', [], 'no_existe'],
-    ['el usuario es el autor de la receta', [{ autor_id: 7 }], 'propietario'],
-  ])('devuelve el resultado correcto cuando %s', async (_caso, rows, esperado) => {
-    pool.query.mockResolvedValueOnce({ rows });
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar2();
+  }
 
-    expect(await guardarResena(5, 7, 4, 'Rica')).toBe(esperado);
-    expect(pool.query).toHaveBeenCalledTimes(1);
+  it('devuelve el resultado correcto cuando', async () => {
+    for (const [_caso, rows, esperado] of [
+      ['la receta no existe', [], 'no_existe'],
+      ['el usuario es el autor de la receta', [{ autor_id: 7 }], 'propietario'],
+    ]) {
+      reiniciar();
+
+      pool.query.mockResolvedValueOnce({ rows });
+
+      expect(await guardarResena(5, 7, 4, 'Rica')).toBe(esperado);
+      expect(pool.query).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('guarda o actualiza la reseña de otro usuario', async () => {
@@ -150,14 +180,24 @@ describe('guardarResena', () => {
 });
 
 describe('eliminarResena', () => {
-  beforeEach(() => vi.resetAllMocks());
+  const preparar3 = () => vi.resetAllMocks();
+  beforeEach(preparar3);
 
-  it.each([
-    [1, true],
-    [0, false],
-  ])('con %i filas borradas devuelve %s', async (rowCount, esperado) => {
-    pool.query.mockResolvedValueOnce({ rowCount });
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar3();
+  }
 
-    expect(await eliminarResena(5, 7)).toBe(esperado);
+  it('con filas borradas devuelve', async () => {
+    for (const [rowCount, esperado] of [
+      [1, true],
+      [0, false],
+    ]) {
+      reiniciar();
+
+      pool.query.mockResolvedValueOnce({ rowCount });
+
+      expect(await eliminarResena(5, 7)).toBe(esperado);
+    }
   });
 });

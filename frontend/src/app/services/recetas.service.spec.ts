@@ -4,7 +4,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecetasService } from '../../app/services/recetas.service';
 import { Receta } from '../../app/models/receta';
 import { NuevaReceta } from '../../app/models/nueva-receta';
@@ -25,7 +25,7 @@ describe('RecetasService', () => {
     pagina: 1,
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     TestBed.configureTestingModule({
       providers: [
         RecetasService,
@@ -36,127 +36,144 @@ describe('RecetasService', () => {
 
     servicio = TestBed.inject(RecetasService);
     http = TestBed.inject(HttpTestingController);
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     http.verify();
-  });
+  };
+  afterEach(limpiar);
+
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
   describe('listar por autor', () => {
-    it('envía el autor solicitado y devuelve las recetas recibidas', () => {
-      const respuesta: Pagina<RecetaResumen> = {
-        items: [
-          {
-            id: 4,
-            titulo: 'Pasta al pesto',
-            imagen_url: null,
-            tiempo_preparacion_min: 25,
-            dificultad: 'facil',
-            valoracion_media: 4,
-            num_resenas: 3,
-          },
-        ],
-        total: 1,
-        pagina: 1,
-        limite: 8,
-      };
+    it('envía el autor solicitado y devuelve las recetas recibidas, omite el autor y los filtros vacíos en el catálogo general, combina el autor con búsqueda, categorías, tiempo y página y devuelve una lista vacía cuando la API no encuentra recetas', () => {
+      {
+        const respuesta: Pagina<RecetaResumen> = {
+          items: [
+            {
+              id: 4,
+              titulo: 'Pasta al pesto',
+              imagen_url: null,
+              tiempo_preparacion_min: 25,
+              dificultad: 'facil',
+              valoracion_media: 4,
+              num_resenas: 3,
+            },
+          ],
+          total: 1,
+          pagina: 1,
+          limite: 8,
+        };
 
-      let resultado: Pagina<RecetaResumen> | undefined;
+        let resultado: Pagina<RecetaResumen> | undefined;
 
-      servicio.listar({
-        ...filtrosBase,
-        autorId: 4,
-      }).subscribe(res => {
-        resultado = res;
-      });
+        servicio.listar({
+          ...filtrosBase,
+          autorId: 4,
+        }).subscribe(res => {
+          resultado = res;
+        });
 
-      const peticion = http.expectOne(
-        req => req.url === '/api/recetas'
-      );
+        const peticion = http.expectOne(
+          req => req.url === '/api/recetas'
+        );
 
-      expect(peticion.request.method).toBe('GET');
-      expect(peticion.request.params.get('autor_id')).toBe('4');
-      expect(peticion.request.params.get('pagina')).toBe('1');
-      expect(peticion.request.params.get('limite')).toBe('8');
+        expect(peticion.request.method).toBe('GET');
+        expect(peticion.request.params.get('autor_id')).toBe('4');
+        expect(peticion.request.params.get('pagina')).toBe('1');
+        expect(peticion.request.params.get('limite')).toBe('8');
 
-      peticion.flush(respuesta);
+        peticion.flush(respuesta);
 
-      expect(resultado).toEqual(respuesta);
-    });
+        expect(resultado).toEqual(respuesta);
+      }
 
-    it('omite el autor y los filtros vacíos en el catálogo general', () => {
-      servicio.listar(filtrosBase).subscribe();
+      reiniciar();
 
-      const peticion = http.expectOne(
-        req => req.url === '/api/recetas'
-      );
+      {
+        servicio.listar(filtrosBase).subscribe();
 
-      expect(peticion.request.params.has('autor_id')).toBe(false);
-      expect(peticion.request.params.has('q')).toBe(false);
-      expect(peticion.request.params.has('tiempo_max')).toBe(false);
-      expect(peticion.request.params.has('categoria')).toBe(false);
+        const peticion = http.expectOne(
+          req => req.url === '/api/recetas'
+        );
 
-      peticion.flush({
-        items: [],
-        total: 0,
-        pagina: 1,
-        limite: 8,
-      });
-    });
+        expect(peticion.request.params.has('autor_id')).toBe(false);
+        expect(peticion.request.params.has('q')).toBe(false);
+        expect(peticion.request.params.has('tiempo_max')).toBe(false);
+        expect(peticion.request.params.has('categoria')).toBe(false);
 
-    it('combina el autor con búsqueda, categorías, tiempo y página', () => {
-      servicio.listar({
-        q: 'pasta',
-        categorias: [2, 5],
-        tiempoMax: '30',
-        pagina: 2,
-        autorId: 4,
-      }).subscribe();
+        peticion.flush({
+          items: [],
+          total: 0,
+          pagina: 1,
+          limite: 8,
+        });
+      }
 
-      const peticion = http.expectOne(
-        req => req.url === '/api/recetas'
-      );
+      reiniciar();
 
-      const params = peticion.request.params;
+      {
+        servicio.listar({
+          q: 'pasta',
+          categorias: [2, 5],
+          tiempoMax: '30',
+          pagina: 2,
+          autorId: 4,
+        }).subscribe();
 
-      expect(params.get('autor_id')).toBe('4');
-      expect(params.get('q')).toBe('pasta');
-      expect(params.getAll('categoria')).toEqual(['2', '5']);
-      expect(params.get('tiempo_max')).toBe('30');
-      expect(params.get('pagina')).toBe('2');
+        const peticion = http.expectOne(
+          req => req.url === '/api/recetas'
+        );
 
-      peticion.flush({
-        items: [],
-        total: 0,
-        pagina: 2,
-        limite: 8,
-      });
-    });
+        const params = peticion.request.params;
 
-    it('devuelve una lista vacía cuando la API no encuentra recetas', () => {
-      let resultado: Pagina<RecetaResumen> | undefined;
+        expect(params.get('autor_id')).toBe('4');
+        expect(params.get('q')).toBe('pasta');
+        expect(params.getAll('categoria')).toEqual(['2', '5']);
+        expect(params.get('tiempo_max')).toBe('30');
+        expect(params.get('pagina')).toBe('2');
 
-      servicio.listar({
-        ...filtrosBase,
-        autorId: 99,
-      }).subscribe(res => {
-        resultado = res;
-      });
+        peticion.flush({
+          items: [],
+          total: 0,
+          pagina: 2,
+          limite: 8,
+        });
+      }
 
-      const peticion = http.expectOne(
-        req => req.url === '/api/recetas'
-      );
+      reiniciar();
 
-      peticion.flush({
-        items: [],
-        total: 0,
-        pagina: 1,
-        limite: 8,
-      });
+      {
+        let resultado: Pagina<RecetaResumen> | undefined;
 
-      expect(resultado?.items).toEqual([]);
-      expect(resultado?.total).toBe(0);
-    });
+        servicio.listar({
+          ...filtrosBase,
+          autorId: 99,
+        }).subscribe(res => {
+          resultado = res;
+        });
+
+        const peticion = http.expectOne(
+          req => req.url === '/api/recetas'
+        );
+
+        peticion.flush({
+          items: [],
+          total: 0,
+          pagina: 1,
+          limite: 8,
+        });
+
+        expect(resultado?.items).toEqual([]);
+        expect(resultado?.total).toBe(0);
+      }
+    }, 15_000);
 
     it('propaga el error cuando la API rechaza el autor', () => {
       let estadoError: number | undefined;
@@ -186,7 +203,7 @@ describe('RecetasService', () => {
   });
 
   describe('obtener', () => {
-    it('pide la receta por su id con GET y devuelve lo que responde la API', () => {
+    it('pide la receta por su id con GET y devuelve lo que responde la API y propaga el error 404 si la receta no existe', () => {
       const receta = { id: 5, titulo: 'Arroz' } as Receta;
       let resultado: Receta | undefined;
 
@@ -197,105 +214,135 @@ describe('RecetasService', () => {
       peticion.flush(receta);
 
       expect(resultado).toEqual(receta);
-    });
 
-    it('propaga el error 404 si la receta no existe', () => {
+      reiniciar();
+
       let estado: number | undefined;
 
       servicio.obtener(999).subscribe({ error: e => (estado = e.status) });
       http.expectOne('/api/recetas/999').flush({}, { status: 404, statusText: 'Not Found' });
 
       expect(estado).toBe(404);
-    });
+    }, 15_000);
   });
 
   describe('crear y subir imagen', () => {
-    beforeEach(() => localStorage.setItem('token', 'token-de-prueba'));
-    afterEach(() => localStorage.removeItem('token'));
+    const prepararPrueba = () => localStorage.setItem('token', 'token-de-prueba');
+    beforeEach(prepararPrueba);
+    const limpiarPrueba = () => localStorage.removeItem('token');
+    afterEach(limpiarPrueba);
 
-    it('envía la receta con POST y el token de la sesión', () => {
-      const nueva = { titulo: 'Arroz' } as NuevaReceta;
-      let id: number | undefined;
+    function reiniciar() {
+      limpiarPrueba();
+      limpiar();
+      vi.clearAllMocks();
+      TestBed.resetTestingModule();
+      preparar();
+      prepararPrueba();
+    }
 
-      servicio.crear(nueva).subscribe(r => (id = r.id));
+    it('envía la receta con POST y el token de la sesión, no envía Authorization si no hay sesión y sube la imagen como FormData con el token de la sesión', () => {
+      {
+        const nueva = { titulo: 'Arroz' } as NuevaReceta;
+        let id: number | undefined;
 
-      const peticion = http.expectOne('/api/recetas');
-      expect(peticion.request.method).toBe('POST');
-      expect(peticion.request.body).toEqual(nueva);
-      expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
-      peticion.flush({ id: 9 });
+        servicio.crear(nueva).subscribe(r => (id = r.id));
 
-      expect(id).toBe(9);
-    });
+        const peticion = http.expectOne('/api/recetas');
+        expect(peticion.request.method).toBe('POST');
+        expect(peticion.request.body).toEqual(nueva);
+        expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+        peticion.flush({ id: 9 });
 
-    it('no envía Authorization si no hay sesión', () => {
-      localStorage.removeItem('token');
+        expect(id).toBe(9);
+      }
 
-      servicio.crear({} as NuevaReceta).subscribe();
+      reiniciar();
 
-      const peticion = http.expectOne('/api/recetas');
-      expect(peticion.request.headers.has('Authorization')).toBe(false);
-      peticion.flush({ id: 1 });
-    });
+      {
+        localStorage.removeItem('token');
 
-    it('sube la imagen como FormData con el token de la sesión', () => {
-      const archivo = new File(['x'], 'plato.png', { type: 'image/png' });
+        servicio.crear({} as NuevaReceta).subscribe();
 
-      servicio.subirImagen(9, archivo).subscribe();
+        const peticion = http.expectOne('/api/recetas');
+        expect(peticion.request.headers.has('Authorization')).toBe(false);
+        peticion.flush({ id: 1 });
+      }
 
-      const peticion = http.expectOne('/api/recetas/9/imagen');
-      expect(peticion.request.method).toBe('POST');
-      expect((peticion.request.body as FormData).get('imagen')).toBe(archivo);
-      expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
-      peticion.flush({ message: 'ok', receta: { id: 9, imagen_url: '/img/9.png' } });
-    });
+      reiniciar();
+
+      {
+        const archivo = new File(['x'], 'plato.png', { type: 'image/png' });
+
+        servicio.subirImagen(9, archivo).subscribe();
+
+        const peticion = http.expectOne('/api/recetas/9/imagen');
+        expect(peticion.request.method).toBe('POST');
+        expect((peticion.request.body as FormData).get('imagen')).toBe(archivo);
+        expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+        peticion.flush({ message: 'ok', receta: { id: 9, imagen_url: '/img/9.png' } });
+      }
+    }, 15_000);
   });
 
   describe('editar e imágenes de los pasos', () => {
-    afterEach(() => localStorage.removeItem('token'));
+    const limpiar2 = () => localStorage.removeItem('token');
+    afterEach(limpiar2);
 
-    it('edita con PUT y sube o quita la imagen de un paso con el token de la sesión', () => {
-      localStorage.setItem('token', 'token-de-prueba');
-      const archivo = new File(['x'], 'paso.png', { type: 'image/png' });
-      let id: number | undefined;
+    function reiniciar() {
+      limpiar2();
+      limpiar();
+      vi.clearAllMocks();
+      TestBed.resetTestingModule();
+      preparar();
+    }
 
-      servicio.editar(9, { titulo: 'Arroz' } as NuevaReceta).subscribe(r => (id = r.id));
-      servicio.subirImagenPaso(9, 2, archivo).subscribe();
-      servicio.quitarImagenPaso(9, 2).subscribe();
+    it('edita con PUT y sube o quita la imagen de un paso con el token de la sesión y sin sesión no envía Authorization al editar ni al subir imágenes', () => {
+      {
+        localStorage.setItem('token', 'token-de-prueba');
+        const archivo = new File(['x'], 'paso.png', { type: 'image/png' });
+        let id: number | undefined;
 
-      const edicion = http.expectOne('/api/recetas/9');
-      expect(edicion.request.method, 'editar').toBe('PUT');
-      expect(edicion.request.body, 'editar').toEqual({ titulo: 'Arroz' });
-      expect(edicion.request.headers.get('Authorization'), 'editar').toBe('Bearer token-de-prueba');
-      edicion.flush({ id: 9 });
-      expect(id, 'respuesta de editar').toBe(9);
+        servicio.editar(9, { titulo: 'Arroz' } as NuevaReceta).subscribe(r => (id = r.id));
+        servicio.subirImagenPaso(9, 2, archivo).subscribe();
+        servicio.quitarImagenPaso(9, 2).subscribe();
 
-      const [subida, borrado] = http.match('/api/recetas/9/pasos/2/imagen');
-      expect(subida.request.method, 'subir imagen del paso').toBe('POST');
-      expect((subida.request.body as FormData).get('imagen'), 'subir imagen del paso').toBe(archivo);
-      expect(subida.request.headers.get('Authorization'), 'subir imagen del paso').toBe('Bearer token-de-prueba');
-      expect(borrado.request.method, 'quitar imagen del paso').toBe('DELETE');
-      expect(borrado.request.headers.get('Authorization'), 'quitar imagen del paso').toBe('Bearer token-de-prueba');
-      subida.flush({ message: 'ok', paso: { id: 2, imagen_url: '/img/p2.png' } });
-      borrado.flush({});
-    });
+        const edicion = http.expectOne('/api/recetas/9');
+        expect(edicion.request.method, 'editar').toBe('PUT');
+        expect(edicion.request.body, 'editar').toEqual({ titulo: 'Arroz' });
+        expect(edicion.request.headers.get('Authorization'), 'editar').toBe('Bearer token-de-prueba');
+        edicion.flush({ id: 9 });
+        expect(id, 'respuesta de editar').toBe(9);
 
-    it('sin sesión no envía Authorization al editar ni al subir imágenes', () => {
-      const archivo = new File(['x'], 'plato.png', { type: 'image/png' });
+        const [subida, borrado] = http.match('/api/recetas/9/pasos/2/imagen');
+        expect(subida.request.method, 'subir imagen del paso').toBe('POST');
+        expect((subida.request.body as FormData).get('imagen'), 'subir imagen del paso').toBe(archivo);
+        expect(subida.request.headers.get('Authorization'), 'subir imagen del paso').toBe('Bearer token-de-prueba');
+        expect(borrado.request.method, 'quitar imagen del paso').toBe('DELETE');
+        expect(borrado.request.headers.get('Authorization'), 'quitar imagen del paso').toBe('Bearer token-de-prueba');
+        subida.flush({ message: 'ok', paso: { id: 2, imagen_url: '/img/p2.png' } });
+        borrado.flush({});
+      }
 
-      servicio.editar(9, {} as NuevaReceta).subscribe();
-      servicio.subirImagen(9, archivo).subscribe();
-      servicio.subirImagenPaso(9, 2, archivo).subscribe();
+      reiniciar();
 
-      const peticiones = [
-        http.expectOne('/api/recetas/9'),
-        http.expectOne('/api/recetas/9/imagen'),
-        http.expectOne('/api/recetas/9/pasos/2/imagen'),
-      ];
-      peticiones.forEach(peticion => {
-        expect(peticion.request.headers.has('Authorization'), peticion.request.url).toBe(false);
-        peticion.flush({});
-      });
-    });
+      {
+        const archivo = new File(['x'], 'plato.png', { type: 'image/png' });
+
+        servicio.editar(9, {} as NuevaReceta).subscribe();
+        servicio.subirImagen(9, archivo).subscribe();
+        servicio.subirImagenPaso(9, 2, archivo).subscribe();
+
+        const peticiones = [
+          http.expectOne('/api/recetas/9'),
+          http.expectOne('/api/recetas/9/imagen'),
+          http.expectOne('/api/recetas/9/pasos/2/imagen'),
+        ];
+        peticiones.forEach(peticion => {
+          expect(peticion.request.headers.has('Authorization'), peticion.request.url).toBe(false);
+          peticion.flush({});
+        });
+      }
+    }, 15_000);
   });
 });

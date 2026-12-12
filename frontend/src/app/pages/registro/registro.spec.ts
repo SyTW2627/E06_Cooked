@@ -21,7 +21,7 @@ describe('Registro', () => {
     confirmar: 'ClavePrueba1',
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     TestBed.configureTestingModule({
@@ -30,7 +30,14 @@ describe('Registro', () => {
         { provide: AuthService, useValue: authMock },
       ],
     });
-  });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
   async function crear() {
     const harness = await RouterTestingHarness.create();
@@ -45,24 +52,28 @@ describe('Registro', () => {
   }
 
   describe('estado inicial', () => {
-    it('empieza sin cargar, sin error y con la contraseña oculta', async () => {
-      const componente = await crear();
+    it('empieza sin cargar, sin error y con la contraseña oculta y alterna la visibilidad de la contraseña', async () => {
+      {
+        const componente = await crear();
 
-      expect(componente.mostrarPassword()).toBe(false);
-      expect(componente.cargando()).toBe(false);
-      expect(componente.errorRegistro()).toBe('');
-      expect(componente.form.valid).toBe(false);
-    });
+        expect(componente.mostrarPassword()).toBe(false);
+        expect(componente.cargando()).toBe(false);
+        expect(componente.errorRegistro()).toBe('');
+        expect(componente.form.valid).toBe(false);
+      }
 
-    it('alterna la visibilidad de la contraseña', async () => {
-      const componente = await crear();
+      reiniciar();
 
-      componente.alternarPassword();
-      expect(componente.mostrarPassword()).toBe(true);
+      {
+        const componente = await crear();
 
-      componente.alternarPassword();
-      expect(componente.mostrarPassword()).toBe(false);
-    });
+        componente.alternarPassword();
+        expect(componente.mostrarPassword()).toBe(true);
+
+        componente.alternarPassword();
+        expect(componente.mostrarPassword()).toBe(false);
+      }
+    }, 15_000);
   });
 
   describe('validación del formulario', () => {
@@ -82,127 +93,141 @@ describe('Registro', () => {
     ];
 
 
-    it('detecta que las contraseñas no coinciden', async () => {
-      const componente = await crear();
-      componente.form.setValue({ ...valido, confirmar: 'OtraClave2' });
+    it('detecta que las contraseñas no coinciden y acepta los valores en el límite permitido', async () => {
+      {
+        const componente = await crear();
+        componente.form.setValue({ ...valido, confirmar: 'OtraClave2' });
 
-      expect(componente.form.errors).toEqual({ noCoinciden: true });
+        expect(componente.form.errors).toEqual({ noCoinciden: true });
 
-      componente.registrar();
+        componente.registrar();
 
-      expect(authMock.register).not.toHaveBeenCalled();
-    });
+        expect(authMock.register).not.toHaveBeenCalled();
+      }
 
-    it('acepta los valores en el límite permitido', async () => {
-      const componente = await crear();
+      reiniciar();
 
-      componente.form.setValue({
-        nombre_visible: 'a'.repeat(100),
-        nombre_usuario: 'a.b_c-' + 'x'.repeat(44), // 50 caracteres con . _ y -
-        correo: 'prueba@example.com',
-        contrasena: '12345',
-        confirmar: '12345',
-      });
-      expect(componente.form.valid).toBe(true);
+      {
+        const componente = await crear();
 
-      componente.form.patchValue({
-        nombre_usuario: 'abc',
-        contrasena: 'a'.repeat(18),
-        confirmar: 'a'.repeat(18),
-      });
-      expect(componente.form.valid).toBe(true);
-    });
+        componente.form.setValue({
+          nombre_visible: 'a'.repeat(100),
+          nombre_usuario: 'a.b_c-' + 'x'.repeat(44), // 50 caracteres con . _ y -
+          correo: 'prueba@example.com',
+          contrasena: '12345',
+          confirmar: '12345',
+        });
+        expect(componente.form.valid).toBe(true);
+
+        componente.form.patchValue({
+          nombre_usuario: 'abc',
+          contrasena: 'a'.repeat(18),
+          confirmar: 'a'.repeat(18),
+        });
+        expect(componente.form.valid).toBe(true);
+      }
+    }, 15_000);
   });
 
   describe('registro', () => {
-    it('envía los datos sin el campo de confirmación y queda cargando', async () => {
-      authMock.register.mockReturnValue(NEVER);
-      const componente = await crear();
-      componente.form.setValue(valido);
-      componente.errorRegistro.set('error anterior');
+    it('envía los datos sin el campo de confirmación y queda cargando, inicia sesión automáticamente tras registrarse y navega al formulario de preferencias y lleva al login si el inicio de sesión automático falla', async () => {
+      {
+        authMock.register.mockReturnValue(NEVER);
+        const componente = await crear();
+        componente.form.setValue(valido);
+        componente.errorRegistro.set('error anterior');
 
-      componente.registrar();
+        componente.registrar();
 
-      expect(authMock.register).toHaveBeenCalledExactlyOnceWith({
-        correo: 'prueba@example.com',
-        nombre_usuario: 'usuario_prueba',
-        nombre_visible: 'Usuario de prueba',
-        contrasena: 'ClavePrueba1',
-      });
-      expect(authMock.login).not.toHaveBeenCalled();
-      expect(componente.cargando()).toBe(true);
-      expect(componente.errorRegistro()).toBe('');
-    });
+        expect(authMock.register).toHaveBeenCalledExactlyOnceWith({
+          correo: 'prueba@example.com',
+          nombre_usuario: 'usuario_prueba',
+          nombre_visible: 'Usuario de prueba',
+          contrasena: 'ClavePrueba1',
+        });
+        expect(authMock.login).not.toHaveBeenCalled();
+        expect(componente.cargando()).toBe(true);
+        expect(componente.errorRegistro()).toBe('');
+      }
 
-    it('inicia sesión automáticamente tras registrarse y navega al formulario de preferencias', async () => {
-      authMock.register.mockReturnValue(of({}));
-      authMock.login.mockReturnValue(of({}));
-      const componente = await crear();
-      const navegar = espiarNavegacion();
-      componente.form.setValue(valido);
+      reiniciar();
 
-      componente.registrar();
+      {
+        authMock.register.mockReturnValue(of({}));
+        authMock.login.mockReturnValue(of({}));
+        const componente = await crear();
+        const navegar = espiarNavegacion();
+        componente.form.setValue(valido);
 
-      expect(authMock.login).toHaveBeenCalledExactlyOnceWith(
-        'prueba@example.com',
-        'ClavePrueba1'
-      );
-      expect(navegar).toHaveBeenCalledExactlyOnceWith(['/registro/preferencias']);
-      expect(componente.cargando()).toBe(false);
-      expect(componente.errorRegistro()).toBe('');
-    });
+        componente.registrar();
 
-    it('lleva al login si el inicio de sesión automático falla', async () => {
-      authMock.register.mockReturnValue(of({}));
-      authMock.login.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 500 }))
-      );
-      const componente = await crear();
-      const navegar = espiarNavegacion();
-      componente.form.setValue(valido);
+        expect(authMock.login).toHaveBeenCalledExactlyOnceWith(
+          'prueba@example.com',
+          'ClavePrueba1'
+        );
+        expect(navegar).toHaveBeenCalledExactlyOnceWith(['/registro/preferencias']);
+        expect(componente.cargando()).toBe(false);
+        expect(componente.errorRegistro()).toBe('');
+      }
 
-      componente.registrar();
+      reiniciar();
 
-      expect(navegar).toHaveBeenCalledExactlyOnceWith(['/login']);
-      expect(componente.cargando()).toBe(false);
-      expect(componente.errorRegistro()).toBe('');
-    });
+      {
+        authMock.register.mockReturnValue(of({}));
+        authMock.login.mockReturnValue(
+          throwError(() => new HttpErrorResponse({ status: 500 }))
+        );
+        const componente = await crear();
+        const navegar = espiarNavegacion();
+        componente.form.setValue(valido);
 
-    it('muestra el error del servidor, no inicia sesión y no navega', async () => {
-      authMock.register.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 409,
-              error: { error: 'El correo o el nombre de usuario ya están registrados' },
-            })
-        )
-      );
-      const componente = await crear();
-      const navegar = espiarNavegacion();
-      componente.form.setValue(valido);
+        componente.registrar();
 
-      componente.registrar();
+        expect(navegar).toHaveBeenCalledExactlyOnceWith(['/login']);
+        expect(componente.cargando()).toBe(false);
+        expect(componente.errorRegistro()).toBe('');
+      }
+    }, 15_000);
 
-      expect(componente.errorRegistro()).toBe(
-        'El correo o el nombre de usuario ya están registrados'
-      );
-      expect(componente.cargando()).toBe(false);
-      expect(authMock.login).not.toHaveBeenCalled();
-      expect(navegar).not.toHaveBeenCalled();
-    });
+    it('muestra el error del servidor, no inicia sesión y no navega y muestra un mensaje genérico si el servidor no responde', async () => {
+      {
+        authMock.register.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 409,
+                error: { error: 'El correo o el nombre de usuario ya están registrados' },
+              })
+          )
+        );
+        const componente = await crear();
+        const navegar = espiarNavegacion();
+        componente.form.setValue(valido);
 
-    it('muestra un mensaje genérico si el servidor no responde', async () => {
-      authMock.register.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 0, error: null }))
-      );
-      const componente = await crear();
-      componente.form.setValue(valido);
+        componente.registrar();
 
-      componente.registrar();
+        expect(componente.errorRegistro()).toBe(
+          'El correo o el nombre de usuario ya están registrados'
+        );
+        expect(componente.cargando()).toBe(false);
+        expect(authMock.login).not.toHaveBeenCalled();
+        expect(navegar).not.toHaveBeenCalled();
+      }
 
-      expect(componente.errorRegistro()).toBe('No se pudo conectar con el servidor.');
-      expect(componente.cargando()).toBe(false);
-    });
+      reiniciar();
+
+      {
+        authMock.register.mockReturnValue(
+          throwError(() => new HttpErrorResponse({ status: 0, error: null }))
+        );
+        const componente = await crear();
+        componente.form.setValue(valido);
+
+        componente.registrar();
+
+        expect(componente.errorRegistro()).toBe('No se pudo conectar con el servidor.');
+        expect(componente.cargando()).toBe(false);
+      }
+    }, 15_000);
   });
 });

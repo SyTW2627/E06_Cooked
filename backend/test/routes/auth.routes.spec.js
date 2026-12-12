@@ -55,7 +55,7 @@ describe('Registro de usuarios', () => {
     creado_en: '2026-11-15T12:00:00Z',
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     simulados.hash.mockResolvedValue('hash-registro');
@@ -78,7 +78,13 @@ describe('Registro de usuarios', () => {
     };
 
     next = vi.fn();
-  });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
 
   async function registrar() {
     await simulados.rutasPost.get('/register')(req, res, next);
@@ -114,53 +120,65 @@ describe('Registro de usuarios', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['correo', undefined],
-    ['nombre_usuario', 123],
-    ['nombre_visible', null],
-    ['contrasena', undefined],
-  ])('rechaza un campo obligatorio inválido: %s', async (campo, valor) => {
-    req.body[campo] = valor;
+  it('rechaza un campo obligatorio inválido', async () => {
+    for (const [campo, valor] of [
+      ['correo', undefined],
+      ['nombre_usuario', 123],
+      ['nombre_visible', null],
+      ['contrasena', undefined],
+    ]) {
+      reiniciar();
 
-    await registrar();
+      req.body[campo] = valor;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.hash).not.toHaveBeenCalled();
-    expect(simulados.query).not.toHaveBeenCalled();
+      await registrar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.hash).not.toHaveBeenCalled();
+      expect(simulados.query).not.toHaveBeenCalled();
+    }
   });
 
-  it.each([
-    ['correo', 'correo-invalido'],
-    ['nombre_usuario', 'ab'],
-    ['nombre_visible', '   '],
-    ['contrasena', '1234'],
-    ['contrasena', 'a'.repeat(19)],
-  ])('rechaza un valor que incumple las reglas: %s = %s', async (campo, valor) => {
-    req.body[campo] = valor;
+  it('rechaza un valor que incumple las reglas: =', async () => {
+    for (const [campo, valor] of [
+      ['correo', 'correo-invalido'],
+      ['nombre_usuario', 'ab'],
+      ['nombre_visible', '   '],
+      ['contrasena', '1234'],
+      ['contrasena', 'a'.repeat(19)],
+    ]) {
+      reiniciar();
 
-    await registrar();
+      req.body[campo] = valor;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.hash).not.toHaveBeenCalled();
-    expect(simulados.query).not.toHaveBeenCalled();
+      await registrar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.hash).not.toHaveBeenCalled();
+      expect(simulados.query).not.toHaveBeenCalled();
+    }
   });
 
-  it.each([
-    'uq_usuarios_correo',
-    'uq_usuarios_nombre_usuario',
-  ])('devuelve 409 ante un duplicado: %s', async (constraint) => {
-    simulados.query.mockRejectedValue({
-      code: '23505',
-      constraint,
-    });
+  it('devuelve 409 ante un duplicado', async () => {
+    for (const constraint of [
+      'uq_usuarios_correo',
+      'uq_usuarios_nombre_usuario',
+    ]) {
+      reiniciar();
 
-    await registrar();
+      simulados.query.mockRejectedValue({
+        code: '23505',
+        constraint,
+      });
 
-    expect(res.status).toHaveBeenCalledWith(409);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'El correo o el nombre de usuario ya están registrados',
-    });
-    expect(next).not.toHaveBeenCalled();
+      await registrar();
+
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'El correo o el nombre de usuario ya están registrados',
+      });
+      expect(next).not.toHaveBeenCalled();
+    }
   });
 
   it('envía los errores inesperados al gestor de errores', async () => {
@@ -190,7 +208,7 @@ describe('Inicio de sesión', () => {
     version_sesion: 2,
   };
 
-  beforeEach(() => {
+  const prepararPrueba = () => {
     vi.resetAllMocks();
 
     simulados.query.mockResolvedValue({ rows: [usuario] });
@@ -211,13 +229,19 @@ describe('Inicio de sesión', () => {
     };
 
     next = vi.fn();
-  });
+  };
+  beforeEach(prepararPrueba);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    prepararPrueba();
+  }
 
   async function iniciarSesion() {
     await simulados.rutasPost.get('/login')(req, res, next);
   }
 
-  it('verifica las credenciales y devuelve una sesión sin exponer el hash', async () => {
+  it('verifica las credenciales y devuelve una sesión sin exponer el hash, rechaza una contraseña incorrecta sin generar un token, rechaza un usuario inexistente realizando la verificación de apoyo y rechaza una cuenta sin contraseña compatible', async () => {
     await iniciarSesion();
 
     expect(simulados.query).toHaveBeenCalledExactlyOnceWith(
@@ -248,9 +272,9 @@ describe('Inicio de sesión', () => {
     });
 
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('rechaza una contraseña incorrecta sin generar un token', async () => {
+    reiniciar();
+
     simulados.verify.mockResolvedValue(false);
 
     await iniciarSesion();
@@ -260,9 +284,9 @@ describe('Inicio de sesión', () => {
       error: 'Correo o contraseña incorrectos.',
     });
     expect(simulados.crearToken).not.toHaveBeenCalled();
-  });
 
-  it('rechaza un usuario inexistente realizando la verificación de apoyo', async () => {
+    reiniciar();
+
     simulados.query.mockResolvedValue({ rows: [] });
 
     await iniciarSesion();
@@ -276,9 +300,9 @@ describe('Inicio de sesión', () => {
       error: 'Correo o contraseña incorrectos.',
     });
     expect(simulados.crearToken).not.toHaveBeenCalled();
-  });
 
-  it('rechaza una cuenta sin contraseña compatible', async () => {
+    reiniciar();
+
     simulados.query.mockResolvedValue({
       rows: [{ ...usuario, contrasena_hash: null }],
     });
@@ -293,56 +317,68 @@ describe('Inicio de sesión', () => {
     expect(simulados.crearToken).not.toHaveBeenCalled();
   });
 
-  it.each([
-    {},
-    { correo: 123, contrasena: 'ClavePrueba1' },
-    { correo: 'prueba@example.com', contrasena: null },
-  ])('rechaza credenciales ausentes o de tipo incorrecto: %j', async (datos) => {
-    req.body = datos;
+  it('rechaza credenciales ausentes o de tipo incorrecto', async () => {
+    for (const datos of [
+      {},
+      { correo: 123, contrasena: 'ClavePrueba1' },
+      { correo: 'prueba@example.com', contrasena: null },
+    ]) {
+      reiniciar();
 
-    await iniciarSesion();
+      req.body = datos;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.query).not.toHaveBeenCalled();
-    expect(simulados.verify).not.toHaveBeenCalled();
-    expect(simulados.crearToken).not.toHaveBeenCalled();
+      await iniciarSesion();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.query).not.toHaveBeenCalled();
+      expect(simulados.verify).not.toHaveBeenCalled();
+      expect(simulados.crearToken).not.toHaveBeenCalled();
+    }
   });
 
-  it.each([
-    ['correo', 'correo-invalido'],
-    ['contrasena', ''],
-    ['contrasena', 'a'.repeat(129)],
-  ])('rechaza un valor inválido: %s', async (campo, valor) => {
-    req.body[campo] = valor;
+  it('rechaza un valor inválido', async () => {
+    for (const [campo, valor] of [
+      ['correo', 'correo-invalido'],
+      ['contrasena', ''],
+      ['contrasena', 'a'.repeat(129)],
+    ]) {
+      reiniciar();
 
-    await iniciarSesion();
+      req.body[campo] = valor;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.query).not.toHaveBeenCalled();
-    expect(simulados.verify).not.toHaveBeenCalled();
-    expect(simulados.crearToken).not.toHaveBeenCalled();
+      await iniciarSesion();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.query).not.toHaveBeenCalled();
+      expect(simulados.verify).not.toHaveBeenCalled();
+      expect(simulados.crearToken).not.toHaveBeenCalled();
+    }
   });
 
-  it('envía un fallo de base de datos al gestor de errores', async () => {
-    const error = new Error('Base de datos no disponible');
-    simulados.query.mockRejectedValue(error);
+  it('envía un fallo de base de datos al gestor de errores y envía un fallo de verificación al gestor de errores', async () => {
+    {
+      const error = new Error('Base de datos no disponible');
+      simulados.query.mockRejectedValue(error);
 
-    await iniciarSesion();
+      await iniciarSesion();
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-    expect(simulados.crearToken).not.toHaveBeenCalled();
-  });
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(simulados.crearToken).not.toHaveBeenCalled();
+    }
 
-  it('envía un fallo de verificación al gestor de errores', async () => {
-    const error = new Error('Fallo al verificar el hash');
-    simulados.verify.mockRejectedValue(error);
+    reiniciar();
 
-    await iniciarSesion();
+    {
+      const error = new Error('Fallo al verificar el hash');
+      simulados.verify.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-    expect(simulados.crearToken).not.toHaveBeenCalled();
+      await iniciarSesion();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(simulados.crearToken).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -367,7 +403,7 @@ describe('Inicio de sesión con Google', () => {
     version_sesion: 3,
   };
 
-  beforeEach(() => {
+  const preparar2 = () => {
     vi.resetAllMocks();
     process.env.GOOGLE_CLIENT_ID = 'client-id-prueba';
 
@@ -385,7 +421,13 @@ describe('Inicio de sesión con Google', () => {
     };
 
     next = vi.fn();
-  });
+  };
+  beforeEach(preparar2);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar2();
+  }
 
   async function iniciarConGoogle() {
     await simulados.rutasPost.get('/google')(req, res, next);
@@ -397,23 +439,27 @@ describe('Inicio de sesión con Google', () => {
     });
   }
 
-  it.each([
-    {},
-    { credential: 123 },
-    { credential: null },
-    { credential: '' },
-  ])('rechaza una credencial ausente o inválida: %j', async (datos) => {
-    req.body = datos;
+  it('rechaza una credencial ausente o inválida', async () => {
+    for (const datos of [
+      {},
+      { credential: 123 },
+      { credential: null },
+      { credential: '' },
+    ]) {
+      reiniciar();
 
-    await iniciarConGoogle();
+      req.body = datos;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.verificarTokenGoogle).not.toHaveBeenCalled();
-    expect(simulados.query).not.toHaveBeenCalled();
-    expect(simulados.crearToken).not.toHaveBeenCalled();
+      await iniciarConGoogle();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.verificarTokenGoogle).not.toHaveBeenCalled();
+      expect(simulados.query).not.toHaveBeenCalled();
+      expect(simulados.crearToken).not.toHaveBeenCalled();
+    }
   });
 
-  it('devuelve 500 si no está configurado el ID de cliente de Google', async () => {
+  it('devuelve 500 si no está configurado el ID de cliente de Google, rechaza un token que Google no valida y verifica el token con el ID de cliente como audiencia', async () => {
     delete process.env.GOOGLE_CLIENT_ID;
 
     await iniciarConGoogle();
@@ -421,9 +467,9 @@ describe('Inicio de sesión con Google', () => {
     expect(res.status).toHaveBeenCalledWith(500);
     expect(simulados.verificarTokenGoogle).not.toHaveBeenCalled();
     expect(simulados.query).not.toHaveBeenCalled();
-  });
 
-  it('rechaza un token que Google no valida', async () => {
+    reiniciar();
+
     simulados.verificarTokenGoogle.mockRejectedValue(new Error('Token inválido'));
 
     await iniciarConGoogle();
@@ -435,9 +481,9 @@ describe('Inicio de sesión con Google', () => {
     expect(simulados.query).not.toHaveBeenCalled();
     expect(simulados.crearToken).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('verifica el token con el ID de cliente como audiencia', async () => {
+    reiniciar();
+
     simulados.query.mockResolvedValue({ rows: [usuarioExistente] });
 
     await iniciarConGoogle();
@@ -448,26 +494,30 @@ describe('Inicio de sesión con Google', () => {
     });
   });
 
-  it.each([
-    ['sin payload', null],
-    ['sin sub', { ...payloadGoogle, sub: undefined }],
-    ['sin email', { ...payloadGoogle, email: undefined }],
-    ['email no verificado', { ...payloadGoogle, email_verified: false }],
-    ['email_verified como texto', { ...payloadGoogle, email_verified: 'true' }],
-  ])('rechaza una cuenta de Google no verificable: %s', async (_caso, payload) => {
-    simularPayload(payload);
+  it('rechaza una cuenta de Google no verificable', async () => {
+    for (const [_caso, payload] of [
+      ['sin payload', null],
+      ['sin sub', { ...payloadGoogle, sub: undefined }],
+      ['sin email', { ...payloadGoogle, email: undefined }],
+      ['email no verificado', { ...payloadGoogle, email_verified: false }],
+      ['email_verified como texto', { ...payloadGoogle, email_verified: 'true' }],
+    ]) {
+      reiniciar();
 
-    await iniciarConGoogle();
+      simularPayload(payload);
 
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'No se ha podido verificar tu cuenta de Google.',
-    });
-    expect(simulados.query).not.toHaveBeenCalled();
-    expect(simulados.crearToken).not.toHaveBeenCalled();
+      await iniciarConGoogle();
+
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'No se ha podido verificar tu cuenta de Google.',
+      });
+      expect(simulados.query).not.toHaveBeenCalled();
+      expect(simulados.crearToken).not.toHaveBeenCalled();
+    }
   });
 
-  it('inicia sesión con una cuenta ya vinculada a Google sin crear usuarios', async () => {
+  it('inicia sesión con una cuenta ya vinculada a Google sin crear usuarios, crea un usuario nuevo si el correo no existe, devuelve 409 si el correo ya pertenece a una cuenta sin Google y usa la parte local del correo como nombre visible si Google no envía nombre', async () => {
     simulados.query.mockResolvedValueOnce({ rows: [usuarioExistente] });
 
     await iniciarConGoogle();
@@ -492,50 +542,52 @@ describe('Inicio de sesión con Google', () => {
       },
     });
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('crea un usuario nuevo si el correo no existe', async () => {
-    const usuarioNuevo = {
-      id: 9,
-      correo: 'prueba@example.com',
-      nombre_usuario: 'prueba-abcdef12',
-      nombre_visible: 'Usuario Google',
-      version_sesion: 0,
-    };
+    reiniciar();
 
-    simulados.query
-      .mockResolvedValueOnce({ rows: [] }) // búsqueda por google_id
-      .mockResolvedValueOnce({ rows: [] }) // búsqueda por correo
-      .mockResolvedValueOnce({ rows: [usuarioNuevo] }); // INSERT
+    {
+      const usuarioNuevo = {
+        id: 9,
+        correo: 'prueba@example.com',
+        nombre_usuario: 'prueba-abcdef12',
+        nombre_visible: 'Usuario Google',
+        version_sesion: 0,
+      };
 
-    await iniciarConGoogle();
+      simulados.query
+        .mockResolvedValueOnce({ rows: [] }) // búsqueda por google_id
+        .mockResolvedValueOnce({ rows: [] }) // búsqueda por correo
+        .mockResolvedValueOnce({ rows: [usuarioNuevo] }); // INSERT
 
-    expect(simulados.query).toHaveBeenCalledTimes(3);
+      await iniciarConGoogle();
 
-    const [consultaInsert, parametrosInsert] = simulados.query.mock.calls[2];
-    expect(consultaInsert).toContain('INSERT INTO public.usuarios');
-    expect(parametrosInsert).toEqual([
-      'prueba@example.com',
-      expect.stringMatching(/^prueba-[0-9a-f]{8}$/),
-      'Usuario Google',
-      'https://example.com/avatar.png',
-      'google-123',
-    ]);
+      expect(simulados.query).toHaveBeenCalledTimes(3);
 
-    expect(simulados.crearToken).toHaveBeenCalledExactlyOnceWith(9, 0);
-    expect(res.status).toHaveBeenCalledWith(200);
+      const [consultaInsert, parametrosInsert] = simulados.query.mock.calls[2];
+      expect(consultaInsert).toContain('INSERT INTO public.usuarios');
+      expect(parametrosInsert).toEqual([
+        'prueba@example.com',
+        expect.stringMatching(/^prueba-[0-9a-f]{8}$/),
+        'Usuario Google',
+        'https://example.com/avatar.png',
+        'google-123',
+      ]);
 
-    const respuesta = res.json.mock.calls[0][0];
-    expect(respuesta.usuario).toEqual({
-      id: 9,
-      correo: 'prueba@example.com',
-      nombre_usuario: 'prueba-abcdef12',
-      nombre_visible: 'Usuario Google',
-    });
-    expect(respuesta.usuario).not.toHaveProperty('version_sesion');
-  });
+      expect(simulados.crearToken).toHaveBeenCalledExactlyOnceWith(9, 0);
+      expect(res.status).toHaveBeenCalledWith(200);
 
-  it('devuelve 409 si el correo ya pertenece a una cuenta sin Google', async () => {
+      const respuesta = res.json.mock.calls[0][0];
+      expect(respuesta.usuario).toEqual({
+        id: 9,
+        correo: 'prueba@example.com',
+        nombre_usuario: 'prueba-abcdef12',
+        nombre_visible: 'Usuario Google',
+      });
+      expect(respuesta.usuario).not.toHaveProperty('version_sesion');
+    }
+
+    reiniciar();
+
     simulados.query
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 4 }] });
@@ -548,20 +600,22 @@ describe('Inicio de sesión con Google', () => {
       error: 'Este correo ya tiene una cuenta en Cooked. Inicia sesión con tu método habitual.',
     });
     expect(simulados.crearToken).not.toHaveBeenCalled();
-  });
 
-  it('usa la parte local del correo como nombre visible si Google no envía nombre', async () => {
-    simularPayload({ ...payloadGoogle, name: undefined, picture: undefined });
-    simulados.query
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [usuarioExistente] });
+    reiniciar();
 
-    await iniciarConGoogle();
+    {
+      simularPayload({ ...payloadGoogle, name: undefined, picture: undefined });
+      simulados.query
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [usuarioExistente] });
 
-    const parametrosInsert = simulados.query.mock.calls[2][1];
-    expect(parametrosInsert[2]).toBe('prueba'); // nombre visible
-    expect(parametrosInsert[3]).toBeNull();     // avatar
+      await iniciarConGoogle();
+
+      const parametrosInsert = simulados.query.mock.calls[2][1];
+      expect(parametrosInsert[2]).toBe('prueba'); // nombre visible
+      expect(parametrosInsert[3]).toBeNull();
+    }
   });
 
   it('recorta el nombre visible a 100 caracteres', async () => {
@@ -577,23 +631,27 @@ describe('Inicio de sesión con Google', () => {
     expect(parametrosInsert[2]).toHaveLength(100);
   });
 
-  it.each([
-    ['ab@example.com', /^usr-ab-[0-9a-f]{8}$/],
-    ['Ana.Lopez+cocina@example.com', /^ana\.lopez-cocina-[0-9a-f]{8}$/],
-  ])('genera un nombre de usuario válido para %s', async (email, patron) => {
-    simularPayload({ ...payloadGoogle, email });
-    simulados.query
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [usuarioExistente] });
+  it('genera un nombre de usuario válido para', async () => {
+    for (const [email, patron] of [
+      ['ab@example.com', /^usr-ab-[0-9a-f]{8}$/],
+      ['Ana.Lopez+cocina@example.com', /^ana\.lopez-cocina-[0-9a-f]{8}$/],
+    ]) {
+      reiniciar();
 
-    await iniciarConGoogle();
+      simularPayload({ ...payloadGoogle, email });
+      simulados.query
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [usuarioExistente] });
 
-    const nombreUsuario = simulados.query.mock.calls[2][1][1];
-    expect(nombreUsuario).toMatch(patron);
+      await iniciarConGoogle();
+
+      const nombreUsuario = simulados.query.mock.calls[2][1][1];
+      expect(nombreUsuario).toMatch(patron);
+    }
   });
 
-  it('el nombre de usuario generado cumple las reglas del registro aunque el correo sea largo', async () => {
+  it('el nombre de usuario generado cumple las reglas del registro aunque el correo sea largo y envía un fallo de base de datos al gestor de errores', async () => {
     simularPayload({ ...payloadGoogle, email: `${'a'.repeat(80)}@example.com` });
     simulados.query
       .mockResolvedValueOnce({ rows: [] })
@@ -604,9 +662,9 @@ describe('Inicio de sesión con Google', () => {
 
     const nombreUsuario = simulados.query.mock.calls[2][1][1];
     expect(nombreUsuario).toMatch(/^[a-z0-9_.-]{3,50}$/);
-  });
 
-  it('envía un fallo de base de datos al gestor de errores', async () => {
+    reiniciar();
+
     const error = new Error('Base de datos no disponible');
     simulados.query.mockRejectedValue(error);
 

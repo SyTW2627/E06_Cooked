@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
+import { Router, provideRouter } from '@angular/router';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError, Subject } from 'rxjs';
-import { vi } from 'vitest';
+import { beforeEach, it, vi } from 'vitest';
 
 import { Reverse } from './reverse';
 import { ReverseService } from '../../services/reverse.service';
@@ -69,7 +70,7 @@ describe('Reverse', () => {
     return { target: input } as unknown as Event;
   }
 
-  beforeEach(async () => {
+  const prepararPrueba = async () => {
     vi.resetAllMocks();
     servicio.obtener.mockReturnValue(of([receta]));
 
@@ -99,9 +100,16 @@ describe('Reverse', () => {
     fixture = TestBed.createComponent(Reverse);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
+  };
+  beforeEach(prepararPrueba);
 
-  it('inicializa correctamente el componente y sus objetivos', () => {
+  async function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    await prepararPrueba();
+  }
+
+  it('inicializa correctamente el componente y sus objetivos, permite modificar, desactivar y reactivar nutrientes y gestiona los filtros válidos, vacíos e inválidos', async () => {
     const elemento = fixture.nativeElement as HTMLElement;
     expect(component).toBeTruthy();
 
@@ -122,11 +130,9 @@ describe('Reverse', () => {
     expect(component.busquedaRealizada()).toBe(false);
     expect(component.error()).toBe('');
     expect(component.limite).toBe(3);
-  });
 
-  
+    await reiniciar();
 
-  it('permite modificar, desactivar y reactivar nutrientes', () => {
     component.actualizarObjetivo('kcal_racion', evento('650'));
     expect(component.objetivos().kcal_racion).toBe(650);
 
@@ -148,9 +154,9 @@ describe('Reverse', () => {
     component.alternarNutriente('desconocido' as never);
 
     expect(component.objetivos()).toEqual(objetivosAnteriores);
-  });
 
-  it('gestiona los filtros válidos, vacíos e inválidos', () => {
+    await reiniciar();
+
     component.actualizarFiltro('kcalMax', evento('550'));
     component.actualizarFiltro('grasasMax', evento('0'));
 
@@ -165,9 +171,9 @@ describe('Reverse', () => {
 
       expect(component.filtros().kcalMax).toBeUndefined();
     }
-  });
+  }, 15_000);
 
-  it('realiza búsquedas con los objetivos y filtros seleccionados', () => {
+  it('realiza búsquedas con los objetivos y filtros seleccionados, impide realizar búsquedas sin objetivos nutricionales y gestiona los errores específicos y genéricos del backend', async () => {
     const respuesta = new Subject<RecomendacionReverse[]>();
     servicio.obtener.mockReturnValue(respuesta);
 
@@ -201,9 +207,9 @@ describe('Reverse', () => {
     expect(component.recomendaciones()).toEqual([]);
     expect(component.busquedaRealizada()).toBe(true);
     expect(component.cargando()).toBe(false);
-  });
 
-  it('impide realizar búsquedas sin objetivos nutricionales', () => {
+    await reiniciar();
+
     component.objetivos.set({});
     component.buscar();
 
@@ -212,9 +218,9 @@ describe('Reverse', () => {
       'Selecciona al menos un objetivo nutricional.',
     );
     expect(component.cargando()).toBe(false);
-  });
 
-  it('gestiona los errores específicos y genéricos del backend', () => {
+    await reiniciar();
+
     servicio.obtener.mockReturnValue(
       throwError(() => new HttpErrorResponse({
         status: 400,
@@ -235,9 +241,9 @@ describe('Reverse', () => {
       'No se pudieron cargar las recomendaciones.',
     );
     expect(component.cargando()).toBe(false);
-  });
+  }, 15_000);
 
-  it('restablece los objetivos, filtros y estado de búsqueda', () => {
+  it('restablece los objetivos, filtros y estado de búsqueda, gestiona la navegación y las imágenes alternativas y cancela las peticiones al buscar, restablecer o destruir', async () => {
     component.actualizarObjetivo('kcal_racion', evento('800'));
     component.alternarNutriente('azucares_racion');
     component.actualizarFiltro('kcalMax', evento('900'));
@@ -252,27 +258,29 @@ describe('Reverse', () => {
     expect(component.busquedaRealizada()).toBe(false);
     expect(component.cargando()).toBe(false);
     expect(component.error()).toBe('');
-  });
 
-  it('gestiona la navegación y las imágenes alternativas', () => {
-    component.onVerReceta(41);
-    expect(router.navigate).toHaveBeenCalledWith(['/recetas', 41]);
+    await reiniciar();
 
-    const imagen = document.createElement('img');
-    imagen.src = '/api/recetas/41/imagen';
+    {
+      component.onVerReceta(41);
+      expect(router.navigate).toHaveBeenCalledWith(['/recetas', 41]);
 
-    const error = { target: imagen } as unknown as Event;
+      const imagen = document.createElement('img');
+      imagen.src = '/api/recetas/41/imagen';
 
-    component.onImagenError(error);
-    expect(imagen.src.endsWith(component.imagenPorDefecto)).toBe(true);
+      const error = { target: imagen } as unknown as Event;
 
-    const src = imagen.src;
+      component.onImagenError(error);
+      expect(imagen.src.endsWith(component.imagenPorDefecto)).toBe(true);
 
-    component.onImagenError(error);
-    expect(imagen.src).toBe(src);
-  });
+      const src = imagen.src;
 
-  it('cancela las peticiones al buscar, restablecer o destruir', () => {
+      component.onImagenError(error);
+      expect(imagen.src).toBe(src);
+    }
+
+    await reiniciar();
+
     const primera = new Subject<RecomendacionReverse[]>();
     const segunda = new Subject<RecomendacionReverse[]>();
     const tercera = new Subject<RecomendacionReverse[]>();
@@ -294,7 +302,7 @@ describe('Reverse', () => {
 
     fixture.destroy();
     expect(tercera.observed).toBe(false);
-  });
+  }, 15_000);
 
   it('integra las estadísticas nutricionales y sincroniza los objetivos con el dashboard', () => {
     const estadisticas: EstadisticasReverse = {
@@ -402,5 +410,69 @@ describe('Reverse', () => {
 
     expect(elemento.querySelector('.reverse-contador'))
       .toBeNull();
+  }, 15_000);
+  describe('plantilla', () => {
+    const medias = { kcal_racion: 500, proteinas_racion: 20, hidratos_racion: 60, grasas_racion: 15, azucares_racion: 5 };
+
+    it('muestra la búsqueda (parte 1 de 2)', async () => {
+      for (const [_caso, preparar, textos] of [
+        ['con resultados', (c: Reverse) => {
+          c.recomendaciones.set([receta, { ...receta, recetaId: 42, titulo: 'Crema de calabaza' }]);
+          c.busquedaRealizada.set(true);
+          c.estadisticasNutricionales.set({ periodo: '7', preparaciones_totales: 9, preparaciones_analizadas: 4, medias, evolucion: [] });
+          c.alternarNutriente('kcal_racion');
+        }, ['Arroz con pollo y verduras', 'Crema de calabaza', 'De 9 finalizadas']],
+        ['sin resultados', (c: Reverse) => c.busquedaRealizada.set(true), ['No encontramos recetas compatibles']],
+      ] as const) {
+        await reiniciar();
+
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [
+            provideRouter([]),
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            { provide: ReverseService, useValue: servicio },
+          ],
+        });
+        const pagina = TestBed.createComponent(Reverse);
+        pagina.detectChanges();
+        preparar(pagina.componentInstance);
+        pagina.detectChanges();
+
+        const contenido = (pagina.nativeElement as HTMLElement).textContent;
+        for (const texto of textos) {
+          expect(contenido).toContain(texto);
+        }
+      }
+    }, 15_000);
+
+    it('muestra la búsqueda (parte 2 de 2)', async () => {
+      for (const [_caso, preparar, textos] of [
+        ['buscando', (c: Reverse) => c.cargando.set(true), ['Buscando tus recetas ideales', 'Buscando recetas...']],
+        ['con error', (c: Reverse) => c.error.set('Servidor caído'), ['No se pudo completar la búsqueda', 'Servidor caído']],
+      ] as const) {
+        await reiniciar();
+
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [
+            provideRouter([]),
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            { provide: ReverseService, useValue: servicio },
+          ],
+        });
+        const pagina = TestBed.createComponent(Reverse);
+        pagina.detectChanges();
+        preparar(pagina.componentInstance);
+        pagina.detectChanges();
+
+        const contenido = (pagina.nativeElement as HTMLElement).textContent;
+        for (const texto of textos) {
+          expect(contenido).toContain(texto);
+        }
+      }
+    }, 15_000);
   });
 });

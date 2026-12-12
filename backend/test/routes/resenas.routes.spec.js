@@ -35,35 +35,43 @@ let res;
 
 const ejecutar = (clave, req) => simulados.rutas.get(clave)(req, res);
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
   res = {
     status: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
     send: vi.fn().mockReturnThis(),
   };
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 describe('GET /recetas/:id/resenas', () => {
-  it('usa página 1 y límite 10 por defecto, y limita el tamaño a 50', async () => {
-    simulados.listarResenas.mockResolvedValue({ items: [] });
+  it('usa página 1 y límite 10 por defecto, y limita el tamaño a 50, responde 400 con un id inválido y pasa el orden pedido al servicio y rechaza uno desconocido', async () => {
+    {
+      simulados.listarResenas.mockResolvedValue({ items: [] });
 
-    await ejecutar('get /:id/resenas', { params: { id: '5' }, query: {} });
-    await ejecutar('get /:id/resenas', { params: { id: '5' }, query: { limite: '500' } });
+      await ejecutar('get /:id/resenas', { params: { id: '5' }, query: {} });
+      await ejecutar('get /:id/resenas', { params: { id: '5' }, query: { limite: '500' } });
 
-    const [id, pagina, limite] = [0, 1, 2];
-    const llamadas = simulados.listarResenas.mock.calls;
-    expect([llamadas[0][id], llamadas[0][pagina], llamadas[0][limite]]).toEqual([5, 1, 10]);
-    expect([llamadas[1][id], llamadas[1][pagina], llamadas[1][limite]]).toEqual([5, 1, 50]);
-  });
+      const [id, pagina, limite] = [0, 1, 2];
+      const llamadas = simulados.listarResenas.mock.calls;
+      expect([llamadas[0][id], llamadas[0][pagina], llamadas[0][limite]]).toEqual([5, 1, 10]);
+      expect([llamadas[1][id], llamadas[1][pagina], llamadas[1][limite]]).toEqual([5, 1, 50]);
+    }
 
-  it('responde 400 con un id inválido', async () => {
+    reiniciar();
+
     await ejecutar('get /:id/resenas', { params: { id: 'abc' }, query: {} });
 
     expect(res.status).toHaveBeenCalledWith(400);
-  });
 
-  it('pasa el orden pedido al servicio y rechaza uno desconocido', async () => {
+    reiniciar();
+
     simulados.listarResenas.mockResolvedValue({ items: [] });
 
     await ejecutar('get /:id/resenas', { params: { id: '5' }, query: { orden: 'valoradas' } });
@@ -87,11 +95,15 @@ describe('POST /recetas/:id/resenas', () => {
     expect(res.json).toHaveBeenCalledWith({ id: 1 });
   });
 
-  it.each([0, 6, 3.5])('rechaza la puntuación %s con 400', async (puntuacion) => {
-    await ejecutar('post /:id/resenas', peticion({ puntuacion }));
+  it('rechaza la puntuación con 400', async () => {
+    for (const puntuacion of [0, 6, 3.5]) {
+      reiniciar();
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.guardarResena).not.toHaveBeenCalled();
+      await ejecutar('post /:id/resenas', peticion({ puntuacion }));
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.guardarResena).not.toHaveBeenCalled();
+    }
   });
 
   it('rechaza un id inválido, un comentario que no es texto o de más de 1000 caracteres con 400', async () => {
@@ -104,37 +116,41 @@ describe('POST /recetas/:id/resenas', () => {
     expect(simulados.guardarResena).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['no_existe', 404],
-    ['propietario', 403],
-  ])('responde según el resultado del servicio: %s -> %i', async (resultado, codigo) => {
-    simulados.guardarResena.mockResolvedValue(resultado);
+  it('responde según el resultado del servicio: ->', async () => {
+    for (const [resultado, codigo] of [
+      ['no_existe', 404],
+      ['propietario', 403],
+    ]) {
+      reiniciar();
 
-    await ejecutar('post /:id/resenas', peticion({ puntuacion: 4 }));
+      simulados.guardarResena.mockResolvedValue(resultado);
 
-    expect(res.status).toHaveBeenCalledWith(codigo);
+      await ejecutar('post /:id/resenas', peticion({ puntuacion: 4 }));
+
+      expect(res.status).toHaveBeenCalledWith(codigo);
+    }
   });
 });
 
 describe('DELETE /recetas/:id/resenas', () => {
   const peticion = { params: { id: '5' }, usuario: { id: 7 } };
 
-  it('responde 204 si borra la reseña del usuario', async () => {
+  it('responde 204 si borra la reseña del usuario, responde 400 con un id inválido y responde 404 si el usuario no tiene reseña en la receta', async () => {
     simulados.eliminarResena.mockResolvedValue(true);
 
     await ejecutar('delete /:id/resenas', peticion);
 
     expect(simulados.eliminarResena).toHaveBeenCalledWith(5, 7);
     expect(res.status).toHaveBeenCalledWith(204);
-  });
 
-  it('responde 400 con un id inválido', async () => {
+    reiniciar();
+
     await ejecutar('delete /:id/resenas', { ...peticion, params: { id: 'abc' } });
 
     expect(res.status).toHaveBeenCalledWith(400);
-  });
 
-  it('responde 404 si el usuario no tiene reseña en la receta', async () => {
+    reiniciar();
+
     simulados.eliminarResena.mockResolvedValue(false);
 
     await ejecutar('delete /:id/resenas', peticion);

@@ -4,7 +4,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsuarioService } from '../../app/services/usuario.service';
 import { PerfilRespuesta } from '../../app/models/usuario';
 import { EstadisticasPerfilRespuesta } from '../../app/models/estadisticas';
@@ -25,7 +25,7 @@ describe('UsuarioService', () => {
     },
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     localStorage.setItem('token', 'token-de-prueba');
 
     TestBed.configureTestingModule({
@@ -38,164 +38,185 @@ describe('UsuarioService', () => {
 
     servicio = TestBed.inject(UsuarioService);
     http = TestBed.inject(HttpTestingController);
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     try {
       http.verify();
     } finally {
       localStorage.removeItem('token');
     }
-  });
+  };
+  afterEach(limpiar);
 
-  it('consulta el perfil enviando el token de la sesión', () => {
-    let resultado: PerfilRespuesta | undefined;
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
-    servicio.obtenerMiPerfil().subscribe(respuesta => {
-      resultado = respuesta;
-    });
+  it('consulta el perfil enviando el token de la sesión, envía los cambios del perfil mediante PATCH autenticado, envía la contraseña actual y la nueva mediante PATCH autenticado y envía el avatar como FormData con autenticación', () => {
+    {
+      let resultado: PerfilRespuesta | undefined;
 
-    const peticion = http.expectOne('/api/usuario/me');
+      servicio.obtenerMiPerfil().subscribe(respuesta => {
+        resultado = respuesta;
+      });
 
-    expect(peticion.request.method).toBe('GET');
-    expect(peticion.request.headers.get('Authorization'))
-      .toBe('Bearer token-de-prueba');
+      const peticion = http.expectOne('/api/usuario/me');
 
-    peticion.flush(perfil);
+      expect(peticion.request.method).toBe('GET');
+      expect(peticion.request.headers.get('Authorization'))
+        .toBe('Bearer token-de-prueba');
 
-    expect(resultado).toEqual(perfil);
-  });
+      peticion.flush(perfil);
 
-  it('envía los cambios del perfil mediante PATCH autenticado', () => {
-    const cambios = {
-      nombre_visible: 'Nombre actualizado',
-    };
+      expect(resultado).toEqual(perfil);
+    }
 
-    const perfilActualizado: PerfilRespuesta = {
-      usuario: {
-        ...perfil.usuario,
-        ...cambios,
-      },
-    };
+    reiniciar();
 
-    let resultado: PerfilRespuesta | undefined;
+    {
+      const cambios = {
+        nombre_visible: 'Nombre actualizado',
+      };
 
-    servicio.actualizarMiPerfil(cambios).subscribe(respuesta => {
-      resultado = respuesta;
-    });
+      const perfilActualizado: PerfilRespuesta = {
+        usuario: {
+          ...perfil.usuario,
+          ...cambios,
+        },
+      };
 
-    const peticion = http.expectOne('/api/usuario/me');
+      let resultado: PerfilRespuesta | undefined;
 
-    expect(peticion.request.method).toBe('PATCH');
-    expect(peticion.request.body).toEqual(cambios);
-    expect(peticion.request.headers.get('Authorization'))
-      .toBe('Bearer token-de-prueba');
+      servicio.actualizarMiPerfil(cambios).subscribe(respuesta => {
+        resultado = respuesta;
+      });
 
-    peticion.flush(perfilActualizado);
+      const peticion = http.expectOne('/api/usuario/me');
 
-    expect(resultado).toEqual(perfilActualizado);
-  });
+      expect(peticion.request.method).toBe('PATCH');
+      expect(peticion.request.body).toEqual(cambios);
+      expect(peticion.request.headers.get('Authorization'))
+        .toBe('Bearer token-de-prueba');
 
-  it('envía la contraseña actual y la nueva mediante PATCH autenticado', () => {
-    const datos = {
-      contrasena_actual: 'ClaveActual1',
-      contrasena_nueva: 'ClaveNueva2',
-    };
+      peticion.flush(perfilActualizado);
 
-    let mensaje: string | undefined;
+      expect(resultado).toEqual(perfilActualizado);
+    }
 
-    servicio.cambiarContrasena(datos).subscribe(respuesta => {
-      mensaje = respuesta.message;
-    });
+    reiniciar();
 
-    const peticion = http.expectOne('/api/usuario/me/contrasena');
+    {
+      const datos = {
+        contrasena_actual: 'ClaveActual1',
+        contrasena_nueva: 'ClaveNueva2',
+      };
 
-    expect(peticion.request.method).toBe('PATCH');
-    expect(peticion.request.body).toEqual(datos);
-    expect(peticion.request.headers.get('Authorization'))
-      .toBe('Bearer token-de-prueba');
+      let mensaje: string | undefined;
 
-    peticion.flush({
-      message: 'Contraseña actualizada',
-    });
+      servicio.cambiarContrasena(datos).subscribe(respuesta => {
+        mensaje = respuesta.message;
+      });
 
-    expect(mensaje).toBe('Contraseña actualizada');
-  });
+      const peticion = http.expectOne('/api/usuario/me/contrasena');
 
-  it('envía el avatar como FormData con autenticación', () => {
-    const archivo = new File(
-      ['contenido-de-prueba'],
-      'avatar.png',
-      { type: 'image/png' }
-    );
+      expect(peticion.request.method).toBe('PATCH');
+      expect(peticion.request.body).toEqual(datos);
+      expect(peticion.request.headers.get('Authorization'))
+        .toBe('Bearer token-de-prueba');
 
-    let resultado: PerfilRespuesta | undefined;
+      peticion.flush({
+        message: 'Contraseña actualizada',
+      });
 
-    servicio.subirAvatar(archivo).subscribe(respuesta => {
-      resultado = respuesta;
-    });
+      expect(mensaje).toBe('Contraseña actualizada');
+    }
 
-    const peticion = http.expectOne('/api/usuario/me/avatar');
+    reiniciar();
 
-    expect(peticion.request.method).toBe('POST');
-    expect(peticion.request.headers.get('Authorization'))
-      .toBe('Bearer token-de-prueba');
-    expect(peticion.request.body).toBeInstanceOf(FormData);
+    {
+      const archivo = new File(
+        ['contenido-de-prueba'],
+        'avatar.png',
+        { type: 'image/png' }
+      );
 
-    const formulario = peticion.request.body as FormData;
+      let resultado: PerfilRespuesta | undefined;
 
-    expect(formulario.get('avatar')).toBe(archivo);
+      servicio.subirAvatar(archivo).subscribe(respuesta => {
+        resultado = respuesta;
+      });
 
-    // El navegador debe establecer el Content-Type y su boundary.
-    expect(peticion.request.headers.has('Content-Type')).toBe(false);
+      const peticion = http.expectOne('/api/usuario/me/avatar');
 
-    peticion.flush(perfil);
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.headers.get('Authorization'))
+        .toBe('Bearer token-de-prueba');
+      expect(peticion.request.body).toBeInstanceOf(FormData);
 
-    expect(resultado).toEqual(perfil);
-  });
+      const formulario = peticion.request.body as FormData;
 
-  it('consulta las estadísticas con autenticación', () => {
-    const estadisticas: EstadisticasPerfilRespuesta = {
-      estadisticas: {
-        recetas_publicadas: 2,
-        amigos: 3,
-        resenas_publicadas: 4,
-      },
-    };
+      expect(formulario.get('avatar')).toBe(archivo);
 
-    let resultado: EstadisticasPerfilRespuesta | undefined;
+      // El navegador debe establecer el Content-Type y su boundary.
+      expect(peticion.request.headers.has('Content-Type')).toBe(false);
 
-    servicio.obtenerMisEstadisticas().subscribe(respuesta => {
-      resultado = respuesta;
-    });
+      peticion.flush(perfil);
 
-    const peticion = http.expectOne('/api/usuario/me/estadisticas');
+      expect(resultado).toEqual(perfil);
+    }
+  }, 15_000);
 
-    expect(peticion.request.method).toBe('GET');
-    expect(peticion.request.headers.get('Authorization'))
-      .toBe('Bearer token-de-prueba');
+  it('consulta las estadísticas con autenticación y propaga el error cuando la API rechaza la autenticación', () => {
+    {
+      const estadisticas: EstadisticasPerfilRespuesta = {
+        estadisticas: {
+          recetas_publicadas: 2,
+          amigos: 3,
+          resenas_publicadas: 4,
+        },
+      };
 
-    peticion.flush(estadisticas);
+      let resultado: EstadisticasPerfilRespuesta | undefined;
 
-    expect(resultado).toEqual(estadisticas);
-  });
+      servicio.obtenerMisEstadisticas().subscribe(respuesta => {
+        resultado = respuesta;
+      });
 
-  it('propaga el error cuando la API rechaza la autenticación', () => {
-    let estadoError: number | undefined;
+      const peticion = http.expectOne('/api/usuario/me/estadisticas');
 
-    servicio.obtenerMiPerfil().subscribe({
-      error: error => {
-        estadoError = error.status;
-      },
-    });
+      expect(peticion.request.method).toBe('GET');
+      expect(peticion.request.headers.get('Authorization'))
+        .toBe('Bearer token-de-prueba');
 
-    const peticion = http.expectOne('/api/usuario/me');
+      peticion.flush(estadisticas);
 
-    peticion.flush(
-      { error: 'Sesión no válida o caducada' },
-      { status: 401, statusText: 'Unauthorized' }
-    );
+      expect(resultado).toEqual(estadisticas);
+    }
 
-    expect(estadoError).toBe(401);
-  });
+    reiniciar();
+
+    {
+      let estadoError: number | undefined;
+
+      servicio.obtenerMiPerfil().subscribe({
+        error: error => {
+          estadoError = error.status;
+        },
+      });
+
+      const peticion = http.expectOne('/api/usuario/me');
+
+      peticion.flush(
+        { error: 'Sesión no válida o caducada' },
+        { status: 401, statusText: 'Unauthorized' }
+      );
+
+      expect(estadoError).toBe(401);
+    }
+  }, 15_000);
 });

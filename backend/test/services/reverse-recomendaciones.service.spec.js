@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { pool } from '../../src/db.js';
 import { obtenerPreferencias } from '../../src/services/preferencias.service.js';
@@ -61,7 +61,7 @@ describe('obtenerRecomendacionesReverse', () => {
     azucares_racion: 5,
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     obtenerPreferencias.mockResolvedValue({
@@ -72,103 +72,123 @@ describe('obtenerRecomendacionesReverse', () => {
     pool.query
       .mockResolvedValueOnce({ rows: recetas })
       .mockResolvedValueOnce({ rows: [] });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
+
+  it('recupera y ordena las recetas con toda su información nutricional, aplica las preferencias y los ingredientes excluidos, aplica los filtros nutricionales y el límite de resultados y normaliza las reseñas y excluye las recetas ya valoradas', async () => {
+    {
+
+          const resultados = await obtenerRecomendacionesReverse('10', {
+            objetivos,
+          });
+
+          expect(pool.query).toHaveBeenCalledTimes(2);
+          expect(obtenerPreferencias).toHaveBeenCalledWith(10);
+
+          expect(resultados.map(r => r.recetaId)).toEqual([1, 2]);
+
+          expect(resultados[0]).toMatchObject({
+            recetaId: 1,
+            titulo: 'Pollo con arroz',
+            imagen_url: '/pollo.jpg',
+            dificultad: 'facil',
+            tiempo_preparacion_min: 30,
+            valoracion_media: 4,
+            num_resenas: 10,
+            kcal_racion: 500,
+            proteinas_racion: 40,
+            hidratos_racion: 50,
+            grasas_racion: 15,
+            azucares_racion: 5,
+            similitudNutricional: 100,
+          });
+    }
+
+    reiniciar();
+
+    {
+
+          obtenerPreferencias.mockResolvedValue({
+            categorias_favoritas: ['1'],
+            ingredientes_excluidos: ['2'],
+          });
+
+          const resultados = await obtenerRecomendacionesReverse(10, {
+            objetivos,
+          });
+
+          expect(resultados.map(r => r.recetaId)).toEqual([2]);
+    }
+
+    reiniciar();
+
+    {
+
+          const resultados = await obtenerRecomendacionesReverse(10, {
+            objetivos,
+            filtros: {
+              kcalMax: 600,
+            },
+            limite: 1,
+          });
+
+          expect(resultados.map(r => r.recetaId)).toEqual([1]);
+    }
+
+    reiniciar();
+
+    {
+
+          pool.query.mockReset();
+
+          pool.query
+            .mockResolvedValueOnce({ rows: recetas })
+            .mockResolvedValueOnce({
+              rows: [
+                {
+                  usuario_id: '10',
+                  receta_id: '1',
+                  puntuacion: '5',
+                },
+              ],
+            });
+
+          const resultados = await obtenerRecomendacionesReverse(10, {
+            objetivos,
+          });
+
+          expect(resultados.map(r => r.recetaId)).toEqual([2]);
+    }
   });
 
-  it('recupera y ordena las recetas con toda su información nutricional', async () => {
-    const resultados = await obtenerRecomendacionesReverse('10', {
-      objetivos,
-    });
+  it('gestiona un catálogo vacío y los parámetros por defecto y propaga los errores de PostgreSQL', async () => {
 
-    expect(pool.query).toHaveBeenCalledTimes(2);
-    expect(obtenerPreferencias).toHaveBeenCalledWith(10);
+        pool.query.mockReset();
 
-    expect(resultados.map(r => r.recetaId)).toEqual([1, 2]);
+        pool.query
+          .mockResolvedValueOnce({ rows: [] })
+          .mockResolvedValueOnce({ rows: [] });
 
-    expect(resultados[0]).toMatchObject({
-      recetaId: 1,
-      titulo: 'Pollo con arroz',
-      imagen_url: '/pollo.jpg',
-      dificultad: 'facil',
-      tiempo_preparacion_min: 30,
-      valoracion_media: 4,
-      num_resenas: 10,
-      kcal_racion: 500,
-      proteinas_racion: 40,
-      hidratos_racion: 50,
-      grasas_racion: 15,
-      azucares_racion: 5,
-      similitudNutricional: 100,
-    });
-  });
+        const resultados = await obtenerRecomendacionesReverse(10);
 
-  it('aplica las preferencias y los ingredientes excluidos', async () => {
-    obtenerPreferencias.mockResolvedValue({
-      categorias_favoritas: ['1'],
-      ingredientes_excluidos: ['2'],
-    });
+        expect(resultados).toEqual([]);
 
-    const resultados = await obtenerRecomendacionesReverse(10, {
-      objetivos,
-    });
+    reiniciar();
 
-    expect(resultados.map(r => r.recetaId)).toEqual([2]);
-  });
 
-  it('aplica los filtros nutricionales y el límite de resultados', async () => {
-    const resultados = await obtenerRecomendacionesReverse(10, {
-      objetivos,
-      filtros: {
-        kcalMax: 600,
-      },
-      limite: 1,
-    });
+        pool.query.mockReset();
+        pool.query.mockRejectedValueOnce(
+          new Error('Error de conexión')
+        );
 
-    expect(resultados.map(r => r.recetaId)).toEqual([1]);
-  });
-
-  it('normaliza las reseñas y excluye las recetas ya valoradas', async () => {
-    pool.query.mockReset();
-
-    pool.query
-      .mockResolvedValueOnce({ rows: recetas })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            usuario_id: '10',
-            receta_id: '1',
-            puntuacion: '5',
-          },
-        ],
-      });
-
-    const resultados = await obtenerRecomendacionesReverse(10, {
-      objetivos,
-    });
-
-    expect(resultados.map(r => r.recetaId)).toEqual([2]);
-  });
-
-  it('gestiona un catálogo vacío y los parámetros por defecto', async () => {
-    pool.query.mockReset();
-
-    pool.query
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [] });
-
-    const resultados = await obtenerRecomendacionesReverse(10);
-
-    expect(resultados).toEqual([]);
-  });
-
-  it('propaga los errores de PostgreSQL', async () => {
-    pool.query.mockReset();
-    pool.query.mockRejectedValueOnce(
-      new Error('Error de conexión')
-    );
-
-    await expect(
-      obtenerRecomendacionesReverse(10, { objetivos })
-    ).rejects.toThrow('Error de conexión');
+        await expect(
+          obtenerRecomendacionesReverse(10, { objetivos })
+        ).rejects.toThrow('Error de conexión');
   });
 
 });

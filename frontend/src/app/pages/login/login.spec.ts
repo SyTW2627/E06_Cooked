@@ -28,7 +28,7 @@ describe('Login', () => {
     contrasena: 'ClavePrueba1',
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
     window.google = googleMock as unknown as GoogleIdentityServices;
 
@@ -38,14 +38,23 @@ describe('Login', () => {
         { provide: AuthService, useValue: authMock },
       ],
     });
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     delete window.google;
     document
       .querySelectorAll(`script[src="${URL_SCRIPT_GOOGLE}"]`)
       .forEach((script) => script.remove());
-  });
+  };
+  afterEach(limpiar);
+
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
   async function crear(url = '/login') {
     const harness = await RouterTestingHarness.create();
@@ -78,151 +87,176 @@ describe('Login', () => {
     `/login?returnUrl=${encodeURIComponent(destino)}`;
 
   describe('estado inicial', () => {
-    it('empieza con la contraseña oculta, sin cargar y sin error', async () => {
-      const componente = await crear();
+    it('empieza con la contraseña oculta, sin cargar y sin error, alterna la visibilidad de la contraseña y detecta que se llega tras actualizar la contraseña', async () => {
+      {
+        const componente = await crear();
 
-      expect(componente.mostrarPassword()).toBe(false);
-      expect(componente.cargando()).toBe(false);
-      expect(componente.errorLogin()).toBe('');
-      expect(componente.form.getRawValue()).toEqual({ correo: '', contrasena: '' });
-    });
+        expect(componente.mostrarPassword()).toBe(false);
+        expect(componente.cargando()).toBe(false);
+        expect(componente.errorLogin()).toBe('');
+        expect(componente.form.getRawValue()).toEqual({ correo: '', contrasena: '' });
+      }
 
-    it('alterna la visibilidad de la contraseña', async () => {
-      const componente = await crear();
+      reiniciar();
 
-      componente.alternarPassword();
-      expect(componente.mostrarPassword()).toBe(true);
+      {
+        const componente = await crear();
 
-      componente.alternarPassword();
-      expect(componente.mostrarPassword()).toBe(false);
-    });
+        componente.alternarPassword();
+        expect(componente.mostrarPassword()).toBe(true);
 
-    it('detecta que se llega tras actualizar la contraseña', async () => {
-      const componente = await crear('/login?motivo=contrasena-actualizada');
+        componente.alternarPassword();
+        expect(componente.mostrarPassword()).toBe(false);
+      }
 
-      expect(componente.contrasenaActualizada).toBe(true);
-    });
+      reiniciar();
 
-    it.each(['/login', '/login?motivo=otro'])(
-      'no marca contrasenaActualizada en %s',
-      async (url) => {
+      {
+        const componente = await crear('/login?motivo=contrasena-actualizada');
+
+        expect(componente.contrasenaActualizada).toBe(true);
+      }
+    }, 15_000);
+
+    it('no marca contrasenaActualizada en', async () => {
+      for (const url of ['/login', '/login?motivo=otro']) {
+        reiniciar();
+
         const componente = await crear(url);
 
         expect(componente.contrasenaActualizada).toBe(false);
       }
-    );
+    }, 15_000);
   });
 
   describe('validación del formulario', () => {
-    it.each([
-      ['correo vacío', { correo: '', contrasena: 'ClavePrueba1' }],
-      ['correo con formato inválido', { correo: 'no-es-un-correo', contrasena: 'ClavePrueba1' }],
-      ['contraseña vacía', { correo: 'prueba@example.com', contrasena: '' }],
-    ])('no llama al servidor con %s', async (_caso, valores) => {
-      const componente = await crear();
-      componente.form.setValue(valores);
+    it('no llama al servidor con', async () => {
+      for (const [_caso, valores] of [
+        ['correo vacío', { correo: '', contrasena: 'ClavePrueba1' }],
+        ['correo con formato inválido', { correo: 'no-es-un-correo', contrasena: 'ClavePrueba1' }],
+        ['contraseña vacía', { correo: 'prueba@example.com', contrasena: '' }],
+      ] satisfies [string, { correo: string; contrasena: string; }][]) {
+        reiniciar();
 
-      componente.iniciarSesion();
+        const componente = await crear();
+        componente.form.setValue(valores);
 
-      expect(authMock.login).not.toHaveBeenCalled();
-      expect(componente.cargando()).toBe(false);
-      expect(componente.form.controls.correo.touched).toBe(true);
-      expect(componente.form.controls.contrasena.touched).toBe(true);
-    });
+        componente.iniciarSesion();
+
+        expect(authMock.login).not.toHaveBeenCalled();
+        expect(componente.cargando()).toBe(false);
+        expect(componente.form.controls.correo.touched).toBe(true);
+        expect(componente.form.controls.contrasena.touched).toBe(true);
+      }
+    }, 15_000);
   });
 
   describe('inicio de sesión', () => {
-    it('envía el correo y la contraseña, y queda cargando mientras espera', async () => {
-      authMock.login.mockReturnValue(NEVER);
-      const componente = await crear();
-      componente.form.setValue(credenciales);
-      componente.errorLogin.set('error anterior');
+    it('envía el correo y la contraseña, y queda cargando mientras espera, navega a la raíz si no hay returnUrl y vuelve a la ruta indicada en returnUrl si es interna', async () => {
+      {
+        authMock.login.mockReturnValue(NEVER);
+        const componente = await crear();
+        componente.form.setValue(credenciales);
+        componente.errorLogin.set('error anterior');
 
-      componente.iniciarSesion();
+        componente.iniciarSesion();
 
-      expect(authMock.login).toHaveBeenCalledExactlyOnceWith(
-        'prueba@example.com',
-        'ClavePrueba1'
-      );
-      expect(componente.cargando()).toBe(true);
-      expect(componente.errorLogin()).toBe('');
-    });
+        expect(authMock.login).toHaveBeenCalledExactlyOnceWith(
+          'prueba@example.com',
+          'ClavePrueba1'
+        );
+        expect(componente.cargando()).toBe(true);
+        expect(componente.errorLogin()).toBe('');
+      }
 
-    it('navega a la raíz si no hay returnUrl', async () => {
-      authMock.login.mockReturnValue(of({}));
-      const componente = await crear();
-      const navegar = espiarNavegacion();
-      componente.form.setValue(credenciales);
+      reiniciar();
 
-      componente.iniciarSesion();
+      {
+        authMock.login.mockReturnValue(of({}));
+        const componente = await crear();
+        const navegar = espiarNavegacion();
+        componente.form.setValue(credenciales);
 
-      expect(navegar).toHaveBeenCalledExactlyOnceWith('/');
-    });
+        componente.iniciarSesion();
 
-    it('vuelve a la ruta indicada en returnUrl si es interna', async () => {
-      authMock.login.mockReturnValue(of({}));
-      const componente = await crear(urlConDestino('/recetas?orden=nuevas'));
-      const navegar = espiarNavegacion();
-      componente.form.setValue(credenciales);
+        expect(navegar).toHaveBeenCalledExactlyOnceWith('/');
+      }
 
-      componente.iniciarSesion();
+      reiniciar();
 
-      expect(navegar).toHaveBeenCalledExactlyOnceWith('/recetas?orden=nuevas');
-    });
+      {
+        authMock.login.mockReturnValue(of({}));
+        const componente = await crear(urlConDestino('/recetas?orden=nuevas'));
+        const navegar = espiarNavegacion();
+        componente.form.setValue(credenciales);
 
-    it.each([
-      '//evil.com',
-      'https://evil.com',
-      'recetas',
-      '/\\evil.com',
-    ])('ignora un returnUrl peligroso o inválido: %s', async (destino) => {
-      authMock.login.mockReturnValue(of({}));
-      const componente = await crear(urlConDestino(destino));
-      const navegar = espiarNavegacion();
-      componente.form.setValue(credenciales);
+        componente.iniciarSesion();
 
-      componente.iniciarSesion();
+        expect(navegar).toHaveBeenCalledExactlyOnceWith('/recetas?orden=nuevas');
+      }
+    }, 15_000);
 
-      expect(navegar).toHaveBeenCalledExactlyOnceWith('/');
-    });
+    it('ignora un returnUrl peligroso o inválido', async () => {
+      for (const destino of [
+        '//evil.com',
+        'https://evil.com',
+        'recetas',
+        '/\\evil.com',
+      ]) {
+        reiniciar();
 
-    it('muestra el error del servidor y deja de cargar', async () => {
-      authMock.login.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 401,
-              error: { error: 'Correo o contraseña incorrectos.' },
-            })
-        )
-      );
-      const componente = await crear();
-      const navegar = espiarNavegacion();
-      componente.form.setValue(credenciales);
+        authMock.login.mockReturnValue(of({}));
+        const componente = await crear(urlConDestino(destino));
+        const navegar = espiarNavegacion();
+        componente.form.setValue(credenciales);
 
-      componente.iniciarSesion();
+        componente.iniciarSesion();
 
-      expect(componente.errorLogin()).toBe('Correo o contraseña incorrectos.');
-      expect(componente.cargando()).toBe(false);
-      expect(navegar).not.toHaveBeenCalled();
-    });
+        expect(navegar).toHaveBeenCalledExactlyOnceWith('/');
+      }
+    }, 15_000);
 
-    it('muestra un mensaje genérico si el servidor no responde', async () => {
-      authMock.login.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 0, error: null }))
-      );
-      const componente = await crear();
-      componente.form.setValue(credenciales);
+    it('muestra el error del servidor y deja de cargar y muestra un mensaje genérico si el servidor no responde', async () => {
+      {
+        authMock.login.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 401,
+                error: { error: 'Correo o contraseña incorrectos.' },
+              })
+          )
+        );
+        const componente = await crear();
+        const navegar = espiarNavegacion();
+        componente.form.setValue(credenciales);
 
-      componente.iniciarSesion();
+        componente.iniciarSesion();
 
-      expect(componente.errorLogin()).toBe('No se pudo conectar con el servidor.');
-      expect(componente.cargando()).toBe(false);
-    });
+        expect(componente.errorLogin()).toBe('Correo o contraseña incorrectos.');
+        expect(componente.cargando()).toBe(false);
+        expect(navegar).not.toHaveBeenCalled();
+      }
+
+      reiniciar();
+
+      {
+        authMock.login.mockReturnValue(
+          throwError(() => new HttpErrorResponse({ status: 0, error: null }))
+        );
+        const componente = await crear();
+        componente.form.setValue(credenciales);
+
+        componente.iniciarSesion();
+
+        expect(componente.errorLogin()).toBe('No se pudo conectar con el servidor.');
+        expect(componente.cargando()).toBe(false);
+      }
+    }, 15_000);
   });
 
   describe('inicialización de Google', () => {
-    it('inicializa Google Identity Services con el client id de la app', async () => {
+    it('inicializa Google Identity Services con el client id de la app, dibuja el botón de Google en su contenedor, no descarga el script si Google ya está cargado, no muestra ningún error si todo va bien y muestra un error si falla la inicialización', async () => {
       await crearConGoogle();
 
       expect(googleMock.accounts.id.initialize).toHaveBeenCalledExactlyOnceWith({
@@ -230,45 +264,51 @@ describe('Login', () => {
         callback: expect.any(Function),
         auto_select: false,
       });
-    });
 
-    it('dibuja el botón de Google en su contenedor', async () => {
-      const componente = await crearConGoogle();
+      reiniciar();
 
-      expect(googleMock.accounts.id.renderButton).toHaveBeenCalledExactlyOnceWith(
-        componente.googleButton.nativeElement,
-        {
-          theme: 'outline',
-          size: 'large',
-          text: 'continue_with',
-          shape: 'rectangular',
-          width: 250,
-          locale: 'es',
-        }
-      );
-    });
+      {
+        const componente = await crearConGoogle();
 
-    it('no descarga el script si Google ya está cargado', async () => {
+        expect(googleMock.accounts.id.renderButton).toHaveBeenCalledExactlyOnceWith(
+          componente.googleButton.nativeElement,
+          {
+            theme: 'outline',
+            size: 'large',
+            text: 'continue_with',
+            shape: 'rectangular',
+            width: 250,
+            locale: 'es',
+          }
+        );
+      }
+
+      reiniciar();
+
       await crearConGoogle();
 
       expect(scriptGoogle()).toBeNull();
-    });
 
-    it('no muestra ningún error si todo va bien', async () => {
-      const componente = await crearConGoogle();
+      reiniciar();
 
-      expect(componente.errorLogin()).toBe('');
-    });
+      {
+        const componente = await crearConGoogle();
 
-    it('muestra un error si falla la inicialización', async () => {
-      googleMock.accounts.id.initialize.mockImplementation(() => {
-        throw new Error('fallo');
-      });
-      const componente = await crear();
+        expect(componente.errorLogin()).toBe('');
+      }
 
-      await vi.waitFor(() => expect(componente.errorLogin()).toBe(ERROR_CARGA_GOOGLE));
-      expect(googleMock.accounts.id.renderButton).not.toHaveBeenCalled();
-    });
+      reiniciar();
+
+      {
+        googleMock.accounts.id.initialize.mockImplementation(() => {
+          throw new Error('fallo');
+        });
+        const componente = await crear();
+
+        await vi.waitFor(() => expect(componente.errorLogin()).toBe(ERROR_CARGA_GOOGLE));
+        expect(googleMock.accounts.id.renderButton).not.toHaveBeenCalled();
+      }
+    }, 15_000);
 
     it('muestra un error si falla el dibujo del botón', async () => {
       googleMock.accounts.id.renderButton.mockImplementation(() => {
@@ -281,11 +321,20 @@ describe('Login', () => {
   });
 
   describe('carga del script de Google', () => {
-    beforeEach(() => {
+    const prepararPrueba = () => {
       delete window.google;
-    });
+    };
+    beforeEach(prepararPrueba);
 
-    it('añade el script de Google al documento con async y defer', async () => {
+    function reiniciar() {
+      limpiar();
+      vi.clearAllMocks();
+      TestBed.resetTestingModule();
+      preparar();
+      prepararPrueba();
+    }
+
+    it('añade el script de Google al documento con async y defer, espera a que el script cargue antes de inicializar Google, muestra un error si el script carga pero Google no queda disponible y muestra un error si el script no se puede descargar', async () => {
       await crear();
 
       const script = scriptGoogle();
@@ -294,9 +343,9 @@ describe('Login', () => {
       expect(script?.async).toBe(true);
       expect(script?.defer).toBe(true);
       expect(script?.parentElement).toBe(document.head);
-    });
 
-    it('espera a que el script cargue antes de inicializar Google', async () => {
+      reiniciar();
+
       await crear();
 
       expect(googleMock.accounts.id.initialize).not.toHaveBeenCalled();
@@ -306,29 +355,33 @@ describe('Login', () => {
 
       await esperarGoogle();
       expect(googleMock.accounts.id.renderButton).toHaveBeenCalledOnce();
-    });
 
-    it('muestra un error si el script carga pero Google no queda disponible', async () => {
-      const componente = await crear();
+      reiniciar();
 
-      scriptGoogle()?.dispatchEvent(new Event('load'));
+      {
+        const componente = await crear();
 
-      await vi.waitFor(() => expect(componente.errorLogin()).toBe(ERROR_CARGA_GOOGLE));
-      expect(googleMock.accounts.id.initialize).not.toHaveBeenCalled();
-    });
+        scriptGoogle()?.dispatchEvent(new Event('load'));
 
-    it('muestra un error si el script no se puede descargar', async () => {
-      const componente = await crear();
+        await vi.waitFor(() => expect(componente.errorLogin()).toBe(ERROR_CARGA_GOOGLE));
+        expect(googleMock.accounts.id.initialize).not.toHaveBeenCalled();
+      }
 
-      scriptGoogle()?.dispatchEvent(new Event('error'));
+      reiniciar();
 
-      await vi.waitFor(() => expect(componente.errorLogin()).toBe(ERROR_CARGA_GOOGLE));
-      expect(googleMock.accounts.id.initialize).not.toHaveBeenCalled();
-    });
+      {
+        const componente = await crear();
+
+        scriptGoogle()?.dispatchEvent(new Event('error'));
+
+        await vi.waitFor(() => expect(componente.errorLogin()).toBe(ERROR_CARGA_GOOGLE));
+        expect(googleMock.accounts.id.initialize).not.toHaveBeenCalled();
+      }
+    }, 15_000);
   });
 
   describe('inicio de sesión con Google', () => {
-    it('ejecuta la respuesta de Google dentro de la zona de Angular', async () => {
+    it('ejecuta la respuesta de Google dentro de la zona de Angular, envía el token de Google y queda cargando mientras espera, no llama al servidor si Google no devuelve un token y navega a la raíz si no hay returnUrl', async () => {
       authMock.loginGoogle.mockReturnValue(NEVER);
       await crearConGoogle();
       const zona = vi.spyOn(TestBed.inject(NgZone), 'run');
@@ -336,31 +389,35 @@ describe('Login', () => {
       respuestaGoogle('token-google');
 
       expect(zona).toHaveBeenCalledOnce();
-    });
 
-    it('envía el token de Google y queda cargando mientras espera', async () => {
-      authMock.loginGoogle.mockReturnValue(NEVER);
-      const componente = await crearConGoogle();
-      componente.errorLogin.set('error anterior');
+      reiniciar();
 
-      respuestaGoogle('token-google');
+      {
+        authMock.loginGoogle.mockReturnValue(NEVER);
+        const componente = await crearConGoogle();
+        componente.errorLogin.set('error anterior');
 
-      expect(authMock.loginGoogle).toHaveBeenCalledExactlyOnceWith('token-google');
-      expect(componente.cargando()).toBe(true);
-      expect(componente.errorLogin()).toBe('');
-    });
+        respuestaGoogle('token-google');
 
-    it('no llama al servidor si Google no devuelve un token', async () => {
-      const componente = await crearConGoogle();
+        expect(authMock.loginGoogle).toHaveBeenCalledExactlyOnceWith('token-google');
+        expect(componente.cargando()).toBe(true);
+        expect(componente.errorLogin()).toBe('');
+      }
 
-      respuestaGoogle('');
+      reiniciar();
 
-      expect(authMock.loginGoogle).not.toHaveBeenCalled();
-      expect(componente.errorLogin()).toBe('Google no ha devuelto un token válido.');
-      expect(componente.cargando()).toBe(false);
-    });
+      {
+        const componente = await crearConGoogle();
 
-    it('navega a la raíz si no hay returnUrl', async () => {
+        respuestaGoogle('');
+
+        expect(authMock.loginGoogle).not.toHaveBeenCalled();
+        expect(componente.errorLogin()).toBe('Google no ha devuelto un token válido.');
+        expect(componente.cargando()).toBe(false);
+      }
+
+      reiniciar();
+
       authMock.loginGoogle.mockReturnValue(of({}));
       await crearConGoogle();
       const navegar = espiarNavegacion();
@@ -368,7 +425,7 @@ describe('Login', () => {
       respuestaGoogle('token-google');
 
       expect(navegar).toHaveBeenCalledExactlyOnceWith('/');
-    });
+    }, 15_000);
 
     it('vuelve a la ruta indicada en returnUrl si es interna', async () => {
       authMock.loginGoogle.mockReturnValue(of({}));
@@ -380,51 +437,59 @@ describe('Login', () => {
       expect(navegar).toHaveBeenCalledExactlyOnceWith('/planificador');
     });
 
-    it.each([
-      '//evil.com',
-      'https://evil.com',
-      'recetas',
-      '/\\evil.com',
-    ])('ignora un returnUrl peligroso o inválido: %s', async (destino) => {
-      authMock.loginGoogle.mockReturnValue(of({}));
-      await crearConGoogle(urlConDestino(destino));
-      const navegar = espiarNavegacion();
+    it('ignora un returnUrl peligroso o inválido', async () => {
+      for (const destino of [
+        '//evil.com',
+        'https://evil.com',
+        'recetas',
+        '/\\evil.com',
+      ]) {
+        reiniciar();
 
-      respuestaGoogle('token-google');
+        authMock.loginGoogle.mockReturnValue(of({}));
+        await crearConGoogle(urlConDestino(destino));
+        const navegar = espiarNavegacion();
 
-      expect(navegar).toHaveBeenCalledExactlyOnceWith('/');
-    });
+        respuestaGoogle('token-google');
 
-    it('muestra el error del servidor y deja de cargar', async () => {
-      authMock.loginGoogle.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 401,
-              error: { error: 'La cuenta de Google no está verificada.' },
-            })
-        )
-      );
-      const componente = await crearConGoogle();
-      const navegar = espiarNavegacion();
+        expect(navegar).toHaveBeenCalledExactlyOnceWith('/');
+      }
+    }, 15_000);
 
-      respuestaGoogle('token-google');
+    it('muestra el error del servidor y deja de cargar y muestra un mensaje genérico si el servidor no da detalle', async () => {
+      {
+        authMock.loginGoogle.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 401,
+                error: { error: 'La cuenta de Google no está verificada.' },
+              })
+          )
+        );
+        const componente = await crearConGoogle();
+        const navegar = espiarNavegacion();
 
-      expect(componente.errorLogin()).toBe('La cuenta de Google no está verificada.');
-      expect(componente.cargando()).toBe(false);
-      expect(navegar).not.toHaveBeenCalled();
-    });
+        respuestaGoogle('token-google');
 
-    it('muestra un mensaje genérico si el servidor no da detalle', async () => {
-      authMock.loginGoogle.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 0, error: null }))
-      );
-      const componente = await crearConGoogle();
+        expect(componente.errorLogin()).toBe('La cuenta de Google no está verificada.');
+        expect(componente.cargando()).toBe(false);
+        expect(navegar).not.toHaveBeenCalled();
+      }
 
-      respuestaGoogle('token-google');
+      reiniciar();
 
-      expect(componente.errorLogin()).toBe('No se pudo iniciar sesión con Google.');
-      expect(componente.cargando()).toBe(false);
-    });
+      {
+        authMock.loginGoogle.mockReturnValue(
+          throwError(() => new HttpErrorResponse({ status: 0, error: null }))
+        );
+        const componente = await crearConGoogle();
+
+        respuestaGoogle('token-google');
+
+        expect(componente.errorLogin()).toBe('No se pudo iniciar sesión con Google.');
+        expect(componente.cargando()).toBe(false);
+      }
+    }, 15_000);
   });
 });

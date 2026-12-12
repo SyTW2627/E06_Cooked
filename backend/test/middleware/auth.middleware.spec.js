@@ -38,7 +38,7 @@ describe('requerirAutenticacion', () => {
     version_sesion: 2,
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     req = {
@@ -55,7 +55,13 @@ describe('requerirAutenticacion', () => {
 
     verificarTokenAcceso.mockReturnValue(datosToken);
     pool.query.mockResolvedValue({ rows: [usuario] });
-  });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
 
   function comprobarRechazo() {
     expect(res.set).toHaveBeenCalledWith('Cache-Control', 'no-store');
@@ -79,21 +85,25 @@ describe('requerirAutenticacion', () => {
     expect(pool.query).not.toHaveBeenCalled();
   });
 
-  it.each([
-    'Basic credenciales',
-    'Bearer',
-    'Bearer token otro-token',
-  ])('rechaza una cabecera mal formada: %s', async (cabecera) => {
-    req.get.mockReturnValue(cabecera);
+  it('rechaza una cabecera mal formada', async () => {
+    for (const cabecera of [
+      'Basic credenciales',
+      'Bearer',
+      'Bearer token otro-token',
+    ]) {
+      reiniciar();
 
-    await requerirAutenticacion(req, res, next);
+      req.get.mockReturnValue(cabecera);
 
-    comprobarRechazo();
-    expect(verificarTokenAcceso).not.toHaveBeenCalled();
-    expect(pool.query).not.toHaveBeenCalled();
+      await requerirAutenticacion(req, res, next);
+
+      comprobarRechazo();
+      expect(verificarTokenAcceso).not.toHaveBeenCalled();
+      expect(pool.query).not.toHaveBeenCalled();
+    }
   });
 
-  it('rechaza un token inválido', async () => {
+  it('rechaza un token inválido, rechaza un token caducado, rechaza la sesión si el usuario ya no existe, rechaza una sesión revocada por un cambio de versión y permite el acceso y añade los datos del usuario y la sesión', async () => {
     verificarTokenAcceso.mockImplementation(() => {
       throw new jwt.JsonWebTokenError('Firma inválida');
     });
@@ -102,9 +112,9 @@ describe('requerirAutenticacion', () => {
 
     comprobarRechazo();
     expect(pool.query).not.toHaveBeenCalled();
-  });
 
-  it('rechaza un token caducado', async () => {
+    reiniciar();
+
     verificarTokenAcceso.mockImplementation(() => {
       throw new jwt.TokenExpiredError('Token caducado', new Date());
     });
@@ -113,17 +123,17 @@ describe('requerirAutenticacion', () => {
 
     comprobarRechazo();
     expect(pool.query).not.toHaveBeenCalled();
-  });
 
-  it('rechaza la sesión si el usuario ya no existe', async () => {
+    reiniciar();
+
     pool.query.mockResolvedValue({ rows: [] });
 
     await requerirAutenticacion(req, res, next);
 
     comprobarRechazo();
-  });
 
-  it('rechaza una sesión revocada por un cambio de versión', async () => {
+    reiniciar();
+
     pool.query.mockResolvedValue({
       rows: [{ ...usuario, version_sesion: 3 }],
     });
@@ -131,9 +141,9 @@ describe('requerirAutenticacion', () => {
     await requerirAutenticacion(req, res, next);
 
     comprobarRechazo();
-  });
 
-  it('permite el acceso y añade los datos del usuario y la sesión', async () => {
+    reiniciar();
+
     await requerirAutenticacion(req, res, next);
 
     expect(verificarTokenAcceso)
@@ -168,28 +178,32 @@ describe('requerirAutenticacion', () => {
     expect(next).toHaveBeenCalledExactlyOnceWith();
   });
 
-  it('pasa al gestor de errores un fallo de la base de datos', async () => {
-    const error = new Error('Base de datos no disponible');
-    pool.query.mockRejectedValue(error);
+  it('pasa al gestor de errores un fallo de la base de datos y pasa al gestor de errores un fallo inesperado al verificar el token', async () => {
+    {
+      const error = new Error('Base de datos no disponible');
+      pool.query.mockRejectedValue(error);
 
-    await requerirAutenticacion(req, res, next);
+      await requerirAutenticacion(req, res, next);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-    expect(req.usuario).toBeUndefined();
-  });
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(req.usuario).toBeUndefined();
+    }
 
-  it('pasa al gestor de errores un fallo inesperado al verificar el token', async () => {
-    const error = new Error('Fallo interno');
+    reiniciar();
 
-    verificarTokenAcceso.mockImplementation(() => {
-      throw error;
-    });
+    {
+      const error = new Error('Fallo interno');
 
-    await requerirAutenticacion(req, res, next);
+      verificarTokenAcceso.mockImplementation(() => {
+        throw error;
+      });
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-    expect(pool.query).not.toHaveBeenCalled();
+      await requerirAutenticacion(req, res, next);
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(pool.query).not.toHaveBeenCalled();
+    }
   });
 });

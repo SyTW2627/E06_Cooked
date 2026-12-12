@@ -57,7 +57,7 @@ let res;
 
 const ejecutar = (clave, req) => simulados.rutas.get(clave)(req, res);
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
   res = {
     status: vi.fn().mockReturnThis(),
@@ -65,7 +65,13 @@ beforeEach(() => {
     send: vi.fn().mockReturnThis(),
     set: vi.fn().mockReturnThis(),
   };
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 describe('GET /recetas', () => {
   it('convierte los filtros a número y limita el tamaño de página a 50', async () => {
@@ -80,33 +86,34 @@ describe('GET /recetas', () => {
     );
   });
 
-  it.each([{ pagina: '0' }, { tiempo_max: 'x' }, { categoria: 'x' }])(
-    'responde 400 con parámetros inválidos %j',
-    async (query) => {
+  it('responde 400 con parámetros inválidos', async () => {
+    for (const query of [{ pagina: '0' }, { tiempo_max: 'x' }, { categoria: 'x' }]) {
+      reiniciar();
+
       await ejecutar('get /', { query });
 
       expect(res.status).toHaveBeenCalledWith(400);
       expect(simulados.listarRecetas).not.toHaveBeenCalled();
     }
-  );
+  });
 });
 
 describe('GET /recetas/:id', () => {
-  it('responde 400 con un id inválido', async () => {
+  it('responde 400 con un id inválido, responde 404 si la receta no existe y devuelve la receta si existe', async () => {
     await ejecutar('get /:id', { params: { id: 'abc' } });
 
     expect(res.status).toHaveBeenCalledWith(400);
-  });
 
-  it('responde 404 si la receta no existe', async () => {
+    reiniciar();
+
     simulados.obtenerReceta.mockResolvedValue(null);
 
     await ejecutar('get /:id', { params: { id: '9' } });
 
     expect(res.status).toHaveBeenCalledWith(404);
-  });
 
-  it('devuelve la receta si existe', async () => {
+    reiniciar();
+
     simulados.obtenerReceta.mockResolvedValue({ id: 9 });
 
     await ejecutar('get /:id', { params: { id: '9' } });
@@ -131,17 +138,21 @@ describe('POST /recetas', () => {
     expect(res.json).toHaveBeenCalledWith({ id: 42 });
   });
 
-  it.each([
-    ['sin título', { titulo: ' ' }],
-    ['con 0 raciones', { raciones: 0 }],
-    ['con dificultad desconocida', { dificultad: 'extrema' }],
-    ['sin pasos', { pasos: [] }],
-    ['con un ingrediente de nombre demasiado largo', { ingredientes: [{ nombre: 'a'.repeat(26) }] }],
-  ])('responde 400 y no crea nada si la receta viene %s', async (_caso, cambio) => {
-    await ejecutar('post /', peticion({ ...receta, ...cambio }));
+  it('responde 400 y no crea nada si la receta viene', async () => {
+    for (const [_caso, cambio] of [
+      ['sin título', { titulo: ' ' }],
+      ['con 0 raciones', { raciones: 0 }],
+      ['con dificultad desconocida', { dificultad: 'extrema' }],
+      ['sin pasos', { pasos: [] }],
+      ['con un ingrediente de nombre demasiado largo', { ingredientes: [{ nombre: 'a'.repeat(26) }] }],
+    ]) {
+      reiniciar();
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.crearReceta).not.toHaveBeenCalled();
+      await ejecutar('post /', peticion({ ...receta, ...cambio }));
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.crearReceta).not.toHaveBeenCalled();
+    }
   });
 
   it('propaga los errores inesperados', async () => {
@@ -151,16 +162,20 @@ describe('POST /recetas', () => {
     await expect(ejecutar('post /', peticion())).rejects.toBe(error);
   });
 
-  it.each([
-    ['INGREDIENTE_NO_EXISTE', 400, 'Xyzzy'],
-    ['SERVICIO_NO_DISPONIBLE', 503, 'Inténtalo de nuevo'],
-  ])('traduce el error %s a %i con su mensaje', async (codigo, estado, mensaje) => {
-    simulados.crearReceta.mockRejectedValue({ codigo, ingrediente: 'Xyzzy' });
+  it('traduce el error a con su mensaje', async () => {
+    for (const [codigo, estado, mensaje] of [
+      ['INGREDIENTE_NO_EXISTE', 400, 'Xyzzy'],
+      ['SERVICIO_NO_DISPONIBLE', 503, 'Inténtalo de nuevo'],
+    ]) {
+      reiniciar();
 
-    await ejecutar('post /', peticion());
+      simulados.crearReceta.mockRejectedValue({ codigo, ingrediente: 'Xyzzy' });
 
-    expect(res.status).toHaveBeenCalledWith(estado);
-    expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining(mensaje) });
+      await ejecutar('post /', peticion());
+
+      expect(res.status).toHaveBeenCalledWith(estado);
+      expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining(mensaje) });
+    }
   });
 });
 
@@ -176,25 +191,29 @@ describe('PUT /recetas/:id', () => {
     expect(simulados.editarReceta).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['INGREDIENTE_NO_EXISTE', 400],
-    ['SERVICIO_NO_DISPONIBLE', 503],
-  ])('traduce el error %s a %i', async (codigo, estado) => {
-    simulados.editarReceta.mockRejectedValue({ codigo, ingrediente: 'Xyzzy' });
+  it('traduce el error a', async () => {
+    for (const [codigo, estado] of [
+      ['INGREDIENTE_NO_EXISTE', 400],
+      ['SERVICIO_NO_DISPONIBLE', 503],
+    ]) {
+      reiniciar();
 
-    await ejecutar('put /:id', peticion());
+      simulados.editarReceta.mockRejectedValue({ codigo, ingrediente: 'Xyzzy' });
 
-    expect(res.status).toHaveBeenCalledWith(estado);
+      await ejecutar('put /:id', peticion());
+
+      expect(res.status).toHaveBeenCalledWith(estado);
+    }
   });
 
-  it('propaga los errores inesperados', async () => {
+  it('propaga los errores inesperados y edita la receta si el usuario es su autor', async () => {
     const error = new Error('Fallo');
     simulados.editarReceta.mockRejectedValue(error);
 
     await expect(ejecutar('put /:id', peticion())).rejects.toBe(error);
-  });
 
-  it('edita la receta si el usuario es su autor', async () => {
+    reiniciar();
+
     simulados.editarReceta.mockResolvedValue('editada');
 
     await ejecutar('put /:id', peticion());
@@ -203,15 +222,19 @@ describe('PUT /recetas/:id', () => {
     expect(res.json).toHaveBeenCalledWith({ id: 9 });
   });
 
-  it.each([
-    ['no_existe', 404],
-    ['no_propietario', 403],
-  ])('responde según el resultado del servicio: %s -> %i', async (resultado, codigo) => {
-    simulados.editarReceta.mockResolvedValue(resultado);
+  it('responde según el resultado del servicio: ->', async () => {
+    for (const [resultado, codigo] of [
+      ['no_existe', 404],
+      ['no_propietario', 403],
+    ]) {
+      reiniciar();
 
-    await ejecutar('put /:id', peticion());
+      simulados.editarReceta.mockResolvedValue(resultado);
 
-    expect(res.status).toHaveBeenCalledWith(codigo);
+      await ejecutar('put /:id', peticion());
+
+      expect(res.status).toHaveBeenCalledWith(codigo);
+    }
   });
 });
 
@@ -224,17 +247,21 @@ describe('DELETE /recetas/:id', () => {
     expect(res.status).toHaveBeenCalledWith(400);
   });
 
-  it.each([
-    ['no_existe', 404],
-    ['no_propietario', 403],
-    ['eliminada', 204],
-  ])('responde según el resultado del servicio: %s -> %i', async (resultado, codigo) => {
-    simulados.eliminarReceta.mockResolvedValue(resultado);
+  it('responde según el resultado del servicio: ->', async () => {
+    for (const [resultado, codigo] of [
+      ['no_existe', 404],
+      ['no_propietario', 403],
+      ['eliminada', 204],
+    ]) {
+      reiniciar();
 
-    await ejecutar('delete /:id', peticion);
+      simulados.eliminarReceta.mockResolvedValue(resultado);
 
-    expect(simulados.eliminarReceta).toHaveBeenCalledWith(9, 7);
-    expect(res.status).toHaveBeenCalledWith(codigo);
+      await ejecutar('delete /:id', peticion);
+
+      expect(simulados.eliminarReceta).toHaveBeenCalledWith(9, 7);
+      expect(res.status).toHaveBeenCalledWith(codigo);
+    }
   });
 });
 describe('GET /recetas: autor y kcal', () => {
@@ -259,25 +286,27 @@ describe('GET /recetas: autor y kcal', () => {
 describe('POST y PUT /recetas: pasos y validación', () => {
   const peticion = (body, params) => ({ params, usuario: { id: 7 }, body });
 
-  it('acepta pasos como objetos con id y temporizador, y guarda la descripción recortada al crear y al editar', async () => {
-    const pasos = [
-      { id: 1, instruccion: 'Batir los huevos', temporizador_segundos: 60 },
-      { id: null, instruccion: 'Cuajar', temporizador_segundos: null },
-    ];
-    const cuerpo = { ...receta, descripcion: ' Muy rica ', pasos };
-    simulados.crearReceta.mockResolvedValue(42);
-    simulados.editarReceta.mockResolvedValue('editada');
+  it('acepta pasos como objetos con id y temporizador, y guarda la descripción recortada al crear y al editar, responde 400 con el mensaje de cada regla incumplida, sin guardar nada y traduce PASO_INVALIDO del servicio a 400 con su mensaje, al crear y al editar', async () => {
+    {
+      const pasos = [
+        { id: 1, instruccion: 'Batir los huevos', temporizador_segundos: 60 },
+        { id: null, instruccion: 'Cuajar', temporizador_segundos: null },
+      ];
+      const cuerpo = { ...receta, descripcion: ' Muy rica ', pasos };
+      simulados.crearReceta.mockResolvedValue(42);
+      simulados.editarReceta.mockResolvedValue('editada');
 
-    await ejecutar('post /', peticion(cuerpo));
-    await ejecutar('put /:id', peticion(cuerpo, { id: '9' }));
+      await ejecutar('post /', peticion(cuerpo));
+      await ejecutar('put /:id', peticion(cuerpo, { id: '9' }));
 
-    expect(simulados.crearReceta).toHaveBeenCalledWith(7, expect.objectContaining({ descripcion: 'Muy rica', pasos }));
-    expect(simulados.editarReceta).toHaveBeenCalledWith(9, 7, expect.objectContaining({ descripcion: 'Muy rica', pasos }));
-    expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenLastCalledWith({ id: 9 });
-  });
+      expect(simulados.crearReceta).toHaveBeenCalledWith(7, expect.objectContaining({ descripcion: 'Muy rica', pasos }));
+      expect(simulados.editarReceta).toHaveBeenCalledWith(9, 7, expect.objectContaining({ descripcion: 'Muy rica', pasos }));
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(res.json).toHaveBeenLastCalledWith({ id: 9 });
+    }
 
-  it('responde 400 con el mensaje de cada regla incumplida, sin guardar nada', async () => {
+    reiniciar();
+
     const paso = (cambios) => ({ instruccion: 'Batir', ...cambios });
     const casos = [
       [{ tiempo_preparacion_min: -1 }, 'El tiempo debe ser un entero entre 0 y 10000 minutos'],
@@ -314,19 +343,21 @@ describe('POST y PUT /recetas: pasos y validación', () => {
     expect(res.status).toHaveBeenCalledTimes(casos.length + 2);
     expect(simulados.crearReceta).not.toHaveBeenCalled();
     expect(simulados.editarReceta).not.toHaveBeenCalled();
-  });
 
-  it('traduce PASO_INVALIDO del servicio a 400 con su mensaje, al crear y al editar', async () => {
-    const error = { codigo: 'PASO_INVALIDO', message: 'Los identificadores de los pasos no son válidos para esta receta.' };
-    simulados.crearReceta.mockRejectedValue(error);
-    simulados.editarReceta.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar('post /', peticion(receta));
-    await ejecutar('put /:id', peticion(receta, { id: '9' }));
+    {
+      const error = { codigo: 'PASO_INVALIDO', message: 'Los identificadores de los pasos no son válidos para esta receta.' };
+      simulados.crearReceta.mockRejectedValue(error);
+      simulados.editarReceta.mockRejectedValue(error);
 
-    expect(res.status.mock.calls).toEqual([[400], [400]]);
-    expect(res.json).toHaveBeenNthCalledWith(1, { error: error.message });
-    expect(res.json).toHaveBeenNthCalledWith(2, { error: error.message });
+      await ejecutar('post /', peticion(receta));
+      await ejecutar('put /:id', peticion(receta, { id: '9' }));
+
+      expect(res.status.mock.calls).toEqual([[400], [400]]);
+      expect(res.json).toHaveBeenNthCalledWith(1, { error: error.message });
+      expect(res.json).toHaveBeenNthCalledWith(2, { error: error.message });
+    }
   });
 });
 

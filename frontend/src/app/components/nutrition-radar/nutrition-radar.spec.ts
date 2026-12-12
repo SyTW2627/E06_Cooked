@@ -1,5 +1,6 @@
+import { TestBed } from '@angular/core/testing';
 import { ComponentFixture } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { beforeEach, it, vi } from 'vitest';
 import { Chart } from 'chart.js';
 import { NutritionRadar } from './nutrition-radar';
 
@@ -23,13 +24,19 @@ describe('NutritionRadar', () => {
     azucares_racion: 5,
   };
 
-  beforeEach(async () => {
+  const preparar = async () => {
     fixture = await prepararComponente(NutritionRadar);
     component = fixture.componentInstance;
-  });
+  };
+  beforeEach(preparar);
 
-  it('calcula las escalas adaptativas y normaliza los nutrientes', () => {
+  async function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    await preparar();
+  }
 
+  it('calcula las escalas adaptativas y normaliza los nutrientes, gestiona historiales vacíos, objetivos desactivados y valores cero y crea, actualiza y destruye el gráfico nutricional', async () => {
     component.medias = medias;
     component.objetivos = objetivos;
 
@@ -66,9 +73,8 @@ describe('NutritionRadar', () => {
     expect(datosObjetivo[2]).toBeCloseTo(71.43, 2);
     expect(datosObjetivo[3]).toBeCloseTo(50, 2);
     expect(datosObjetivo[4]).toBeCloseTo(25, 2);
-  });
 
-  it('gestiona historiales vacíos, objetivos desactivados y valores cero', () => {
+    await reiniciar();
 
     component.medias = null;
     component.objetivos = {
@@ -114,9 +120,9 @@ describe('NutritionRadar', () => {
     expect(component.obtenerMaximo(0)).toBe(3000);
     expect(component.obtenerDatos('media')[0])
       .toBeCloseTo(83.33, 2);
-  });
 
-  it('crea, actualiza y destruye el gráfico nutricional', () => {
+    await reiniciar();
+
     component.medias = medias;
     component.objetivos = objetivos;
 
@@ -213,5 +219,5 @@ describe('NutritionRadar', () => {
       inicializar.mockRestore();
       restaurar();
     }
-  });
+  }, 15_000);
 });

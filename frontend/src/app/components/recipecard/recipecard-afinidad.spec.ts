@@ -62,7 +62,7 @@ describe('RecipeCard', () => {
     return crear().nativeElement as HTMLElement;
   }
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -71,139 +71,168 @@ describe('RecipeCard', () => {
         { provide: AuthService, useValue: auth },
       ],
     });
-  });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
   describe('chip de afinidad', () => {
-    it('con sesión muestra el chip con el porcentaje de la receta que recibe', () => {
-      auth.sesionActiva.mockReturnValue(true);
-      afinidadService.obtener.mockReturnValue(
-        of({
-          estado: 'calculada',
-          afinidad: 81,
-          motivo: 'Popular',
-          personalizada: true,
-          desglose: { contenido: null, popularidad: { puntuacion: 81, peso: 0.3 }, colaborativo: null },
-        })
-      );
+    it('con sesión muestra el chip con el porcentaje de la receta que recibe y sin sesión la tarjeta no muestra el chip', () => {
+      {
+        auth.sesionActiva.mockReturnValue(true);
+        afinidadService.obtener.mockReturnValue(
+          of({
+            estado: 'calculada',
+            afinidad: 81,
+            motivo: 'Popular',
+            personalizada: true,
+            desglose: { contenido: null, popularidad: { puntuacion: 81, peso: 0.3 }, colaborativo: null },
+          })
+        );
 
-      const html = pintar();
+        const html = pintar();
 
-      expect(afinidadService.obtener).toHaveBeenCalledWith(31);
-      expect(html.querySelector('.afinidad-chip')?.textContent?.trim()).toBe('81 % de afinidad');
-      expect(html.textContent).not.toContain('Popular');
-    });
+        expect(afinidadService.obtener).toHaveBeenCalledWith(31);
+        expect(html.querySelector('.afinidad-chip')?.textContent?.trim()).toBe('81 % de afinidad');
+        expect(html.textContent).not.toContain('Popular');
+      }
 
-    it('sin sesión la tarjeta no muestra el chip', () => {
-      auth.sesionActiva.mockReturnValue(false);
+      reiniciar();
 
-      const html = pintar();
+      {
+        auth.sesionActiva.mockReturnValue(false);
 
-      expect(afinidadService.obtener).not.toHaveBeenCalled();
-      expect(html.querySelector('.afinidad-chip')).toBeNull();
-    });
+        const html = pintar();
+
+        expect(afinidadService.obtener).not.toHaveBeenCalled();
+        expect(html.querySelector('.afinidad-chip')).toBeNull();
+      }
+    }, 15_000);
   });
 
   describe('valores por defecto', () => {
-    it('tiene la etiqueta, la imagen y el favorito por defecto', () => {
+    it('tiene la etiqueta, la imagen y el favorito por defecto y expone las etiquetas de dificultad del catálogo', () => {
       const componente = new RecipeCard();
 
       expect(componente.etiqueta).toBe('RECETA DEL DÍA');
       expect(componente.esFavorita).toBe(false);
       expect(componente.imagenPorDefecto).toBe(IMAGEN_POR_DEFECTO);
       expect(componente.imagenActual).toBe('');
-    });
 
-    it('expone las etiquetas de dificultad del catálogo', () => {
+      reiniciar();
+
       expect(new RecipeCard().etiquetaDificultad).toBe(ETIQUETA_DIFICULTAD);
-    });
+    }, 15_000);
   });
 
   describe('imagen', () => {
-    it('usa la imagen de la receta si la tiene', () => {
-      const fixture = crear({ receta: conReceta({ imagen_url: '/img/gazpacho.jpg' }) });
+    it('usa la imagen de la receta si la tiene, sin imagen en la receta usa la imagen por defecto y usa la imagen por defecto que se le indique', () => {
+      {
+        const fixture = crear({ receta: conReceta({ imagen_url: '/img/gazpacho.jpg' }) });
 
-      expect(fixture.componentInstance.imagenActual).toBe('/img/gazpacho.jpg');
-    });
+        expect(fixture.componentInstance.imagenActual).toBe('/img/gazpacho.jpg');
+      }
 
-    it('sin imagen en la receta usa la imagen por defecto', () => {
-      const fixture = crear();
+      reiniciar();
 
-      expect(fixture.componentInstance.imagenActual).toBe(IMAGEN_POR_DEFECTO);
-    });
+      {
+        const fixture = crear();
 
-    it('usa la imagen por defecto que se le indique', () => {
-      const fixture = crear({ imagenPorDefecto: '/img/otra.jpg' });
+        expect(fixture.componentInstance.imagenActual).toBe(IMAGEN_POR_DEFECTO);
+      }
 
-      expect(fixture.componentInstance.imagenActual).toBe('/img/otra.jpg');
-    });
+      reiniciar();
 
-    it('sin receta usa la imagen por defecto', () => {
+      {
+        const fixture = crear({ imagenPorDefecto: '/img/otra.jpg' });
+
+        expect(fixture.componentInstance.imagenActual).toBe('/img/otra.jpg');
+      }
+    }, 15_000);
+
+    it('sin receta usa la imagen por defecto, se actualiza al cambiar de receta y onImagenError cambia a la imagen por defecto', () => {
       const componente = new RecipeCard();
 
       componente.ngOnChanges();
 
       expect(componente.imagenActual).toBe(IMAGEN_POR_DEFECTO);
-    });
 
-    it('se actualiza al cambiar de receta', () => {
-      const fixture = crear({ receta: conReceta({ imagen_url: '/img/a.jpg' }) });
+      reiniciar();
 
-      fixture.componentRef.setInput('receta', conReceta({ imagen_url: '/img/b.jpg' }));
-      fixture.detectChanges();
+      {
+        const fixture = crear({ receta: conReceta({ imagen_url: '/img/a.jpg' }) });
 
-      expect(fixture.componentInstance.imagenActual).toBe('/img/b.jpg');
-    });
+        fixture.componentRef.setInput('receta', conReceta({ imagen_url: '/img/b.jpg' }));
+        fixture.detectChanges();
 
-    it('onImagenError cambia a la imagen por defecto', () => {
-      const fixture = crear({ receta: conReceta({ imagen_url: '/img/rota.jpg' }) });
+        expect(fixture.componentInstance.imagenActual).toBe('/img/b.jpg');
+      }
 
-      fixture.componentInstance.onImagenError();
+      reiniciar();
 
-      expect(fixture.componentInstance.imagenActual).toBe(IMAGEN_POR_DEFECTO);
-    });
+      {
+        const fixture = crear({ receta: conReceta({ imagen_url: '/img/rota.jpg' }) });
 
-    it('onImagenError respeta la imagen por defecto indicada', () => {
-      const fixture = crear({
-        receta: conReceta({ imagen_url: '/img/rota.jpg' }),
-        imagenPorDefecto: '/img/otra.jpg',
-      });
+        fixture.componentInstance.onImagenError();
 
-      fixture.componentInstance.onImagenError();
+        expect(fixture.componentInstance.imagenActual).toBe(IMAGEN_POR_DEFECTO);
+      }
+    }, 15_000);
 
-      expect(fixture.componentInstance.imagenActual).toBe('/img/otra.jpg');
-    });
+    it('onImagenError respeta la imagen por defecto indicada y tras un error, una receta nueva recupera su propia imagen', () => {
+      {
+        const fixture = crear({
+          receta: conReceta({ imagen_url: '/img/rota.jpg' }),
+          imagenPorDefecto: '/img/otra.jpg',
+        });
 
-    it('tras un error, una receta nueva recupera su propia imagen', () => {
-      const fixture = crear({ receta: conReceta({ imagen_url: '/img/rota.jpg' }) });
-      fixture.componentInstance.onImagenError();
+        fixture.componentInstance.onImagenError();
 
-      fixture.componentRef.setInput('receta', conReceta({ imagen_url: '/img/buena.jpg' }));
-      fixture.detectChanges();
+        expect(fixture.componentInstance.imagenActual).toBe('/img/otra.jpg');
+      }
 
-      expect(fixture.componentInstance.imagenActual).toBe('/img/buena.jpg');
-    });
+      reiniciar();
+
+      {
+        const fixture = crear({ receta: conReceta({ imagen_url: '/img/rota.jpg' }) });
+        fixture.componentInstance.onImagenError();
+
+        fixture.componentRef.setInput('receta', conReceta({ imagen_url: '/img/buena.jpg' }));
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.imagenActual).toBe('/img/buena.jpg');
+      }
+    }, 15_000);
   });
 
   describe('rating', () => {
-    it.each([
-      [4.5, '4.5'],
-      [4, '4.0'],
-      [0, '0.0'],
-      [3.14, '3.1'],
-      [4.96, '5.0'],
-    ])('con valoración media %d muestra %s', (valoracion, esperado) => {
-      const componente = tarjeta(conReceta({ valoracion_media: valoracion }));
+    it('con valoración media muestra', () => {
+      for (const [valoracion, esperado] of [
+        [4.5, '4.5'],
+        [4, '4.0'],
+        [0, '0.0'],
+        [3.14, '3.1'],
+        [4.96, '5.0'],
+      ] satisfies [number, string][]) {
+        reiniciar();
 
-      expect(componente.rating).toBe(esperado);
-    });
+        const componente = tarjeta(conReceta({ valoracion_media: valoracion }));
+
+        expect(componente.rating).toBe(esperado);
+      }
+    }, 15_000);
   });
 
   describe('segmentosNutricion', () => {
-    it('sin datos nutricionales no hay segmentos', () => {
+    it('sin datos nutricionales no hay segmentos y con calorías, azúcares y grasas devuelve los tres en ese orden', () => {
       expect(tarjeta().segmentosNutricion).toEqual([]);
-    });
 
-    it('con calorías, azúcares y grasas devuelve los tres en ese orden', () => {
+      reiniciar();
+
       const componente = tarjeta(conNutricion({ kcal: 250, azucares_g: 12, grasas_g: 8 }));
 
       expect(componente.segmentosNutricion).toEqual([
@@ -211,67 +240,83 @@ describe('RecipeCard', () => {
         { etiqueta: 'Azúcares', valor: 12, unidad: 'g', color: '#C6A15B' },
         { etiqueta: 'Grasas', valor: 8, unidad: 'g', color: '#B99BAF' },
       ]);
-    });
+    }, 15_000);
 
-    it.each([
-      ['solo calorías', { kcal: 250 }, ['Calorías']],
-      ['solo azúcares', { azucares_g: 12 }, ['Azúcares']],
-      ['solo grasas', { grasas_g: 8 }, ['Grasas']],
-      ['calorías y grasas', { kcal: 250, grasas_g: 8 }, ['Calorías', 'Grasas']],
-    ])('con %s omite los que no tienen dato', (_caso, porRacion, etiquetas) => {
-      const componente = tarjeta(conNutricion(porRacion));
+    it('con omite los que no tienen dato', () => {
+      for (const [_caso, porRacion, etiquetas] of [
+        ['solo calorías', { kcal: 250 }, ['Calorías']],
+        ['solo azúcares', { azucares_g: 12 }, ['Azúcares']],
+        ['solo grasas', { grasas_g: 8 }, ['Grasas']],
+        ['calorías y grasas', { kcal: 250, grasas_g: 8 }, ['Calorías', 'Grasas']],
+      ] satisfies [string, { kcal: number; } | { azucares_g: number; } | { grasas_g: number; } | { kcal: number; grasas_g: number; }, string[]][]) {
+        reiniciar();
 
-      expect(componente.segmentosNutricion.map((s) => s.etiqueta)).toEqual(etiquetas);
-    });
+        const componente = tarjeta(conNutricion(porRacion));
 
-    it('conserva los valores 0, que no son datos que falten', () => {
-      const componente = tarjeta(conNutricion({ kcal: 0, azucares_g: 0, grasas_g: 0 }));
+        expect(componente.segmentosNutricion.map((s) => s.etiqueta)).toEqual(etiquetas);
+      }
+    }, 15_000);
 
-      expect(componente.segmentosNutricion.map((s) => s.valor)).toEqual([0, 0, 0]);
-    });
+    it('conserva los valores 0, que no son datos que falten y ignora proteínas e hidratos', () => {
+      {
+        const componente = tarjeta(conNutricion({ kcal: 0, azucares_g: 0, grasas_g: 0 }));
 
-    it('ignora proteínas e hidratos', () => {
-      const componente = tarjeta(conNutricion({ proteinas_g: 20, hidratos_g: 30 }));
+        expect(componente.segmentosNutricion.map((s) => s.valor)).toEqual([0, 0, 0]);
+      }
 
-      expect(componente.segmentosNutricion).toEqual([]);
-    });
+      reiniciar();
+
+      {
+        const componente = tarjeta(conNutricion({ proteinas_g: 20, hidratos_g: 30 }));
+
+        expect(componente.segmentosNutricion).toEqual([]);
+      }
+    }, 15_000);
   });
 
   describe('eventos', () => {
-    it('onVerReceta emite el id de la receta', () => {
-      const componente = tarjeta();
-      const emitir = vi.spyOn(componente.verReceta, 'emit');
+    it('onVerReceta emite el id de la receta, onFavorito marca como favorita una receta que no lo es, onFavorito quita de favoritas una receta que lo es y onFavorito no cambia esFavorita por sí mismo', () => {
+      {
+        const componente = tarjeta();
+        const emitir = vi.spyOn(componente.verReceta, 'emit');
 
-      componente.onVerReceta();
+        componente.onVerReceta();
 
-      expect(emitir).toHaveBeenCalledExactlyOnceWith(31);
-    });
+        expect(emitir).toHaveBeenCalledExactlyOnceWith(31);
+      }
 
-    it('onFavorito marca como favorita una receta que no lo es', () => {
-      const componente = tarjeta();
-      const emitir = vi.spyOn(componente.favoritoCambiado, 'emit');
+      reiniciar();
 
-      componente.onFavorito();
+      {
+        const componente = tarjeta();
+        const emitir = vi.spyOn(componente.favoritoCambiado, 'emit');
 
-      expect(emitir).toHaveBeenCalledExactlyOnceWith({ id: 31, favorita: true });
-    });
+        componente.onFavorito();
 
-    it('onFavorito quita de favoritas una receta que lo es', () => {
-      const componente = tarjeta();
-      componente.esFavorita = true;
-      const emitir = vi.spyOn(componente.favoritoCambiado, 'emit');
+        expect(emitir).toHaveBeenCalledExactlyOnceWith({ id: 31, favorita: true });
+      }
 
-      componente.onFavorito();
+      reiniciar();
 
-      expect(emitir).toHaveBeenCalledExactlyOnceWith({ id: 31, favorita: false });
-    });
+      {
+        const componente = tarjeta();
+        componente.esFavorita = true;
+        const emitir = vi.spyOn(componente.favoritoCambiado, 'emit');
 
-    it('onFavorito no cambia esFavorita por sí mismo', () => {
-      const componente = tarjeta();
+        componente.onFavorito();
 
-      componente.onFavorito();
+        expect(emitir).toHaveBeenCalledExactlyOnceWith({ id: 31, favorita: false });
+      }
 
-      expect(componente.esFavorita).toBe(false);
-    });
+      reiniciar();
+
+      {
+        const componente = tarjeta();
+
+        componente.onFavorito();
+
+        expect(componente.esFavorita).toBe(false);
+      }
+    }, 15_000);
   });
 });
