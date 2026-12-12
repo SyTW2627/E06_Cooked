@@ -57,7 +57,7 @@ const ejecutar = (body) =>
     next
   );
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
 
   res = {
@@ -66,52 +66,48 @@ beforeEach(() => {
   };
 
   next = vi.fn();
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 describe('POST /reverse/recomendaciones', () => {
 
-  it('registra la ruta con el middleware de autenticación', () => {
+  it('registra la ruta con el middleware de autenticación, devuelve recomendaciones con parámetros válidos y por defecto, rechaza objetivos nutricionales inválidos, rechaza filtros inválidos y rechaza identificadores de categoría inválidos', async () => {
     const handlers = simulados.rutas.get('post /recomendaciones');
 
     expect(handlers).toHaveLength(2);
     expect(handlers[0]).toBe(simulados.requerirAutenticacion);
-  });
 
-  it('devuelve recomendaciones con parámetros válidos y por defecto', async () => {
-    const recomendaciones = [
-      { recetaId: 1, compatibilidad: 95 },
-    ];
+    reiniciar();
 
-    simulados.obtenerRecomendacionesReverse
-      .mockResolvedValue(recomendaciones);
+    {
+      const recomendaciones = [
+        { recetaId: 1, compatibilidad: 95 },
+      ];
 
-    await ejecutar({ objetivos });
+      simulados.obtenerRecomendacionesReverse
+        .mockResolvedValue(recomendaciones);
 
-    expect(simulados.obtenerRecomendacionesReverse)
-      .toHaveBeenLastCalledWith(7, {
-        objetivos,
-        filtros: {},
-        limite: 6,
-      });
+      await ejecutar({ objetivos });
 
-    const filtros = {
-      tiempoMax: 45,
-      categoria: 2,
-      grasasMax: 20,
-    };
+      expect(simulados.obtenerRecomendacionesReverse)
+        .toHaveBeenLastCalledWith(7, {
+          objetivos,
+          filtros: {},
+          limite: 6,
+        });
 
-    await ejecutar({
-      objetivos: {
-        ...objetivos,
-        azucares_racion: 0,
-        hidratos_racion: 45.5,
-      },
-      filtros,
-      limite: 12,
-    });
+      const filtros = {
+        tiempoMax: 45,
+        categoria: 2,
+        grasasMax: 20,
+      };
 
-    expect(simulados.obtenerRecomendacionesReverse)
-      .toHaveBeenLastCalledWith(7, {
+      await ejecutar({
         objetivos: {
           ...objetivos,
           azucares_racion: 0,
@@ -121,60 +117,76 @@ describe('POST /reverse/recomendaciones', () => {
         limite: 12,
       });
 
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ recomendaciones });
-  });
+      expect(simulados.obtenerRecomendacionesReverse)
+        .toHaveBeenLastCalledWith(7, {
+          objetivos: {
+            ...objetivos,
+            azucares_racion: 0,
+            hidratos_racion: 45.5,
+          },
+          filtros,
+          limite: 12,
+        });
 
-  it('rechaza objetivos nutricionales inválidos', async () => {
-    const casos = [
-      undefined,
-      {},
-      { objetivos: null },
-      { objetivos: [] },
-      { objetivos: '500' },
-      { objetivos: {} },
-      { objetivos: { desconocido: 500 } },
-      { objetivos: { kcal_racion: -500 } },
-      { objetivos: { kcal_racion: '500' } },
-      { objetivos: { kcal_racion: Infinity } },
-    ];
-
-    for (const body of casos) {
-      res.status.mockClear();
-
-      await ejecutar(body);
-
-      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({ recomendaciones });
     }
 
-    expect(simulados.obtenerRecomendacionesReverse)
-      .not.toHaveBeenCalled();
-  });
+    reiniciar();
 
-  it('rechaza filtros inválidos', async () => {
-    const casos = [
-      null,
-      [],
-      'incorrecto',
-      { desconocido: 10 },
-      { kcalMax: -100 },
-      { grasasMax: '20' },
-      { proteinasMin: Infinity },
-    ];
+    {
+      const casos = [
+        undefined,
+        {},
+        { objetivos: null },
+        { objetivos: [] },
+        { objetivos: '500' },
+        { objetivos: {} },
+        { objetivos: { desconocido: 500 } },
+        { objetivos: { kcal_racion: -500 } },
+        { objetivos: { kcal_racion: '500' } },
+        { objetivos: { kcal_racion: Infinity } },
+      ];
 
-    for (const filtros of casos) {
-      res.status.mockClear();
+      for (const body of casos) {
+        res.status.mockClear();
 
-      await ejecutar({ objetivos, filtros });
+        await ejecutar(body);
 
-      expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.status).toHaveBeenCalledWith(400);
+      }
+
+      expect(simulados.obtenerRecomendacionesReverse)
+        .not.toHaveBeenCalled();
     }
 
-    expect(simulados.obtenerRecomendacionesReverse)
-      .not.toHaveBeenCalled();
-  });
+    reiniciar();
 
-  it('rechaza identificadores de categoría inválidos', async () => {
+    {
+      const casos = [
+        null,
+        [],
+        'incorrecto',
+        { desconocido: 10 },
+        { kcalMax: -100 },
+        { grasasMax: '20' },
+        { proteinasMin: Infinity },
+      ];
+
+      for (const filtros of casos) {
+        res.status.mockClear();
+
+        await ejecutar({ objetivos, filtros });
+
+        expect(res.status).toHaveBeenCalledWith(400);
+      }
+
+      expect(simulados.obtenerRecomendacionesReverse)
+        .not.toHaveBeenCalled();
+    }
+
+    reiniciar();
+
     const categorias = [0, -1, 1.5, 2147483648];
 
     for (const categoria of categorias) {
@@ -192,7 +204,7 @@ describe('POST /reverse/recomendaciones', () => {
       .not.toHaveBeenCalled();
   });
 
-  it('rechaza límites inválidos', async () => {
+  it('rechaza límites inválidos y delega los errores del servicio al middleware de errores', async () => {
     const limites = [0, -1, 51, 2.5, '10', null];
 
     for (const limite of limites) {
@@ -205,9 +217,9 @@ describe('POST /reverse/recomendaciones', () => {
 
     expect(simulados.obtenerRecomendacionesReverse)
       .not.toHaveBeenCalled();
-  });
 
-  it('delega los errores del servicio al middleware de errores', async () => {
+    reiniciar();
+
     const error = new Error('Error de PostgreSQL');
 
     simulados.obtenerRecomendacionesReverse
@@ -229,7 +241,7 @@ describe('GET /reverse/estadisticas', () => {
       next
     );
 
-  it('registra la ruta autenticada y devuelve estadísticas para los periodos válidos', async () => {
+  it('registra la ruta autenticada y devuelve estadísticas para los periodos válidos, rechaza periodos inválidos sin consultar el servicio y delega los errores al middleware de errores', async () => {
     const handlers = simulados.rutas.get('get /estadisticas');
 
     expect(handlers).toHaveLength(2);
@@ -268,9 +280,9 @@ describe('GET /reverse/estadisticas', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({ estadisticas });
     }
-  });
 
-  it('rechaza periodos inválidos sin consultar el servicio', async () => {
+    reiniciar();
+
     for (const periodo of ['30', '', 'incorrecto', 7, ['7', 'all'], {}]) {
       res.status.mockClear();
       res.json.mockClear();
@@ -285,16 +297,18 @@ describe('GET /reverse/estadisticas', () => {
 
     expect(simulados.obtenerEstadisticasReverse)
       .not.toHaveBeenCalled();
-  });
 
-  it('delega los errores al middleware de errores', async () => {
-    const error = new Error('Error de PostgreSQL');
+    reiniciar();
 
-    simulados.obtenerEstadisticasReverse
-      .mockRejectedValueOnce(error);
+    {
+      const error = new Error('Error de PostgreSQL');
 
-    await ejecutarEstadisticas({ periodo: 'all' });
+      simulados.obtenerEstadisticasReverse
+        .mockRejectedValueOnce(error);
 
-    expect(next).toHaveBeenCalledWith(error);
+      await ejecutarEstadisticas({ periodo: 'all' });
+
+      expect(next).toHaveBeenCalledWith(error);
+    }
   });
 });

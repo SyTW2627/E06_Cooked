@@ -68,7 +68,7 @@ let req;
 let res;
 let next;
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
 
   req = { usuario: { id: 7 }, query: {}, body: {} };
@@ -79,20 +79,27 @@ beforeEach(() => {
   next = vi.fn();
 
   simulados.obtenerRecomendaciones.mockResolvedValue([]);
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 async function ejecutar(clave) {
   await simulados.rutas.get(clave).at(-1)(req, res, next);
 }
 
 describe('GET /api/usuario/me/recomendaciones: filtros nutricionales', () => {
-  it.each([
-    [{ proteinas_min: '20' }, { proteinasMin: 20 }],
-    [{ hidratos_max: '30' }, { hidratosMax: 30 }],
-    [{ grasas_max: '15' }, { grasasMax: 15 }],
-  ])(
-    'traduce %j al filtro del recomendador',
-    async (query, filtros) => {
+  it('traduce al filtro del recomendador', async () => {
+    for (const [query, filtros] of [
+      [{ proteinas_min: '20' }, { proteinasMin: 20 }],
+      [{ hidratos_max: '30' }, { hidratosMax: 30 }],
+      [{ grasas_max: '15' }, { grasasMax: 15 }],
+    ]) {
+      reiniciar();
+
       req.query = query;
 
       await ejecutar('get /me/recomendaciones');
@@ -103,15 +110,16 @@ describe('GET /api/usuario/me/recomendaciones: filtros nutricionales', () => {
       expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
       expect(next).not.toHaveBeenCalled();
     }
-  );
+  });
 
-  it.each([
-    ['proteinas_min', '0'],
-    ['hidratos_max', '12.5'],
-    ['grasas_max', 'texto'],
-  ])(
-    'rechaza %s=%j antes de llamar al servicio',
-    async (campo, valor) => {
+  it('rechaza = antes de llamar al servicio', async () => {
+    for (const [campo, valor] of [
+      ['proteinas_min', '0'],
+      ['hidratos_max', '12.5'],
+      ['grasas_max', 'texto'],
+    ]) {
+      reiniciar();
+
       req.query = { [campo]: valor };
 
       await ejecutar('get /me/recomendaciones');
@@ -124,7 +132,7 @@ describe('GET /api/usuario/me/recomendaciones: filtros nutricionales', () => {
         .not.toHaveBeenCalled();
       expect(next).not.toHaveBeenCalled();
     }
-  );
+  });
 
   it('el mensaje de parámetro no permitido nombra los filtros nutricionales', async () => {
     req.query = { azucares_max: '5' };

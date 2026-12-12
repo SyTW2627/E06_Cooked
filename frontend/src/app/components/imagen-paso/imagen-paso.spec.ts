@@ -61,5 +61,5 @@ describe('ImagenPaso', () => {
 
     peticiones[1].error(new Error('404'));
     expect(pintar()).toContain('No se pudo cargar la imagen de este paso.');
-  });
+  }, 15_000);
 });

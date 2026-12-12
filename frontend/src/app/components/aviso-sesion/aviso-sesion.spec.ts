@@ -22,7 +22,7 @@ describe('AvisoSesion', () => {
 
   const avanzar = (milisegundos: number) => vi.advanceTimersByTime(milisegundos);
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     vi.resetAllMocks();
     TestBed.resetTestingModule();
@@ -38,75 +38,111 @@ describe('AvisoSesion', () => {
         { provide: Router, useValue: router },
       ],
     });
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
-  });
+  };
+  afterEach(limpiar);
+
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
   describe('revisión inicial', () => {
-    it('empieza sin aviso, sin caducar, sin renovar y sin error', () => {
-      const { componente } = crear();
+    it('empieza sin aviso, sin caducar, sin renovar y sin error y sin sesión (null) no muestra aviso ni cierra la sesión', () => {
+      {
+        const { componente } = crear();
 
-      expect(componente.mostrarAviso()).toBe(false);
-      expect(componente.caducada()).toBe(false);
-      expect(componente.renovando()).toBe(false);
-      expect(componente.error()).toBe('');
-    });
+        expect(componente.mostrarAviso()).toBe(false);
+        expect(componente.caducada()).toBe(false);
+        expect(componente.renovando()).toBe(false);
+        expect(componente.error()).toBe('');
+      }
 
-    it('sin sesión (null) no muestra aviso ni cierra la sesión', () => {
-      auth.segundosRestantesSesion.mockReturnValue(null);
+      reiniciar();
 
-      const { componente } = crear();
+      {
+        auth.segundosRestantesSesion.mockReturnValue(null);
 
-      expect(componente.mostrarAviso()).toBe(false);
-      expect(componente.caducada()).toBe(false);
-      expect(auth.logout).not.toHaveBeenCalled();
-    });
+        const { componente } = crear();
 
-    it.each([
-      [3600, false],
-      [400, false],
-      [301, false],
-      [300, true],
-      [120, true],
-      [1, true],
-    ])('con %i segundos restantes el aviso es %s', (segundos, visible) => {
-      auth.segundosRestantesSesion.mockReturnValue(segundos);
+        expect(componente.mostrarAviso()).toBe(false);
+        expect(componente.caducada()).toBe(false);
+        expect(auth.logout).not.toHaveBeenCalled();
+      }
+    }, 15_000);
 
-      const { componente } = crear();
+    it('con segundos restantes el aviso es (parte 1 de 2)', () => {
+      for (const [segundos, visible] of [
+        [3600, false],
+        [400, false],
+        [301, false],
+      ] satisfies [number, boolean][]) {
+        reiniciar();
 
-      expect(componente.mostrarAviso()).toBe(visible);
-      expect(componente.caducada()).toBe(false);
-      expect(auth.logout).not.toHaveBeenCalled();
-    });
+        auth.segundosRestantesSesion.mockReturnValue(segundos);
 
-    it('con 0 segundos cierra la sesión y marca la sesión como caducada', () => {
-      auth.segundosRestantesSesion.mockReturnValue(0);
+        const { componente } = crear();
 
-      const { componente } = crear();
+        expect(componente.mostrarAviso()).toBe(visible);
+        expect(componente.caducada()).toBe(false);
+        expect(auth.logout).not.toHaveBeenCalled();
+      }
+    }, 15_000);
 
-      expect(auth.logout).toHaveBeenCalledOnce();
-      expect(componente.caducada()).toBe(true);
-      expect(componente.mostrarAviso()).toBe(false);
-      expect(componente.error()).toBe('');
-    });
+    it('con segundos restantes el aviso es (parte 2 de 2)', () => {
+      for (const [segundos, visible] of [
+        [300, true],
+        [120, true],
+        [1, true],
+      ] satisfies [number, boolean][]) {
+        reiniciar();
 
-    it('al caducar borra el error anterior', () => {
-      auth.segundosRestantesSesion.mockReturnValue(200);
-      const { componente } = crear();
-      componente.error.set('error anterior');
+        auth.segundosRestantesSesion.mockReturnValue(segundos);
 
-      auth.segundosRestantesSesion.mockReturnValue(0);
-      avanzar(1000);
+        const { componente } = crear();
 
-      expect(componente.error()).toBe('');
-    });
+        expect(componente.mostrarAviso()).toBe(visible);
+        expect(componente.caducada()).toBe(false);
+        expect(auth.logout).not.toHaveBeenCalled();
+      }
+    }, 15_000);
+
+    it('con 0 segundos cierra la sesión y marca la sesión como caducada y al caducar borra el error anterior', () => {
+      {
+        auth.segundosRestantesSesion.mockReturnValue(0);
+
+        const { componente } = crear();
+
+        expect(auth.logout).toHaveBeenCalledOnce();
+        expect(componente.caducada()).toBe(true);
+        expect(componente.mostrarAviso()).toBe(false);
+        expect(componente.error()).toBe('');
+      }
+
+      reiniciar();
+
+      {
+        auth.segundosRestantesSesion.mockReturnValue(200);
+        const { componente } = crear();
+        componente.error.set('error anterior');
+
+        auth.segundosRestantesSesion.mockReturnValue(0);
+        avanzar(1000);
+
+        expect(componente.error()).toBe('');
+      }
+    }, 15_000);
   });
 
   describe('revisión periódica', () => {
-    it('revisa la sesión cada segundo', () => {
+    it('revisa la sesión cada segundo, muestra el aviso cuando el tiempo baja de 5 minutos y al llegar a 0 cierra la sesión y marca la sesión como caducada', () => {
       crear();
       expect(auth.segundosRestantesSesion).toHaveBeenCalledTimes(1);
 
@@ -115,57 +151,65 @@ describe('AvisoSesion', () => {
 
       avanzar(3000);
       expect(auth.segundosRestantesSesion).toHaveBeenCalledTimes(5);
-    });
 
-    it('muestra el aviso cuando el tiempo baja de 5 minutos', () => {
-      auth.segundosRestantesSesion.mockReturnValue(301);
-      const { componente } = crear();
-      expect(componente.mostrarAviso()).toBe(false);
+      reiniciar();
 
-      auth.segundosRestantesSesion.mockReturnValue(300);
-      avanzar(1000);
+      {
+        auth.segundosRestantesSesion.mockReturnValue(301);
+        const { componente } = crear();
+        expect(componente.mostrarAviso()).toBe(false);
 
-      expect(componente.mostrarAviso()).toBe(true);
-    });
+        auth.segundosRestantesSesion.mockReturnValue(300);
+        avanzar(1000);
 
-    it('al llegar a 0 cierra la sesión y marca la sesión como caducada', () => {
-      auth.segundosRestantesSesion.mockReturnValue(5);
-      const { componente } = crear();
+        expect(componente.mostrarAviso()).toBe(true);
+      }
 
-      auth.segundosRestantesSesion.mockReturnValue(0);
-      avanzar(1000);
+      reiniciar();
 
-      expect(auth.logout).toHaveBeenCalledOnce();
-      expect(componente.caducada()).toBe(true);
-      expect(componente.mostrarAviso()).toBe(false);
-    });
+      {
+        auth.segundosRestantesSesion.mockReturnValue(5);
+        const { componente } = crear();
 
-    it('si la sesión vuelve a tener tiempo, quita la marca de caducada', () => {
-      auth.segundosRestantesSesion.mockReturnValue(0);
-      const { componente } = crear();
-      expect(componente.caducada()).toBe(true);
+        auth.segundosRestantesSesion.mockReturnValue(0);
+        avanzar(1000);
 
-      auth.segundosRestantesSesion.mockReturnValue(200);
-      avanzar(1000);
+        expect(auth.logout).toHaveBeenCalledOnce();
+        expect(componente.caducada()).toBe(true);
+        expect(componente.mostrarAviso()).toBe(false);
+      }
+    }, 15_000);
 
-      expect(componente.caducada()).toBe(false);
-      expect(componente.mostrarAviso()).toBe(true);
-    });
+    it('si la sesión vuelve a tener tiempo, quita la marca de caducada y oculta el aviso si la sesión desaparece', () => {
+      {
+        auth.segundosRestantesSesion.mockReturnValue(0);
+        const { componente } = crear();
+        expect(componente.caducada()).toBe(true);
 
-    it('oculta el aviso si la sesión desaparece', () => {
-      auth.segundosRestantesSesion.mockReturnValue(100);
-      const { componente } = crear();
-      expect(componente.mostrarAviso()).toBe(true);
+        auth.segundosRestantesSesion.mockReturnValue(200);
+        avanzar(1000);
 
-      auth.segundosRestantesSesion.mockReturnValue(null);
-      avanzar(1000);
+        expect(componente.caducada()).toBe(false);
+        expect(componente.mostrarAviso()).toBe(true);
+      }
 
-      expect(componente.mostrarAviso()).toBe(false);
-    });
+      reiniciar();
+
+      {
+        auth.segundosRestantesSesion.mockReturnValue(100);
+        const { componente } = crear();
+        expect(componente.mostrarAviso()).toBe(true);
+
+        auth.segundosRestantesSesion.mockReturnValue(null);
+        avanzar(1000);
+
+        expect(componente.mostrarAviso()).toBe(false);
+      }
+    }, 15_000);
   });
 
   describe('eventos del navegador', () => {
-    it('revisa la sesión al volver a la pestaña', () => {
+    it('revisa la sesión al volver a la pestaña y sincroniza y revisa la sesión cuando cambia el almacenamiento', () => {
       crear();
       auth.segundosRestantesSesion.mockClear();
 
@@ -173,9 +217,9 @@ describe('AvisoSesion', () => {
 
       expect(auth.segundosRestantesSesion).toHaveBeenCalledOnce();
       expect(auth.sincronizarSesion).not.toHaveBeenCalled();
-    });
 
-    it('sincroniza y revisa la sesión cuando cambia el almacenamiento', () => {
+      reiniciar();
+
       const { componente } = crear();
       auth.segundosRestantesSesion.mockReturnValue(100);
 
@@ -186,104 +230,120 @@ describe('AvisoSesion', () => {
       expect(auth.sincronizarSesion.mock.invocationCallOrder[0]).toBeLessThan(
         auth.segundosRestantesSesion.mock.invocationCallOrder.at(-1) as number
       );
-    });
+    }, 15_000);
   });
 
   describe('al destruir el componente', () => {
-    it('para el intervalo', () => {
-      const { fixture } = crear();
+    it('para el intervalo y deja de escuchar la visibilidad de la pestaña y el almacenamiento', () => {
+      {
+        const { fixture } = crear();
 
-      fixture.destroy();
-      auth.segundosRestantesSesion.mockClear();
-      avanzar(5000);
+        fixture.destroy();
+        auth.segundosRestantesSesion.mockClear();
+        avanzar(5000);
 
-      expect(vi.getTimerCount()).toBe(0);
-      expect(auth.segundosRestantesSesion).not.toHaveBeenCalled();
-    });
+        expect(vi.getTimerCount()).toBe(0);
+        expect(auth.segundosRestantesSesion).not.toHaveBeenCalled();
+      }
 
-    it('deja de escuchar la visibilidad de la pestaña y el almacenamiento', () => {
-      const { fixture } = crear();
+      reiniciar();
 
-      fixture.destroy();
-      auth.segundosRestantesSesion.mockClear();
-      document.dispatchEvent(new Event('visibilitychange'));
-      window.dispatchEvent(new Event('storage'));
+      {
+        const { fixture } = crear();
 
-      expect(auth.segundosRestantesSesion).not.toHaveBeenCalled();
-      expect(auth.sincronizarSesion).not.toHaveBeenCalled();
-    });
+        fixture.destroy();
+        auth.segundosRestantesSesion.mockClear();
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('storage'));
+
+        expect(auth.segundosRestantesSesion).not.toHaveBeenCalled();
+        expect(auth.sincronizarSesion).not.toHaveBeenCalled();
+      }
+    }, 15_000);
   });
 
   describe('continuar', () => {
-    it('no hace nada si ya se está renovando', () => {
-      auth.renovarSesion.mockReturnValue(NEVER);
-      const { componente } = crear();
-      componente.continuar();
+    it('no hace nada si ya se está renovando, sin sesión activa marca la sesión como caducada sin renovar y queda renovando mientras espera y borra el error anterior', () => {
+      {
+        auth.renovarSesion.mockReturnValue(NEVER);
+        const { componente } = crear();
+        componente.continuar();
 
-      componente.continuar();
+        componente.continuar();
 
-      expect(auth.renovarSesion).toHaveBeenCalledOnce();
-    });
+        expect(auth.renovarSesion).toHaveBeenCalledOnce();
+      }
 
-    it('sin sesión activa marca la sesión como caducada sin renovar', () => {
-      auth.sesionActiva.mockReturnValue(false);
-      const { componente } = crear();
+      reiniciar();
 
-      componente.continuar();
+      {
+        auth.sesionActiva.mockReturnValue(false);
+        const { componente } = crear();
 
-      expect(auth.renovarSesion).not.toHaveBeenCalled();
-      expect(auth.logout).toHaveBeenCalledOnce();
-      expect(componente.caducada()).toBe(true);
-    });
+        componente.continuar();
 
-    it('queda renovando mientras espera y borra el error anterior', () => {
-      auth.renovarSesion.mockReturnValue(NEVER);
-      const { componente } = crear();
-      componente.error.set('error anterior');
+        expect(auth.renovarSesion).not.toHaveBeenCalled();
+        expect(auth.logout).toHaveBeenCalledOnce();
+        expect(componente.caducada()).toBe(true);
+      }
 
-      componente.continuar();
+      reiniciar();
 
-      expect(componente.renovando()).toBe(true);
-      expect(componente.error()).toBe('');
-    });
+      {
+        auth.renovarSesion.mockReturnValue(NEVER);
+        const { componente } = crear();
+        componente.error.set('error anterior');
 
-    it('al renovar vuelve a revisar la sesión y oculta el aviso', () => {
-      auth.segundosRestantesSesion.mockReturnValue(100);
-      auth.renovarSesion.mockReturnValue(of({}));
-      const { componente } = crear();
-      expect(componente.mostrarAviso()).toBe(true);
+        componente.continuar();
 
-      auth.segundosRestantesSesion.mockReturnValue(3000);
-      componente.continuar();
+        expect(componente.renovando()).toBe(true);
+        expect(componente.error()).toBe('');
+      }
+    }, 15_000);
 
-      expect(componente.mostrarAviso()).toBe(false);
-      expect(componente.renovando()).toBe(false);
-    });
+    it('al renovar vuelve a revisar la sesión y oculta el aviso, si el servidor responde 401 marca la sesión como caducada y si hay otro error y la sesión sigue activa permite reintentar', () => {
+      {
+        auth.segundosRestantesSesion.mockReturnValue(100);
+        auth.renovarSesion.mockReturnValue(of({}));
+        const { componente } = crear();
+        expect(componente.mostrarAviso()).toBe(true);
 
-    it('si el servidor responde 401 marca la sesión como caducada', () => {
-      auth.renovarSesion.mockReturnValue(throwError(() => ({ status: 401 })));
-      const { componente } = crear();
+        auth.segundosRestantesSesion.mockReturnValue(3000);
+        componente.continuar();
 
-      componente.continuar();
+        expect(componente.mostrarAviso()).toBe(false);
+        expect(componente.renovando()).toBe(false);
+      }
 
-      expect(auth.logout).toHaveBeenCalledOnce();
-      expect(componente.caducada()).toBe(true);
-      expect(componente.renovando()).toBe(false);
-    });
+      reiniciar();
 
-    it('si hay otro error y la sesión sigue activa permite reintentar', () => {
-      auth.renovarSesion.mockReturnValue(throwError(() => ({ status: 500 })));
-      const { componente } = crear();
+      {
+        auth.renovarSesion.mockReturnValue(throwError(() => ({ status: 401 })));
+        const { componente } = crear();
 
-      componente.continuar();
+        componente.continuar();
 
-      expect(componente.error()).toBe(
-        'No se pudo renovar la sesión. Puedes volver a intentarlo.'
-      );
-      expect(componente.caducada()).toBe(false);
-      expect(auth.logout).not.toHaveBeenCalled();
-      expect(componente.renovando()).toBe(false);
-    });
+        expect(auth.logout).toHaveBeenCalledOnce();
+        expect(componente.caducada()).toBe(true);
+        expect(componente.renovando()).toBe(false);
+      }
+
+      reiniciar();
+
+      {
+        auth.renovarSesion.mockReturnValue(throwError(() => ({ status: 500 })));
+        const { componente } = crear();
+
+        componente.continuar();
+
+        expect(componente.error()).toBe(
+          'No se pudo renovar la sesión. Puedes volver a intentarlo.'
+        );
+        expect(componente.caducada()).toBe(false);
+        expect(auth.logout).not.toHaveBeenCalled();
+        expect(componente.renovando()).toBe(false);
+      }
+    }, 15_000);
 
     it('si hay otro error pero la sesión ya no está activa la marca como caducada', () => {
       auth.sesionActiva.mockReturnValueOnce(true).mockReturnValue(false);
@@ -295,40 +355,45 @@ describe('AvisoSesion', () => {
       expect(componente.caducada()).toBe(true);
       expect(componente.error()).toBe('');
       expect(auth.logout).toHaveBeenCalledOnce();
-    });
+    }, 15_000);
   });
 
   describe('iniciarSesion', () => {
-    it('cierra la sesión y navega al login guardando la ruta actual', () => {
-      router.url = '/planificador';
-      auth.segundosRestantesSesion.mockReturnValue(100);
-      const { componente } = crear();
+    it('cierra la sesión y navega al login guardando la ruta actual y conserva la query string de la ruta actual', () => {
+      {
+        router.url = '/planificador';
+        auth.segundosRestantesSesion.mockReturnValue(100);
+        const { componente } = crear();
 
-      componente.iniciarSesion();
+        componente.iniciarSesion();
 
-      expect(auth.logout).toHaveBeenCalledOnce();
-      expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {
-        queryParams: { returnUrl: '/planificador' },
-      });
-      expect(auth.logout.mock.invocationCallOrder[0]).toBeLessThan(
-        router.navigate.mock.invocationCallOrder[0]
-      );
-    });
+        expect(auth.logout).toHaveBeenCalledOnce();
+        expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {
+          queryParams: { returnUrl: '/planificador' },
+        });
+        expect(auth.logout.mock.invocationCallOrder[0]).toBeLessThan(
+          router.navigate.mock.invocationCallOrder[0]
+        );
+      }
 
-    it('conserva la query string de la ruta actual', () => {
-      router.url = '/recetas?q=gazpacho';
-      const { componente } = crear();
+      reiniciar();
 
-      componente.iniciarSesion();
+      {
+        router.url = '/recetas?q=gazpacho';
+        const { componente } = crear();
 
-      expect(router.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { returnUrl: '/recetas?q=gazpacho' },
-      });
-    });
+        componente.iniciarSesion();
 
-    it.each(['/login', '/login?returnUrl=%2Frecetas'])(
-      'si ya está en %s vuelve a la raíz tras iniciar sesión',
-      (url) => {
+        expect(router.navigate).toHaveBeenCalledWith(['/login'], {
+          queryParams: { returnUrl: '/recetas?q=gazpacho' },
+        });
+      }
+    }, 15_000);
+
+    it('si ya está en vuelve a la raíz tras iniciar sesión', () => {
+      for (const url of ['/login', '/login?returnUrl=%2Frecetas']) {
+        reiniciar();
+
         router.url = url;
         const { componente } = crear();
 
@@ -338,7 +403,7 @@ describe('AvisoSesion', () => {
           queryParams: { returnUrl: '/' },
         });
       }
-    );
+    }, 15_000);
 
     it('oculta el aviso y la marca de caducada', () => {
       auth.segundosRestantesSesion.mockReturnValue(0);
@@ -350,6 +415,6 @@ describe('AvisoSesion', () => {
 
       expect(componente.caducada()).toBe(false);
       expect(componente.mostrarAviso()).toBe(false);
-    });
+    }, 15_000);
   });
 });

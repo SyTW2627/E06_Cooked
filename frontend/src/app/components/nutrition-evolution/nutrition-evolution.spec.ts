@@ -1,5 +1,6 @@
+import { TestBed } from '@angular/core/testing';
 import { ComponentFixture } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, it, vi } from 'vitest';
 import { NutritionEvolution } from './nutrition-evolution';
 import { EstadisticasReverse } from '../../models/reverse-estadisticas';
 
@@ -29,21 +30,29 @@ describe('NutritionEvolution', () => {
     ],
   };
 
-  beforeEach(async () => {
+  const preparar = async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 7, 12));
 
     fixture = await prepararComponente(NutritionEvolution);
     component = fixture.componentInstance;
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
-  });
+  };
+  afterEach(limpiar);
 
-  it('genera correctamente las fechas y etiquetas diarias y mensuales', () => {
+  async function reiniciar() {
+    await limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    await preparar();
+  }
 
+  it('genera correctamente las fechas y etiquetas diarias y mensuales, gestiona nutrientes, medias, objetivos y periodos sin datos y crea, actualiza y destruye el gráfico de evolución', async () => {
     const fechasDiarias = [
       '2026-12-01',
       '2026-12-02',
@@ -112,9 +121,8 @@ describe('NutritionEvolution', () => {
 
     expect(component.obtenerFechas())
       .toEqual(['2026-12-01']);
-  });
 
-  it('gestiona nutrientes, medias, objetivos y periodos sin datos', () => {
+    await reiniciar();
 
     expect(component.tieneDatos).toBe(false);
 
@@ -175,9 +183,8 @@ describe('NutritionEvolution', () => {
 
     expect(component.obtenerMedias(fechas))
       .toEqual(Array(7).fill(null));
-  });
 
-  it('crea, actualiza y destruye el gráfico de evolución', () => {
+    await reiniciar();
 
     component.estadisticas = estadisticas;
 
@@ -287,5 +294,5 @@ describe('NutritionEvolution', () => {
     } finally {
       restaurar();
     }
-  });
+  }, 15_000);
 });

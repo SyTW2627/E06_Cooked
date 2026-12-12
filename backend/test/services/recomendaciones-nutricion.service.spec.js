@@ -44,7 +44,7 @@ function receta(id, cambios = {}) {
 }
 
 describe('obtenerRecomendaciones: datos nutricionales', () => {
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     simulados.preferencias.mockResolvedValue({
@@ -52,26 +52,36 @@ describe('obtenerRecomendaciones: datos nutricionales', () => {
       ingredientes_excluidos: [],
     });
     simulados.recomendar.mockReturnValue([]);
-  });
+  };
+  beforeEach(preparar);
 
-  it.each([
-    ['con valor', {}, { proteinas_racion: 22.5, hidratos_racion: 30, grasas_racion: 10.4 }],
-    ['vacíos', { proteinas_racion: null, hidratos_racion: null, grasas_racion: null },
-      { proteinas_racion: null, hidratos_racion: null, grasas_racion: null }],
-  ])('pide y pasa a recomendar los tres nutrientes por ración (%s)', async (_caso, cambios, esperado) => {
-    simulados.query
-      .mockResolvedValueOnce({ rows: [receta(1, cambios)] })
-      .mockResolvedValueOnce({ rows: [] });
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
 
-    await obtenerRecomendaciones(7, { filtros: { proteinasMin: 20 } });
+  it('pide y pasa a recomendar los tres nutrientes por ración', async () => {
+    for (const [_caso, cambios, esperado] of [
+      ['con valor', {}, { proteinas_racion: 22.5, hidratos_racion: 30, grasas_racion: 10.4 }],
+      ['vacíos', { proteinas_racion: null, hidratos_racion: null, grasas_racion: null },
+        { proteinas_racion: null, hidratos_racion: null, grasas_racion: null }],
+    ]) {
+      reiniciar();
 
-    const consulta = simulados.query.mock.calls[0][0];
-    expect(consulta).toContain('n.proteinas_racion::float8 AS proteinas_racion');
-    expect(consulta).toContain('n.hidratos_racion::float8 AS hidratos_racion');
-    expect(consulta).toContain('n.grasas_racion::float8 AS grasas_racion');
+      simulados.query
+        .mockResolvedValueOnce({ rows: [receta(1, cambios)] })
+        .mockResolvedValueOnce({ rows: [] });
 
-    const { recetas, filtros } = simulados.recomendar.mock.calls[0][0];
-    expect(recetas[0]).toMatchObject(esperado);
-    expect(filtros).toEqual({ proteinasMin: 20 });
+      await obtenerRecomendaciones(7, { filtros: { proteinasMin: 20 } });
+
+      const consulta = simulados.query.mock.calls[0][0];
+      expect(consulta).toContain('n.proteinas_racion::float8 AS proteinas_racion');
+      expect(consulta).toContain('n.hidratos_racion::float8 AS hidratos_racion');
+      expect(consulta).toContain('n.grasas_racion::float8 AS grasas_racion');
+
+      const { recetas, filtros } = simulados.recomendar.mock.calls[0][0];
+      expect(recetas[0]).toMatchObject(esperado);
+      expect(filtros).toEqual({ proteinasMin: 20 });
+    }
   });
 });

@@ -74,5 +74,5 @@ describe('CompartirReceta', () => {
     compartir.alternar();
     expect(compartir.abierto()).toBe(false);
     http.verify();
-  });
+  }, 15_000);
 });

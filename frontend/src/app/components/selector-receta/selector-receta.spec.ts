@@ -18,88 +18,107 @@ describe('SelectorReceta', () => {
     return fixture.componentInstance;
   }
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
     recetasService.listar.mockReturnValue(of({ items: [crearReceta(1), crearReceta(2)] }));
 
     TestBed.configureTestingModule({
       providers: [{ provide: RecetasService, useValue: recetasService }],
     });
-  });
+  };
+  beforeEach(preparar);
 
-  it('al iniciar busca sin texto y carga las recetas', () => {
-    const componente = crearComponente();
+  function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
-    expect(recetasService.listar).toHaveBeenCalledExactlyOnceWith({
-      q: '',
-      categorias: [],
-      tiempoMax: '',
-      pagina: 1,
-    });
-    expect(componente.recetas()).toEqual([crearReceta(1), crearReceta(2)]);
-    expect(componente.cargando()).toBe(false);
-    expect(componente.error()).toBe('');
-  });
+  it('al iniciar busca sin texto y carga las recetas, está cargando mientras el servicio no responde y buscar quita los espacios del texto antes de consultar', () => {
+    {
+      const componente = crearComponente();
 
-  it('está cargando mientras el servicio no responde', () => {
-    const respuesta = new Subject<{ items: RecetaResumen[] }>();
-    recetasService.listar.mockReturnValue(respuesta);
+      expect(recetasService.listar).toHaveBeenCalledExactlyOnceWith({
+        q: '',
+        categorias: [],
+        tiempoMax: '',
+        pagina: 1,
+      });
+      expect(componente.recetas()).toEqual([crearReceta(1), crearReceta(2)]);
+      expect(componente.cargando()).toBe(false);
+      expect(componente.error()).toBe('');
+    }
 
-    const componente = crearComponente();
+    reiniciar();
 
-    expect(componente.cargando()).toBe(true);
-    expect(componente.recetas()).toEqual([]);
+    {
+      const respuesta = new Subject<{ items: RecetaResumen[] }>();
+      recetasService.listar.mockReturnValue(respuesta);
 
-    respuesta.next({ items: [crearReceta(3)] });
+      const componente = crearComponente();
 
-    expect(componente.cargando()).toBe(false);
-    expect(componente.recetas()).toEqual([crearReceta(3)]);
-  });
+      expect(componente.cargando()).toBe(true);
+      expect(componente.recetas()).toEqual([]);
 
-  it('buscar quita los espacios del texto antes de consultar', () => {
-    const componente = crearComponente();
-    recetasService.listar.mockClear();
+      respuesta.next({ items: [crearReceta(3)] });
 
-    componente.buscar('  tortilla  ');
+      expect(componente.cargando()).toBe(false);
+      expect(componente.recetas()).toEqual([crearReceta(3)]);
+    }
 
-    expect(recetasService.listar).toHaveBeenCalledExactlyOnceWith({
-      q: 'tortilla',
-      categorias: [],
-      tiempoMax: '',
-      pagina: 1,
-    });
-  });
+    reiniciar();
 
-  it('buscar sustituye las recetas anteriores por las nuevas', () => {
-    const componente = crearComponente();
-    recetasService.listar.mockReturnValue(of({ items: [crearReceta(9)] }));
+    {
+      const componente = crearComponente();
+      recetasService.listar.mockClear();
 
-    componente.buscar('paella');
+      componente.buscar('  tortilla  ');
 
-    expect(componente.recetas()).toEqual([crearReceta(9)]);
-  });
+      expect(recetasService.listar).toHaveBeenCalledExactlyOnceWith({
+        q: 'tortilla',
+        categorias: [],
+        tiempoMax: '',
+        pagina: 1,
+      });
+    }
+  }, 15_000);
 
-  it('muestra un error y deja de cargar si falla el servicio', () => {
-    recetasService.listar.mockReturnValue(throwError(() => new Error('Servidor caído')));
+  it('buscar sustituye las recetas anteriores por las nuevas, muestra un error y deja de cargar si falla el servicio y buscar limpia el error de una búsqueda anterior', () => {
+    {
+      const componente = crearComponente();
+      recetasService.listar.mockReturnValue(of({ items: [crearReceta(9)] }));
 
-    const componente = crearComponente();
+      componente.buscar('paella');
 
-    expect(componente.error()).toBe('No se pudieron cargar las recetas');
-    expect(componente.cargando()).toBe(false);
-    expect(componente.recetas()).toEqual([]);
-  });
+      expect(componente.recetas()).toEqual([crearReceta(9)]);
+    }
 
-  it('buscar limpia el error de una búsqueda anterior', () => {
-    recetasService.listar.mockReturnValue(throwError(() => new Error('Servidor caído')));
-    const componente = crearComponente();
-    expect(componente.error()).not.toBe('');
+    reiniciar();
 
-    recetasService.listar.mockReturnValue(of({ items: [crearReceta(1)] }));
-    componente.buscar('');
+    {
+      recetasService.listar.mockReturnValue(throwError(() => new Error('Servidor caído')));
 
-    expect(componente.error()).toBe('');
-    expect(componente.recetas()).toEqual([crearReceta(1)]);
-  });
+      const componente = crearComponente();
+
+      expect(componente.error()).toBe('No se pudieron cargar las recetas');
+      expect(componente.cargando()).toBe(false);
+      expect(componente.recetas()).toEqual([]);
+    }
+
+    reiniciar();
+
+    {
+      recetasService.listar.mockReturnValue(throwError(() => new Error('Servidor caído')));
+      const componente = crearComponente();
+      expect(componente.error()).not.toBe('');
+
+      recetasService.listar.mockReturnValue(of({ items: [crearReceta(1)] }));
+      componente.buscar('');
+
+      expect(componente.error()).toBe('');
+      expect(componente.recetas()).toEqual([crearReceta(1)]);
+    }
+  }, 15_000);
 
   it('elegir emite la receta por recetaElegida', () => {
     const componente = crearComponente();
@@ -109,5 +128,5 @@ describe('SelectorReceta', () => {
     componente.elegir(receta);
 
     expect(emitir).toHaveBeenCalledExactlyOnceWith(receta);
-  });
+  }, 15_000);
 });

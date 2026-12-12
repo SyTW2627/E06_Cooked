@@ -71,7 +71,7 @@ let req;
 let res;
 let next;
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
 
   req = {
@@ -88,7 +88,13 @@ beforeEach(() => {
   next = vi.fn();
 
   simulados.obtenerRecomendaciones.mockResolvedValue([]);
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 async function ejecutar(clave) {
   await simulados.rutas.get(clave).at(-1)(req, res, next);
@@ -101,359 +107,413 @@ function comprobarErrorInesperado(error) {
 }
 
 describe('Autenticación de preferencias y recomendaciones', () => {
-  it.each([
-    'get /me/preferencias',
-    'put /me/preferencias',
-    'get /me/recomendaciones',
-  ])('protege %s con el middleware de autenticación', clave => {
-    expect(simulados.rutas.get(clave)).toEqual([
-      simulados.requerirAutenticacion,
-      expect.any(Function),
-    ]);
+  it('protege con el middleware de autenticación', () => {
+    for (const clave of [
+      'get /me/preferencias',
+      'put /me/preferencias',
+      'get /me/recomendaciones',
+    ]) {
+      reiniciar();
+
+
+          expect(simulados.rutas.get(clave)).toEqual([
+            simulados.requerirAutenticacion,
+            expect.any(Function),
+          ]);
+    }
   });
 });
 
 describe('GET /api/usuario/me/preferencias', () => {
-  it.each([
-    {
-      categorias_favoritas: [2, 5],
-      ingredientes_excluidos: [10],
-    },
-    {
-      categorias_favoritas: [],
-      ingredientes_excluidos: [],
-    },
-  ])(
-    'devuelve las preferencias del usuario autenticado: %j',
-    async preferencias => {
-      simulados.obtenerPreferencias.mockResolvedValue(preferencias);
+  it('devuelve las preferencias del usuario autenticado', async () => {
+    for (const preferencias of [
+      {
+        categorias_favoritas: [2, 5],
+        ingredientes_excluidos: [10],
+      },
+      {
+        categorias_favoritas: [],
+        ingredientes_excluidos: [],
+      },
+    ]) {
+      reiniciar();
 
-      req.query = { usuario_id: '99' };
 
-      await ejecutar('get /me/preferencias');
+            simulados.obtenerPreferencias.mockResolvedValue(preferencias);
 
-      expect(simulados.obtenerPreferencias)
-        .toHaveBeenCalledExactlyOnceWith(7);
+            req.query = { usuario_id: '99' };
 
-      expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-      expect(res.json).toHaveBeenCalledExactlyOnceWith({
-        preferencias,
-      });
-      expect(next).not.toHaveBeenCalled();
+            await ejecutar('get /me/preferencias');
+
+            expect(simulados.obtenerPreferencias)
+              .toHaveBeenCalledExactlyOnceWith(7);
+
+            expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+            expect(res.json).toHaveBeenCalledExactlyOnceWith({
+              preferencias,
+            });
+            expect(next).not.toHaveBeenCalled();
     }
-  );
+  });
 
   it('envía un fallo del servicio al gestor de errores', async () => {
-    const error = new Error(
-      'No se pudieron consultar las preferencias'
-    );
 
-    simulados.obtenerPreferencias.mockRejectedValue(error);
+        const error = new Error(
+          'No se pudieron consultar las preferencias'
+        );
 
-    await ejecutar('get /me/preferencias');
+        simulados.obtenerPreferencias.mockRejectedValue(error);
 
-    comprobarErrorInesperado(error);
+        await ejecutar('get /me/preferencias');
+
+        comprobarErrorInesperado(error);
   });
 });
 
 describe('PUT /api/usuario/me/preferencias', () => {
-  it('guarda para el usuario autenticado y devuelve las preferencias del servicio', async () => {
-    req.query = { usuario_id: '99' };
+  it('guarda para el usuario autenticado y devuelve las preferencias del servicio, permite vaciar las dos listas de preferencias, responde 400 con el mensaje de validación del servicio y envía un fallo inesperado al gestor de errores', async () => {
+    {
 
-    req.body = {
-      categorias_favoritas: [5, 2],
-      ingredientes_excluidos: [10],
-    };
+          req.query = { usuario_id: '99' };
 
-    const preferencias = {
-      categorias_favoritas: [2, 5],
-      ingredientes_excluidos: [10],
-    };
+          req.body = {
+            categorias_favoritas: [5, 2],
+            ingredientes_excluidos: [10],
+          };
 
-    simulados.guardarPreferencias.mockResolvedValue(preferencias);
+          const preferencias = {
+            categorias_favoritas: [2, 5],
+            ingredientes_excluidos: [10],
+          };
 
-    await ejecutar('put /me/preferencias');
+          simulados.guardarPreferencias.mockResolvedValue(preferencias);
 
-    expect(simulados.guardarPreferencias)
-      .toHaveBeenCalledExactlyOnceWith(7, req.body);
+          await ejecutar('put /me/preferencias');
 
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-    expect(res.json).toHaveBeenCalledExactlyOnceWith({
-      message: 'Preferencias actualizadas correctamente.',
-      preferencias,
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
+          expect(simulados.guardarPreferencias)
+            .toHaveBeenCalledExactlyOnceWith(7, req.body);
 
-  it('permite vaciar las dos listas de preferencias', async () => {
-    req.body = {
-      categorias_favoritas: [],
-      ingredientes_excluidos: [],
-    };
+          expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+          expect(res.json).toHaveBeenCalledExactlyOnceWith({
+            message: 'Preferencias actualizadas correctamente.',
+            preferencias,
+          });
+          expect(next).not.toHaveBeenCalled();
+    }
 
-    simulados.guardarPreferencias.mockResolvedValue(req.body);
+    reiniciar();
 
-    await ejecutar('put /me/preferencias');
 
-    expect(simulados.guardarPreferencias)
-      .toHaveBeenCalledExactlyOnceWith(7, req.body);
+        req.body = {
+          categorias_favoritas: [],
+          ingredientes_excluidos: [],
+        };
 
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-    expect(res.json).toHaveBeenCalledExactlyOnceWith({
-      message: 'Preferencias actualizadas correctamente.',
-      preferencias: req.body,
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
+        simulados.guardarPreferencias.mockResolvedValue(req.body);
 
-  it('responde 400 con el mensaje de validación del servicio', async () => {
-    const error = Object.assign(
-      new Error(
-        'categorias_favoritas no puede contener duplicados.'
-      ),
-      { status: 400 }
-    );
+        await ejecutar('put /me/preferencias');
 
-    req.body = {
-      categorias_favoritas: [2, 2],
-      ingredientes_excluidos: [],
-    };
+        expect(simulados.guardarPreferencias)
+          .toHaveBeenCalledExactlyOnceWith(7, req.body);
 
-    simulados.guardarPreferencias.mockRejectedValue(error);
+        expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+        expect(res.json).toHaveBeenCalledExactlyOnceWith({
+          message: 'Preferencias actualizadas correctamente.',
+          preferencias: req.body,
+        });
+        expect(next).not.toHaveBeenCalled();
 
-    await ejecutar('put /me/preferencias');
+    reiniciar();
 
-    expect(simulados.guardarPreferencias)
-      .toHaveBeenCalledExactlyOnceWith(7, req.body);
+    {
 
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
-    expect(res.json).toHaveBeenCalledExactlyOnceWith({
-      error: error.message,
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
+          const error = Object.assign(
+            new Error(
+              'categorias_favoritas no puede contener duplicados.'
+            ),
+            { status: 400 }
+          );
 
-  it('envía un fallo inesperado al gestor de errores', async () => {
-    const error = new Error(
-      'No se pudieron guardar las preferencias'
-    );
+          req.body = {
+            categorias_favoritas: [2, 2],
+            ingredientes_excluidos: [],
+          };
 
-    simulados.guardarPreferencias.mockRejectedValue(error);
+          simulados.guardarPreferencias.mockRejectedValue(error);
 
-    await ejecutar('put /me/preferencias');
+          await ejecutar('put /me/preferencias');
 
-    comprobarErrorInesperado(error);
+          expect(simulados.guardarPreferencias)
+            .toHaveBeenCalledExactlyOnceWith(7, req.body);
+
+          expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+          expect(res.json).toHaveBeenCalledExactlyOnceWith({
+            error: error.message,
+          });
+          expect(next).not.toHaveBeenCalled();
+    }
+
+    reiniciar();
+
+    {
+
+          const error = new Error(
+            'No se pudieron guardar las preferencias'
+          );
+
+          simulados.guardarPreferencias.mockRejectedValue(error);
+
+          await ejecutar('put /me/preferencias');
+
+          comprobarErrorInesperado(error);
+    }
   });
 });
 
 describe('GET /api/usuario/me/recomendaciones', () => {
-  it('usa el usuario autenticado, límite 6 y conserva los resultados del servicio', async () => {
-    const recomendaciones = [
-      {
-        recetaId: 20,
-        titulo: 'Ensalada',
-        puntuacion: 0.9,
-      },
-      {
-        recetaId: 4,
-        titulo: 'Sopa',
-        puntuacion: 0.7,
-      },
-    ];
+  it('usa el usuario autenticado, límite 6 y conserva los resultados del servicio y convierte el límite y todos los filtros de la query a números', async () => {
 
-    simulados.obtenerRecomendaciones.mockResolvedValue(
-      recomendaciones
-    );
+        const recomendaciones = [
+          {
+            recetaId: 20,
+            titulo: 'Ensalada',
+            puntuacion: 0.9,
+          },
+          {
+            recetaId: 4,
+            titulo: 'Sopa',
+            puntuacion: 0.7,
+          },
+        ];
 
-    await ejecutar('get /me/recomendaciones');
-
-    expect(simulados.obtenerRecomendaciones)
-      .toHaveBeenCalledExactlyOnceWith(
-        7,
-        { filtros: {}, limite: 6 }
-      );
-
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-    expect(res.json).toHaveBeenCalledExactlyOnceWith({
-      recomendaciones,
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
-
-  it('convierte el límite y todos los filtros de la query a números', async () => {
-    req.query = {
-      limite: '3',
-      tiempo_max: '30',
-      kcal_max: '600',
-      categoria: '2',
-    };
-
-    await ejecutar('get /me/recomendaciones');
-
-    expect(simulados.obtenerRecomendaciones)
-      .toHaveBeenCalledExactlyOnceWith(7, {
-        filtros: {
-          tiempoMax: 30,
-          kcalMax: 600,
-          categoria: 2,
-        },
-        limite: 3,
-      });
-
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-    expect(next).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [{ tiempo_max: '30' }, { tiempoMax: 30 }],
-    [{ kcal_max: '600' }, { kcalMax: 600 }],
-    [{ categoria: '2' }, { categoria: 2 }],
-  ])(
-    'permite aplicar un único filtro: %j',
-    async (query, filtros) => {
-      req.query = query;
-
-      await ejecutar('get /me/recomendaciones');
-
-      expect(simulados.obtenerRecomendaciones)
-        .toHaveBeenCalledExactlyOnceWith(
-          7,
-          { filtros, limite: 6 }
+        simulados.obtenerRecomendaciones.mockResolvedValue(
+          recomendaciones
         );
 
-      expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-      expect(next).not.toHaveBeenCalled();
+        await ejecutar('get /me/recomendaciones');
+
+        expect(simulados.obtenerRecomendaciones)
+          .toHaveBeenCalledExactlyOnceWith(
+            7,
+            { filtros: {}, limite: 6 }
+          );
+
+        expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+        expect(res.json).toHaveBeenCalledExactlyOnceWith({
+          recomendaciones,
+        });
+        expect(next).not.toHaveBeenCalled();
+
+    reiniciar();
+
+
+        req.query = {
+          limite: '3',
+          tiempo_max: '30',
+          kcal_max: '600',
+          categoria: '2',
+        };
+
+        await ejecutar('get /me/recomendaciones');
+
+        expect(simulados.obtenerRecomendaciones)
+          .toHaveBeenCalledExactlyOnceWith(7, {
+            filtros: {
+              tiempoMax: 30,
+              kcalMax: 600,
+              categoria: 2,
+            },
+            limite: 3,
+          });
+
+        expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+        expect(next).not.toHaveBeenCalled();
+  });
+
+  it('permite aplicar un único filtro', async () => {
+    for (const [query, filtros] of [
+      [{ tiempo_max: '30' }, { tiempoMax: 30 }],
+      [{ kcal_max: '600' }, { kcalMax: 600 }],
+      [{ categoria: '2' }, { categoria: 2 }],
+    ]) {
+      reiniciar();
+
+
+            req.query = query;
+
+            await ejecutar('get /me/recomendaciones');
+
+            expect(simulados.obtenerRecomendaciones)
+              .toHaveBeenCalledExactlyOnceWith(
+                7,
+                { filtros, limite: 6 }
+              );
+
+            expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+            expect(next).not.toHaveBeenCalled();
     }
-  );
-
-  it('acepta el límite máximo de 50 resultados', async () => {
-    req.query = { limite: '50' };
-
-    await ejecutar('get /me/recomendaciones');
-
-    expect(simulados.obtenerRecomendaciones)
-      .toHaveBeenCalledExactlyOnceWith(
-        7,
-        { filtros: {}, limite: 50 }
-      );
-
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-    expect(next).not.toHaveBeenCalled();
   });
 
-  it('acepta el mayor identificador de categoría permitido por PostgreSQL', async () => {
-    req.query = { categoria: '2147483647' };
+  it('acepta el límite máximo de 50 resultados, acepta el mayor identificador de categoría permitido por PostgreSQL y devuelve 200 y una lista vacía cuando no hay resultados', async () => {
 
-    await ejecutar('get /me/recomendaciones');
+        req.query = { limite: '50' };
 
-    expect(simulados.obtenerRecomendaciones)
-      .toHaveBeenCalledExactlyOnceWith(
-        7,
-        {
-          filtros: { categoria: 2147483647 },
-          limite: 6,
-        }
-      );
+        await ejecutar('get /me/recomendaciones');
 
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-    expect(next).not.toHaveBeenCalled();
+        expect(simulados.obtenerRecomendaciones)
+          .toHaveBeenCalledExactlyOnceWith(
+            7,
+            { filtros: {}, limite: 50 }
+          );
+
+        expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+        expect(next).not.toHaveBeenCalled();
+
+    reiniciar();
+
+
+        req.query = { categoria: '2147483647' };
+
+        await ejecutar('get /me/recomendaciones');
+
+        expect(simulados.obtenerRecomendaciones)
+          .toHaveBeenCalledExactlyOnceWith(
+            7,
+            {
+              filtros: { categoria: 2147483647 },
+              limite: 6,
+            }
+          );
+
+        expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+        expect(next).not.toHaveBeenCalled();
+
+    reiniciar();
+
+
+        await ejecutar('get /me/recomendaciones');
+
+        expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+        expect(res.json).toHaveBeenCalledExactlyOnceWith({
+          recomendaciones: [],
+        });
+        expect(next).not.toHaveBeenCalled();
   });
 
-  it('devuelve 200 y una lista vacía cuando no hay resultados', async () => {
-    await ejecutar('get /me/recomendaciones');
+  it('rechaza el parámetro no permitido antes de llamar al servicio', async () => {
+    for (const campo of ['usuario_id', 'tiempoMax']) {
+      reiniciar();
 
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-    expect(res.json).toHaveBeenCalledExactlyOnceWith({
-      recomendaciones: [],
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
 
-  it.each(['usuario_id', 'tiempoMax'])(
-    'rechaza el parámetro no permitido %s antes de llamar al servicio',
-    async campo => {
-      req.query = { [campo]: '99' };
+            req.query = { [campo]: '99' };
 
-      await ejecutar('get /me/recomendaciones');
+            await ejecutar('get /me/recomendaciones');
 
-      expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
-      expect(res.json).toHaveBeenCalledExactlyOnceWith({
-        error:
-          'Los parámetros permitidos son limite, tiempo_max, kcal_max, categoria, proteinas_min, hidratos_max y grasas_max.',
-      });
-      expect(simulados.obtenerRecomendaciones)
-        .not.toHaveBeenCalled();
-      expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+            expect(res.json).toHaveBeenCalledExactlyOnceWith({
+              error:
+                'Los parámetros permitidos son limite, tiempo_max, kcal_max, categoria, proteinas_min, hidratos_max y grasas_max.',
+            });
+            expect(simulados.obtenerRecomendaciones)
+              .not.toHaveBeenCalled();
+            expect(next).not.toHaveBeenCalled();
     }
-  );
+  });
 
-  it.each([
-    ['limite', '0'],
-    ['limite', '-1'],
-    ['limite', '1.5'],
-    ['limite', '1e1'],
-    ['tiempo_max', 'texto'],
-    ['tiempo_max', '-30'],
-    ['kcal_max', ''],
-    ['kcal_max', ' 500 '],
-    ['categoria', '9007199254740992'],
-    ['limite', ['1', '2']],
-    ['tiempo_max', { max: '30' }],
-    ['kcal_max', 500],
-  ])(
-    'rechaza %s=%j antes de llamar al servicio',
-    async (campo, valor) => {
-      req.query = { [campo]: valor };
+  it('rechaza = antes de llamar al servicio (parte 1 de 2)', async () => {
+    for (const [campo, valor] of [
+      ['limite', '0'],
+      ['limite', '-1'],
+      ['limite', '1.5'],
+      ['limite', '1e1'],
+      ['tiempo_max', 'texto'],
+      ['tiempo_max', '-30'],
+    ]) {
+      reiniciar();
 
-      await ejecutar('get /me/recomendaciones');
 
-      expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
-      expect(res.json).toHaveBeenCalledExactlyOnceWith({
-        error: `${campo} debe ser un entero positivo válido.`,
-      });
-      expect(simulados.obtenerRecomendaciones)
-        .not.toHaveBeenCalled();
-      expect(next).not.toHaveBeenCalled();
+            req.query = { [campo]: valor };
+
+            await ejecutar('get /me/recomendaciones');
+
+            expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+            expect(res.json).toHaveBeenCalledExactlyOnceWith({
+              error: `${campo} debe ser un entero positivo válido.`,
+            });
+            expect(simulados.obtenerRecomendaciones)
+              .not.toHaveBeenCalled();
+            expect(next).not.toHaveBeenCalled();
     }
-  );
-
-  it('rechaza un límite superior a 50 sin calcular recomendaciones', async () => {
-    req.query = { limite: '51' };
-
-    await ejecutar('get /me/recomendaciones');
-
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
-    expect(res.json).toHaveBeenCalledExactlyOnceWith({
-      error: 'El límite no puede superar 50 recomendaciones.',
-    });
-    expect(simulados.obtenerRecomendaciones)
-      .not.toHaveBeenCalled();
-    expect(next).not.toHaveBeenCalled();
   });
 
-  it('rechaza un identificador de categoría fuera del rango de PostgreSQL', async () => {
-    req.query = { categoria: '2147483648' };
+  it('rechaza = antes de llamar al servicio (parte 2 de 2)', async () => {
+    for (const [campo, valor] of [
+      ['kcal_max', ''],
+      ['kcal_max', ' 500 '],
+      ['categoria', '9007199254740992'],
+      ['limite', ['1', '2']],
+      ['tiempo_max', { max: '30' }],
+      ['kcal_max', 500],
+    ]) {
+      reiniciar();
 
-    await ejecutar('get /me/recomendaciones');
 
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
-    expect(res.json).toHaveBeenCalledExactlyOnceWith({
-      error: 'El identificador de categoría no es válido.',
-    });
-    expect(simulados.obtenerRecomendaciones)
-      .not.toHaveBeenCalled();
-    expect(next).not.toHaveBeenCalled();
+            req.query = { [campo]: valor };
+
+            await ejecutar('get /me/recomendaciones');
+
+            expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+            expect(res.json).toHaveBeenCalledExactlyOnceWith({
+              error: `${campo} debe ser un entero positivo válido.`,
+            });
+            expect(simulados.obtenerRecomendaciones)
+              .not.toHaveBeenCalled();
+            expect(next).not.toHaveBeenCalled();
+    }
   });
 
-  it('envía los fallos del servicio al gestor de errores', async () => {
-    const error = new Error(
-      'No se pudieron obtener las recomendaciones'
-    );
+  it('rechaza un límite superior a 50 sin calcular recomendaciones, rechaza un identificador de categoría fuera del rango de PostgreSQL y envía los fallos del servicio al gestor de errores', async () => {
 
-    simulados.obtenerRecomendaciones.mockRejectedValue(error);
+        req.query = { limite: '51' };
 
-    await ejecutar('get /me/recomendaciones');
+        await ejecutar('get /me/recomendaciones');
 
-    comprobarErrorInesperado(error);
+        expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+        expect(res.json).toHaveBeenCalledExactlyOnceWith({
+          error: 'El límite no puede superar 50 recomendaciones.',
+        });
+        expect(simulados.obtenerRecomendaciones)
+          .not.toHaveBeenCalled();
+        expect(next).not.toHaveBeenCalled();
+
+    reiniciar();
+
+
+        req.query = { categoria: '2147483648' };
+
+        await ejecutar('get /me/recomendaciones');
+
+        expect(res.status).toHaveBeenCalledExactlyOnceWith(400);
+        expect(res.json).toHaveBeenCalledExactlyOnceWith({
+          error: 'El identificador de categoría no es válido.',
+        });
+        expect(simulados.obtenerRecomendaciones)
+          .not.toHaveBeenCalled();
+        expect(next).not.toHaveBeenCalled();
+
+    reiniciar();
+
+    {
+
+          const error = new Error(
+            'No se pudieron obtener las recomendaciones'
+          );
+
+          simulados.obtenerRecomendaciones.mockRejectedValue(error);
+
+          await ejecutar('get /me/recomendaciones');
+
+          comprobarErrorInesperado(error);
+    }
   });
 });

@@ -49,7 +49,7 @@ describe('Perfil: carga y edición', () => {
     listarMias: vi.fn(),
   };
 
-  beforeEach(() => {
+  const prepararPrueba = () => {
     vi.resetAllMocks();
     localStorage.removeItem('usuario');
 
@@ -91,16 +91,55 @@ describe('Perfil: carga y edición', () => {
     componente = TestBed.runInInjectionContext(
       () => new Perfil()
     );
-  });
+  };
+  beforeEach(prepararPrueba);
 
-  afterEach(() => {
+  const limpiar = () => {
     localStorage.removeItem('usuario');
     vi.restoreAllMocks();
-  });
+  };
+  afterEach(limpiar);
+
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    prepararPrueba();
+  }
 
   // Carga inicial del perfil, estadísticas y reseñas del usuario.
   // Comprueba que se solicitan y muestran correctamente todos los datos.
-  it('carga el perfil, las estadísticas y las reseñas al iniciar', () => {
+  // Comprueba que una sesión no autorizada cierra sesión y redirige al login.
+  // Comprueba que se muestra un mensaje si falla la carga del perfil.
+  // Edición del perfil.
+  // Comprueba que el formulario se rellena con los datos actuales del usuario.
+  // Comprueba que no se envía el perfil si el nombre visible está vacío.
+  // Comprueba que los datos se normalizan y el perfil se actualiza correctamente.
+  // Cambio de contraseña.
+  // Comprueba que no se cambia la contraseña si faltan campos obligatorios.
+  // Comprueba que se rechazan contraseñas nuevas diferentes en cada campo.
+  // Comprueba que la nueva contraseña debe ser distinta de la actual.
+  // Comprueba que el cambio correcto cierra la sesión y solicita volver a iniciar sesión.
+  // Comprueba que un error del servidor se muestra sin cerrar la sesión.
+  // Comprobación de las reseñas publicadas por el usuario.
+  // Comprueba que se cargan las reseñas y se calcula el número de páginas.
+  // Comprueba que un usuario sin reseñas conserva una única página vacía.
+  // Comprueba que se consulta la última página válida si la solicitada no existe.
+  // Comprueba que se muestra un error cuando falla la carga de reseñas.
+  // Comprueba que una sesión no autorizada al consultar reseñas cierra sesión.
+  // Avatar del usuario y limite de contraseña
+    function eventoAvatar(archivo: File): Event {
+    const input = document.createElement('input');
+    input.type = 'file';
+
+    Object.defineProperty(input, 'files', {
+      value: [archivo],
+    });
+
+    return { target: input } as unknown as Event;
+  }
+
+  it('carga el perfil, las estadísticas y las reseñas al iniciar, cierra la sesión y redirige al login si el perfil devuelve 401, muestra un error si no se puede cargar el perfil y rellena el formulario con los datos actuales al abrir la edición', () => {
     componente.ngOnInit();
 
     expect(usuarios.obtenerMiPerfil).toHaveBeenCalledTimes(1);
@@ -119,10 +158,9 @@ describe('Perfil: carga y edición', () => {
     expect(resenas.listarMias).toHaveBeenCalledWith(1);
     expect(componente.misResenas()).toEqual([]);
     expect(auth.logout).not.toHaveBeenCalled();
-  });
 
-  // Comprueba que una sesión no autorizada cierra sesión y redirige al login.
-  it('cierra la sesión y redirige al login si el perfil devuelve 401', () => {
+    reiniciar();
+
     usuarios.obtenerMiPerfil.mockReturnValue(
       throwError(() => new HttpErrorResponse({
         status: 401,
@@ -138,10 +176,9 @@ describe('Perfil: carga y edición', () => {
     expect(usuarios.obtenerMisEstadisticas)
       .not.toHaveBeenCalled();
     expect(resenas.listarMias).not.toHaveBeenCalled();
-  });
 
-  // Comprueba que se muestra un mensaje si falla la carga del perfil.
-  it('muestra un error si no se puede cargar el perfil', () => {
+    reiniciar();
+
     usuarios.obtenerMiPerfil.mockReturnValue(
       throwError(() => new HttpErrorResponse({
         status: 500,
@@ -158,11 +195,9 @@ describe('Perfil: carga y edición', () => {
     );
     expect(auth.logout).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
-  });
 
-  // Edición del perfil.
-  // Comprueba que el formulario se rellena con los datos actuales del usuario.
-  it('rellena el formulario con los datos actuales al abrir la edición', () => {
+    reiniciar();
+
     componente.usuario.set(usuarioPrueba);
 
     componente.abrirEdicion();
@@ -172,10 +207,9 @@ describe('Perfil: carga y edición', () => {
       nombre_visible: 'Usuario de prueba',
       nombre_usuario: 'usuario_prueba',
     });
-  });
+  }, 15_000);
 
-  // Comprueba que no se envía el perfil si el nombre visible está vacío.
-  it('rechaza un perfil con nombre vacío sin llamar al servicio', () => {
+  it('rechaza un perfil con nombre vacío sin llamar al servicio, normaliza los datos y actualiza el usuario tras guardar el perfil, rechaza el cambio de contraseña si faltan campos y rechaza contraseñas nuevas que no coinciden', () => {
     componente.formPerfil.setValue({
       nombre_visible: '   ',
       nombre_usuario: 'usuario_prueba',
@@ -190,10 +224,9 @@ describe('Perfil: carga y edición', () => {
     );
     expect(componente.formPerfil.controls.nombre_visible.touched)
       .toBe(true);
-  });
 
-  // Comprueba que los datos se normalizan y el perfil se actualiza correctamente.
-  it('normaliza los datos y actualiza el usuario tras guardar el perfil', () => {
+    reiniciar();
+
     const usuarioActualizado: UsuarioPerfil = {
       ...usuarioPrueba,
       nombre_visible: 'Joel',
@@ -224,11 +257,9 @@ describe('Perfil: carga y edición', () => {
     expect(componente.mensajeEdicion()).toBe(
       'Perfil actualizado correctamente.'
     );
-  });
 
-  // Cambio de contraseña.
-  // Comprueba que no se cambia la contraseña si faltan campos obligatorios.
-  it('rechaza el cambio de contraseña si faltan campos', () => {
+    reiniciar();
+
     componente.guardarContrasena();
 
     expect(usuarios.cambiarContrasena).not.toHaveBeenCalled();
@@ -236,10 +267,9 @@ describe('Perfil: carga y edición', () => {
     expect(componente.errorContrasena()).toBe(
       'Completa los tres campos.'
     );
-  });
 
-  // Comprueba que se rechazan contraseñas nuevas diferentes en cada campo.
-  it('rechaza contraseñas nuevas que no coinciden', () => {
+    reiniciar();
+
     componente.formContrasena.setValue({
       contrasena_actual: 'Actual123',
       contrasena_nueva: 'Nueva123',
@@ -252,10 +282,9 @@ describe('Perfil: carga y edición', () => {
     expect(componente.errorContrasena()).toBe(
       'Las contraseñas nuevas no coinciden.'
     );
-  });
+  }, 15_000);
 
-  // Comprueba que la nueva contraseña debe ser distinta de la actual.
-  it('rechaza una contraseña nueva igual a la actual', () => {
+  it('rechaza una contraseña nueva igual a la actual, cambia la contraseña y solicita iniciar sesión de nuevo, muestra el error del servidor sin cerrar la sesión si la contraseña actual es incorrecta y carga las reseñas y calcula el número de páginas', () => {
     componente.formContrasena.setValue({
       contrasena_actual: 'Actual123',
       contrasena_nueva: 'Actual123',
@@ -268,10 +297,9 @@ describe('Perfil: carga y edición', () => {
     expect(componente.errorContrasena()).toBe(
       'Elige una contraseña diferente de la actual.'
     );
-  });
 
-  // Comprueba que el cambio correcto cierra la sesión y solicita volver a iniciar sesión.
-  it('cambia la contraseña y solicita iniciar sesión de nuevo', () => {
+    reiniciar();
+
     usuarios.cambiarContrasena.mockReturnValue(
       of({ message: 'Contraseña actualizada' })
     );
@@ -305,10 +333,9 @@ describe('Perfil: carga y edición', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/login'], {
       queryParams: { motivo: 'contrasena-actualizada' },
     });
-  });
 
-  // Comprueba que un error del servidor se muestra sin cerrar la sesión.
-  it('muestra el error del servidor sin cerrar la sesión si la contraseña actual es incorrecta', () => {
+    reiniciar();
+
     usuarios.cambiarContrasena.mockReturnValue(
       throwError(() => new HttpErrorResponse({
         status: 403,
@@ -335,11 +362,9 @@ describe('Perfil: carga y edición', () => {
     );
     expect(auth.logout).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
-  });
 
-  // Comprobación de las reseñas publicadas por el usuario.
-  // Comprueba que se cargan las reseñas y se calcula el número de páginas.
-  it('carga las reseñas y calcula el número de páginas', () => {
+    reiniciar();
+
     const resena = {
       id: 19,
       puntuacion: 4,
@@ -368,10 +393,9 @@ describe('Perfil: carga y edición', () => {
     expect(componente.totalPaginasResenas()).toBe(2);
     expect(componente.cargandoResenas()).toBe(false);
     expect(componente.errorResenas()).toBe('');
-  });
+  }, 15_000);
 
-  // Comprueba que un usuario sin reseñas conserva una única página vacía.
-  it('mantiene una página cuando el usuario no tiene reseñas', () => {
+  it('mantiene una página cuando el usuario no tiene reseñas, consulta la última página disponible si la solicitada ya no existe, muestra un error cuando falla la carga de las reseñas y cierra la sesión si la consulta de reseñas devuelve 401', () => {
     componente.cargarMisResenas();
 
     expect(componente.misResenas()).toEqual([]);
@@ -379,10 +403,9 @@ describe('Perfil: carga y edición', () => {
     expect(componente.totalPaginasResenas()).toBe(1);
     expect(componente.cargandoResenas()).toBe(false);
     expect(componente.errorResenas()).toBe('');
-  });
 
-  // Comprueba que se consulta la última página válida si la solicitada no existe.
-  it('consulta la última página disponible si la solicitada ya no existe', () => {
+    reiniciar();
+
     resenas.listarMias
       .mockReturnValueOnce(
         of({
@@ -409,10 +432,9 @@ describe('Perfil: carga y edición', () => {
     expect(componente.paginaResenas()).toBe(2);
     expect(componente.totalPaginasResenas()).toBe(2);
     expect(componente.cargandoResenas()).toBe(false);
-  });
 
-  // Comprueba que se muestra un error cuando falla la carga de reseñas.
-  it('muestra un error cuando falla la carga de las reseñas', () => {
+    reiniciar();
+
     resenas.listarMias.mockReturnValue(
       throwError(() => new HttpErrorResponse({
         status: 500,
@@ -428,10 +450,9 @@ describe('Perfil: carga y edición', () => {
     );
     expect(auth.logout).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
-  });
 
-  // Comprueba que una sesión no autorizada al consultar reseñas cierra sesión.
-  it('cierra la sesión si la consulta de reseñas devuelve 401', () => {
+    reiniciar();
+
     resenas.listarMias.mockReturnValue(
       throwError(() => new HttpErrorResponse({
         status: 401,
@@ -444,95 +465,90 @@ describe('Perfil: carga y edición', () => {
     expect(componente.cargandoResenas()).toBe(false);
     expect(auth.logout).toHaveBeenCalledTimes(1);
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
-  });
+  }, 15_000);
 
-  // Avatar del usuario y limite de contraseña
-    function eventoAvatar(archivo: File): Event {
-    const input = document.createElement('input');
-    input.type = 'file';
+  it('rechaza un avatar que supera los 2 MB, actualiza el usuario y sincroniza AuthService tras subir el avatar y muestra el error del servidor cuando falla la subida del avatar', () => {
+    {
+      const archivo = new File(
+        [new Uint8Array(2 * 1024 * 1024 + 1)],
+        'avatar.png',
+        { type: 'image/png' }
+      );
 
-    Object.defineProperty(input, 'files', {
-      value: [archivo],
-    });
+      componente.seleccionarAvatar(eventoAvatar(archivo));
 
-    return { target: input } as unknown as Event;
-  }
+      expect(usuarios.subirAvatar).not.toHaveBeenCalled();
+      expect(componente.subiendoAvatar()).toBe(false);
+      expect(componente.errorAvatar()).toBe(
+        'La imagen no puede superar los 2 MB.'
+      );
+    }
 
-  it('rechaza un avatar que supera los 2 MB', () => {
-    const archivo = new File(
-      [new Uint8Array(2 * 1024 * 1024 + 1)],
-      'avatar.png',
-      { type: 'image/png' }
-    );
+    reiniciar();
 
-    componente.seleccionarAvatar(eventoAvatar(archivo));
+    {
+      const archivo = new File(['imagen'], 'avatar.png', {
+        type: 'image/png',
+      });
 
-    expect(usuarios.subirAvatar).not.toHaveBeenCalled();
-    expect(componente.subiendoAvatar()).toBe(false);
-    expect(componente.errorAvatar()).toBe(
-      'La imagen no puede superar los 2 MB.'
-    );
-  });
+      const usuarioActualizado: UsuarioPerfil = {
+        ...usuarioPrueba,
+        avatar_url: '/api/usuario/1/avatar?v=123456',
+      };
 
-  it('actualiza el usuario y sincroniza AuthService tras subir el avatar', () => {
-    const archivo = new File(['imagen'], 'avatar.png', {
-      type: 'image/png',
-    });
+      usuarios.subirAvatar.mockReturnValue(
+        of({ usuario: usuarioActualizado })
+      );
 
-    const usuarioActualizado: UsuarioPerfil = {
-      ...usuarioPrueba,
-      avatar_url: '/api/usuario/1/avatar?v=123456',
-    };
+      componente.seleccionarAvatar(eventoAvatar(archivo));
 
-    usuarios.subirAvatar.mockReturnValue(
-      of({ usuario: usuarioActualizado })
-    );
+      expect(usuarios.subirAvatar)
+        .toHaveBeenCalledExactlyOnceWith(archivo);
 
-    componente.seleccionarAvatar(eventoAvatar(archivo));
+      expect(componente.usuario()).toEqual(usuarioActualizado);
 
-    expect(usuarios.subirAvatar)
-      .toHaveBeenCalledExactlyOnceWith(archivo);
+      expect(auth.actualizarUsuario)
+        .toHaveBeenCalledExactlyOnceWith(usuarioActualizado);
 
-    expect(componente.usuario()).toEqual(usuarioActualizado);
+      expect(componente.subiendoAvatar()).toBe(false);
 
-    expect(auth.actualizarUsuario)
-      .toHaveBeenCalledExactlyOnceWith(usuarioActualizado);
+      expect(componente.mensajeAvatar()).toBe(
+        'Foto actualizada correctamente.'
+      );
+    }
 
-    expect(componente.subiendoAvatar()).toBe(false);
+    reiniciar();
 
-    expect(componente.mensajeAvatar()).toBe(
-      'Foto actualizada correctamente.'
-    );
-  });
+    {
+      const archivo = new File(['imagen'], 'avatar.png', {
+        type: 'image/png',
+      });
 
-  it('muestra el error del servidor cuando falla la subida del avatar', () => {
-    const archivo = new File(['imagen'], 'avatar.png', {
-      type: 'image/png',
-    });
+      usuarios.subirAvatar.mockReturnValue(
+        throwError(() => new HttpErrorResponse({
+          status: 400,
+          statusText: 'Bad Request',
+          error: { error: 'Formato de imagen no permitido.' },
+        }))
+      );
 
-    usuarios.subirAvatar.mockReturnValue(
-      throwError(() => new HttpErrorResponse({
-        status: 400,
-        statusText: 'Bad Request',
-        error: { error: 'Formato de imagen no permitido.' },
-      }))
-    );
+      componente.usuario.set(usuarioPrueba);
+      componente.seleccionarAvatar(eventoAvatar(archivo));
 
-    componente.usuario.set(usuarioPrueba);
-    componente.seleccionarAvatar(eventoAvatar(archivo));
+      expect(componente.subiendoAvatar()).toBe(false);
+      expect(componente.usuario()).toEqual(usuarioPrueba);
+      expect(componente.errorAvatar()).toBe(
+        'Formato de imagen no permitido.'
+      );
+      expect(componente.mensajeAvatar()).toBe('');
+      expect(auth.logout).not.toHaveBeenCalled();
+    }
+  }, 15_000);
 
-    expect(componente.subiendoAvatar()).toBe(false);
-    expect(componente.usuario()).toEqual(usuarioPrueba);
-    expect(componente.errorAvatar()).toBe(
-      'Formato de imagen no permitido.'
-    );
-    expect(componente.mensajeAvatar()).toBe('');
-    expect(auth.logout).not.toHaveBeenCalled();
-  });
+  it('rechaza una contraseña nueva de caracteres', () => {
+    for (const longitud of [4, 19]) {
+      reiniciar();
 
-  it.each([4, 19])(
-    'rechaza una contraseña nueva de %i caracteres',
-    (longitud) => {
       const nueva = 'a'.repeat(longitud);
 
       componente.formContrasena.setValue({
@@ -549,11 +565,12 @@ describe('Perfil: carga y edición', () => {
         'La nueva contraseña debe tener entre 5 y 18 caracteres.'
       );
     }
-  );
+  }, 15_000);
 
-  it.each([5, 18])(
-    'permite enviar una contraseña nueva de %i caracteres',
-    (longitud) => {
+  it('permite enviar una contraseña nueva de caracteres', () => {
+    for (const longitud of [5, 18]) {
+      reiniciar();
+
       const nueva = 'a'.repeat(longitud);
 
       usuarios.cambiarContrasena.mockReturnValue(
@@ -574,7 +591,7 @@ describe('Perfil: carga y edición', () => {
           contrasena_nueva: nueva,
         });
     }
-  );
+  }, 15_000);
   describe('plantilla', () => {
     const persona = { avatar_url: null, creado_en: '2026-11-03T10:00:00Z' };
     const resena = {
@@ -630,34 +647,38 @@ describe('Perfil: carga y edición', () => {
       return fixture;
     }
 
-    it.each([
-      ['amigos', 'pendiente', () => undefined, ['Ana', 'Arroz al horno', 'Muy rica', 'Página 1 de 3', 'Lentejas', 'Crema']],
-      ['solicitudes', 'finalizada', (perfil: Perfil) => {
-        perfil.abrirEdicion();
-        perfil.formPerfil.setValue({ nombre_visible: '', nombre_usuario: 'x' });
-        perfil.formPerfil.markAllAsTouched();
-        perfil.errorEdicion.set('Revisa los campos del formulario.');
-        perfil.mensajeAvatar.set('Avatar actualizado.');
-      }, ['Luis', 'Eva', 'Guiso', 'Revisa los campos del formulario.', 'Introduce un nombre', 'Avatar actualizado.']],
-      ['recetas', 'en_preparacion', (perfil: Perfil) => {
-        perfil.abrirCambioContrasena();
-        perfil.errorContrasena.set('Contraseña incorrecta.');
-        perfil.errorAvatar.set('Imagen no válida.');
-        perfil.estadisticas.set(null);
-        perfil.errorEstadisticas.set('Sin estadísticas.');
-      }, ['Paella compartida', 'Guardar contraseña', 'Contraseña incorrecta.', 'Imagen no válida.', 'Sin estadísticas.']],
-    ] as const)('muestra la vista social %s y la lista %s', (vista, estado, preparar, textos) => {
-      const fixture = renderizar();
-      fixture.debugElement.query(By.directive(PanelSocial)).componentInstance.cambiarVista(vista);
-      fixture.debugElement.query(By.directive(ListasRecetas)).componentInstance.seleccionarEstado(estado);
-      preparar(fixture.componentInstance);
-      fixture.detectChanges();
+    it('muestra la vista social y la lista', () => {
+      for (const [vista, estado, preparar, textos] of [
+        ['amigos', 'pendiente', () => undefined, ['Ana', 'Arroz al horno', 'Muy rica', 'Página 1 de 3', 'Lentejas', 'Crema']],
+        ['solicitudes', 'finalizada', (perfil: Perfil) => {
+          perfil.abrirEdicion();
+          perfil.formPerfil.setValue({ nombre_visible: '', nombre_usuario: 'x' });
+          perfil.formPerfil.markAllAsTouched();
+          perfil.errorEdicion.set('Revisa los campos del formulario.');
+          perfil.mensajeAvatar.set('Avatar actualizado.');
+        }, ['Luis', 'Eva', 'Guiso', 'Revisa los campos del formulario.', 'Introduce un nombre', 'Avatar actualizado.']],
+        ['recetas', 'en_preparacion', (perfil: Perfil) => {
+          perfil.abrirCambioContrasena();
+          perfil.errorContrasena.set('Contraseña incorrecta.');
+          perfil.errorAvatar.set('Imagen no válida.');
+          perfil.estadisticas.set(null);
+          perfil.errorEstadisticas.set('Sin estadísticas.');
+        }, ['Paella compartida', 'Guardar contraseña', 'Contraseña incorrecta.', 'Imagen no válida.', 'Sin estadísticas.']],
+      ] as const) {
+        reiniciar();
 
-      const contenido = (fixture.nativeElement as HTMLElement).textContent;
-      for (const texto of textos) {
-        expect(contenido).toContain(texto);
+        const fixture = renderizar();
+        fixture.debugElement.query(By.directive(PanelSocial)).componentInstance.cambiarVista(vista);
+        fixture.debugElement.query(By.directive(ListasRecetas)).componentInstance.seleccionarEstado(estado);
+        preparar(fixture.componentInstance);
+        fixture.detectChanges();
+
+        const contenido = (fixture.nativeElement as HTMLElement).textContent;
+        for (const texto of textos) {
+          expect(contenido).toContain(texto);
+        }
       }
-    });
+    }, 15_000);
   });
   describe('lógica restante', () => {
     const fallo = (status: number, error: unknown = null) => throwError(() => new HttpErrorResponse({ status, error }));

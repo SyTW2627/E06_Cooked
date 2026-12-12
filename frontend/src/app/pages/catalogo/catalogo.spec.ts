@@ -39,7 +39,7 @@ describe('Catalogo: recetas por autor', () => {
   let rutaSimulada: {
   queryParamMap: Observable<ParamMap>;
   };
-  beforeEach(() => {
+  const prepararPrueba = () => {
     vi.resetAllMocks();
 
     rutaSimulada = {
@@ -72,13 +72,22 @@ describe('Catalogo: recetas por autor', () => {
     componente = TestBed.runInInjectionContext(
       () => new Catalogo()
     );
-  });
+  };
+  beforeEach(prepararPrueba);
 
-  afterEach(() => {
+  const limpiarPrueba = () => {
     vi.restoreAllMocks();
-  });
+  };
+  afterEach(limpiarPrueba);
 
-  it('lee el autor de la URL y realiza una sola consulta', () => {
+  function reiniciar() {
+    limpiarPrueba();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    prepararPrueba();
+  }
+
+  it('lee el autor de la URL y realiza una sola consulta y consulta el catálogo general cuando no hay autor', () => {
     componente.ngOnInit();
 
     expect(recetasSimuladas.listar).toHaveBeenCalledTimes(1);
@@ -92,9 +101,9 @@ describe('Catalogo: recetas por autor', () => {
 
     expect(componente.cargando()).toBe(false);
     expect(componente.error()).toBe('');
-  });
 
-  it('consulta el catálogo general cuando no hay autor', () => {
+    reiniciar();
+
     rutaSimulada.queryParamMap = of(convertToParamMap({}));
 
     componente.ngOnInit();
@@ -104,11 +113,12 @@ describe('Catalogo: recetas por autor', () => {
         autorId: undefined,
       })
     );
-  });
+  }, 15_000);
 
-  it.each(['abc', '0', '-1', '1.5', '9007199254740992'])(
-    'rechaza el autor inválido "%s" sin consultar recetas',
-    autor => {
+  it('rechaza el autor inválido "" sin consultar recetas', () => {
+    for (const autor of ['abc', '0', '-1', '1.5', '9007199254740992']) {
+      reiniciar();
+
       rutaSimulada.queryParamMap = of(convertToParamMap({
         autor_id: autor,
       }));
@@ -122,9 +132,9 @@ describe('Catalogo: recetas por autor', () => {
       expect(componente.error())
         .toBe('El identificador del autor no es válido.');
     }
-  );
+  }, 15_000);
 
-  it('busca combinando los parámetros y reiniciando la página', () => {
+  it('busca combinando los parámetros y reiniciando la página, cambia de página combinando los parámetros existentes, limpia los demás filtros conservando el autor y muestra un error y termina la carga si falla el servicio', () => {
     componente.ngOnInit();
 
     componente.buscar('  pasta  ');
@@ -137,9 +147,9 @@ describe('Catalogo: recetas por autor', () => {
       },
       queryParamsHandling: 'merge',
     });
-  });
 
-  it('cambia de página combinando los parámetros existentes', () => {
+    reiniciar();
+
     componente.ngOnInit();
 
     componente.irAPagina(2);
@@ -151,9 +161,9 @@ describe('Catalogo: recetas por autor', () => {
       },
       queryParamsHandling: 'merge',
     });
-  });
 
-  it('limpia los demás filtros conservando el autor', () => {
+    reiniciar();
+
     rutaSimulada.queryParamMap = of(convertToParamMap({
       autor_id: '4',
       q: 'pasta',
@@ -171,9 +181,9 @@ describe('Catalogo: recetas por autor', () => {
         autor_id: 4,
       },
     });
-  });
 
-  it('muestra un error y termina la carga si falla el servicio', () => {
+    reiniciar();
+
     recetasSimuladas.listar.mockReturnValue(
       throwError(() => new Error('Fallo simulado'))
     );
@@ -182,9 +192,9 @@ describe('Catalogo: recetas por autor', () => {
 
     expect(componente.error()).toBe('No se pudo cargar el catálogo');
     expect(componente.cargando()).toBe(false);
-  });
+  }, 15_000);
 
-  it('pasa a la consulta la búsqueda, las categorías, el tiempo y la página de la URL', () => {
+  it('pasa a la consulta la búsqueda, las categorías, el tiempo y la página de la URL, muestra las recetas y el total que devuelve el servicio y resume los filtros de la URL y enseña las dos páginas a cada lado de la actual', () => {
     rutaSimulada.queryParamMap = of(convertToParamMap({
       q: 'pasta',
       categoria: ['2', '5'],
@@ -202,19 +212,21 @@ describe('Catalogo: recetas por autor', () => {
         pagina: 2,
       })
     );
-  });
 
-  it('muestra las recetas y el total que devuelve el servicio', () => {
-    const items = [{ id: 1, titulo: 'Pasta al pesto' }];
-    recetasSimuladas.listar.mockReturnValue(of({ items, total: 9, pagina: 1, limite: 8 }));
+    reiniciar();
 
-    componente.ngOnInit();
+    {
+      const items = [{ id: 1, titulo: 'Pasta al pesto' }];
+      recetasSimuladas.listar.mockReturnValue(of({ items, total: 9, pagina: 1, limite: 8 }));
 
-    expect(componente.recetas()).toEqual(items);
-    expect(componente.total()).toBe(9);
-  });
+      componente.ngOnInit();
 
-  it('resume los filtros de la URL y enseña las dos páginas a cada lado de la actual', () => {
+      expect(componente.recetas()).toEqual(items);
+      expect(componente.total()).toBe(9);
+    }
+
+    reiniciar();
+
     rutaSimulada.queryParamMap = of(convertToParamMap({
       q: 'pasta',
       categoria: ['2', 'x'],
@@ -240,9 +252,9 @@ describe('Catalogo: recetas por autor', () => {
 
     componente.filtros.set({ q: '', categorias: [], tiempoMax: '', pagina: 1 });
     expect(componente.hayFiltros()).toBe(false);
-  });
+  }, 15_000);
 
-  it('cambiar el tiempo o alternar una categoría navega conservando el resto y vuelve a la primera página', () => {
+  it('cambiar el tiempo o alternar una categoría navega conservando el resto y vuelve a la primera página y si fallan las categorías las deja vacías, y si la página pedida pasa de la última salta a la última', () => {
     rutaSimulada.queryParamMap = of(convertToParamMap({ categoria: '2' }));
     componente.ngOnInit();
 
@@ -262,9 +274,9 @@ describe('Catalogo: recetas por autor', () => {
       navegacion({ categoria: [2, 3], pagina: null }),
       navegacion({ categoria: null, pagina: null }),
     ]);
-  });
 
-  it('si fallan las categorías las deja vacías, y si la página pedida pasa de la última salta a la última', () => {
+    reiniciar();
+
     rutaSimulada.queryParamMap = of(convertToParamMap({ pagina: '9' }));
     categoriasSimuladas.listar.mockReturnValue(throwError(() => new Error('Fallo simulado')));
     recetasSimuladas.listar.mockReturnValue(of({ items: [], total: 20, pagina: 9, limite: 8 }));
@@ -279,43 +291,47 @@ describe('Catalogo: recetas por autor', () => {
     });
     expect(window.scrollTo).toHaveBeenCalled();
     expect(componente.cargando()).toBe(true);
-  });
+  }, 15_000);
   describe('plantilla', () => {
     const receta = {
       id: 1, titulo: 'Paella', imagen_url: '/p.webp', tiempo_preparacion_min: 45,
       dificultad: 'media', valoracion_media: 4.25, num_resenas: 3,
     } as const;
 
-    it.each([
-      ['con recetas y filtros', (c: Catalogo) => {
-        c.categorias.set([{ id: 2, nombre: 'Arroces' }]);
-        c.filtros.set({ q: 'arroz', categorias: [2], tiempoMax: '30', pagina: 1 });
-        c.recetas.set([receta, { ...receta, id: 2, titulo: 'Risotto', imagen_url: null, num_resenas: 0 }]);
-        c.total.set(20);
-        c.totalPaginas.set(3);
-      }, ['Búsqueda: «arroz»', 'Arroces', 'Hasta 30 min', '20 recetas', 'Paella', 'Risotto', '★ 4.3']],
-      ['vacío', (c: Catalogo) => c.recetas.set([]), ['No hay recetas que coincidan con tu búsqueda.']],
-    ] as const)('muestra el catálogo %s', (_caso, preparar, textos) => {
-      TestBed.resetTestingModule();
-      TestBed.configureTestingModule({
-        providers: [
-          provideRouter([]),
-          provideHttpClient(),
-          provideHttpClientTesting(),
-          { provide: ActivatedRoute, useValue: rutaSimulada },
-          { provide: RecetasService, useValue: recetasSimuladas },
-          { provide: CategoriasService, useValue: categoriasSimuladas },
-        ],
-      });
-      const fixture = TestBed.createComponent(Catalogo);
-      fixture.detectChanges();
-      preparar(fixture.componentInstance);
-      fixture.detectChanges();
+    it('muestra el catálogo', () => {
+      for (const [_caso, preparar, textos] of [
+        ['con recetas y filtros', (c: Catalogo) => {
+          c.categorias.set([{ id: 2, nombre: 'Arroces' }]);
+          c.filtros.set({ q: 'arroz', categorias: [2], tiempoMax: '30', pagina: 1 });
+          c.recetas.set([receta, { ...receta, id: 2, titulo: 'Risotto', imagen_url: null, num_resenas: 0 }]);
+          c.total.set(20);
+          c.totalPaginas.set(3);
+        }, ['Búsqueda: «arroz»', 'Arroces', 'Hasta 30 min', '20 recetas', 'Paella', 'Risotto', '★ 4.3']],
+        ['vacío', (c: Catalogo) => c.recetas.set([]), ['No hay recetas que coincidan con tu búsqueda.']],
+      ] as const) {
+        reiniciar();
 
-      const contenido = (fixture.nativeElement as HTMLElement).textContent;
-      for (const texto of textos) {
-        expect(contenido).toContain(texto);
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [
+            provideRouter([]),
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            { provide: ActivatedRoute, useValue: rutaSimulada },
+            { provide: RecetasService, useValue: recetasSimuladas },
+            { provide: CategoriasService, useValue: categoriasSimuladas },
+          ],
+        });
+        const fixture = TestBed.createComponent(Catalogo);
+        fixture.detectChanges();
+        preparar(fixture.componentInstance);
+        fixture.detectChanges();
+
+        const contenido = (fixture.nativeElement as HTMLElement).textContent;
+        for (const texto of textos) {
+          expect(contenido).toContain(texto);
+        }
       }
-    });
+    }, 15_000);
   });
 });

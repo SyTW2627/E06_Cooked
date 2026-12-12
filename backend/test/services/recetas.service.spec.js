@@ -31,10 +31,16 @@ import {
   recalcularNutricionReceta,
 } from '../../src/services/recetas.service.js';
 
-beforeEach(() => vi.resetAllMocks());
+const preparar = () => vi.resetAllMocks();
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 describe('listarRecetas', () => {
-  it('aplica los filtros, escapa el texto y calcula el desplazamiento de la página', async () => {
+  it('aplica los filtros, escapa el texto y calcula el desplazamiento de la página y filtra por autor cuando se indica', async () => {
     simulados.query
       .mockResolvedValueOnce({ rows: [{ total: 20 }] })
       .mockResolvedValueOnce({ rows: [{ id: 1 }] });
@@ -66,9 +72,9 @@ describe('listarRecetas', () => {
       pagina: 3,
       limite: 8,
     });
-  });
 
-  it('filtra por autor cuando se indica', async () => {
+    reiniciar();
+
     simulados.query
       .mockResolvedValueOnce({ rows: [{ total: 1 }] })
       .mockResolvedValueOnce({ rows: [{ id: 3 }] });
@@ -90,13 +96,13 @@ describe('listarRecetas', () => {
 });
 
 describe('obtenerReceta', () => {
-  it('devuelve null si la receta no existe', async () => {
+  it('devuelve null si la receta no existe y devuelve la receta con su autor, sus ingredientes y su nutrición', async () => {
     simulados.query.mockResolvedValueOnce({ rows: [] });
 
     expect(await obtenerReceta(99)).toBeNull();
-  });
 
-  it('devuelve la receta con su autor, sus ingredientes y su nutrición', async () => {
+    reiniciar();
+
     simulados.query
       .mockResolvedValueOnce({
         rows: [
@@ -157,26 +163,27 @@ describe('obtenerReceta', () => {
 });
 
 describe('eliminarReceta', () => {
-  it.each([
-    ['no hay receta', [], 'no_existe'],
-    [
-      'el usuario no es el autor',
-      [{ autor_id: 8 }],
-      'no_propietario',
-    ],
-    [
-      'el usuario es el autor',
-      [{ autor_id: 7 }],
-      'eliminada',
-    ],
-  ])(
-    'devuelve el resultado correcto cuando %s',
-    async (_caso, rows, esperado) => {
+  it('devuelve el resultado correcto cuando', async () => {
+    for (const [_caso, rows, esperado] of [
+      ['no hay receta', [], 'no_existe'],
+      [
+        'el usuario no es el autor',
+        [{ autor_id: 8 }],
+        'no_propietario',
+      ],
+      [
+        'el usuario es el autor',
+        [{ autor_id: 7 }],
+        'eliminada',
+      ],
+    ]) {
+      reiniciar();
+
       simulados.query.mockResolvedValue({ rows });
 
       expect(await eliminarReceta(1, 7)).toBe(esperado);
     }
-  );
+  });
 });
 
 describe('crearReceta', () => {
@@ -199,7 +206,7 @@ describe('crearReceta', () => {
 
   let client;
 
-  beforeEach(() => {
+  const prepararPrueba = () => {
     client = {
       query: vi.fn(),
       release: vi.fn(),
@@ -227,9 +234,16 @@ describe('crearReceta', () => {
 
       return { rows: [] };
     });
-  });
+  };
+  beforeEach(prepararPrueba);
 
-  it('guarda la receta en una transacción y devuelve su id', async () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+    prepararPrueba();
+  }
+
+  it('guarda la receta en una transacción y devuelve su id, deshace la transacción si algo falla y guarda los ingredientes nuevos con sus nutrientes y falla con INGREDIENTE_NO_EXISTE si no aparece en la base', async () => {
     expect(await crearReceta(7, datos)).toBe(42);
 
     expect(client.query).toHaveBeenCalledWith(
@@ -246,9 +260,9 @@ describe('crearReceta', () => {
 
     expect(client.query).toHaveBeenLastCalledWith('COMMIT');
     expect(client.release).toHaveBeenCalled();
-  });
 
-  it('deshace la transacción si algo falla', async () => {
+    reiniciar();
+
     const error = new Error('Fallo');
 
     client.query.mockImplementation(async (sql) => {
@@ -263,9 +277,9 @@ describe('crearReceta', () => {
 
     expect(client.query).toHaveBeenCalledWith('ROLLBACK');
     expect(client.release).toHaveBeenCalled();
-  });
 
-  it('guarda los ingredientes nuevos con sus nutrientes y falla con INGREDIENTE_NO_EXISTE si no aparece en la base', async () => {
+    reiniciar();
+
     simulados.calcularIngredientesNuevos.mockResolvedValue(new Map([
       ['leche', { kcal_100g: 64, proteinas_100g: 3.3, hidratos_100g: 4.8, azucares_100g: 5, grasas_100g: 3.6, gramos_por_unidad: 1030 }],
       ['sal', {}],
@@ -316,7 +330,7 @@ describe('editarReceta', () => {
 
   let client;
 
-  beforeEach(() => {
+  const preparar2 = () => {
     client = {
       query: vi.fn(),
       release: vi.fn(),
@@ -343,26 +357,34 @@ describe('editarReceta', () => {
 
       return { rows: [] };
     });
-  });
+  };
+  beforeEach(preparar2);
 
-  it.each([
-    ['no hay receta', [], 'no_existe'],
-    [
-      'el usuario no es el autor',
-      [{ autor_id: 8 }],
-      'no_propietario',
-    ],
-  ])(
-    'no edita nada cuando %s',
-    async (_caso, rows, esperado) => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+    preparar2();
+  }
+
+  it('no edita nada cuando', async () => {
+    for (const [_caso, rows, esperado] of [
+      ['no hay receta', [], 'no_existe'],
+      [
+        'el usuario no es el autor',
+        [{ autor_id: 8 }],
+        'no_propietario',
+      ],
+    ]) {
+      reiniciar();
+
       simulados.query.mockResolvedValue({ rows });
 
       expect(await editarReceta(1, 7, datos)).toBe(esperado);
       expect(simulados.connect).not.toHaveBeenCalled();
     }
-  );
+  });
 
-  it('actualiza la receta y excluye del borrado los pasos guardados', async () => {
+  it('actualiza la receta y excluye del borrado los pasos guardados, deshace la transacción si algo falla y conserva los pasos que ya existían, mantiene su temporizador si no llega otro y guarda los ingredientes nuevos', async () => {
     simulados.query.mockResolvedValue({
       rows: [{ autor_id: 7 }],
     });
@@ -385,9 +407,9 @@ describe('editarReceta', () => {
 
     expect(client.query).toHaveBeenLastCalledWith('COMMIT');
     expect(client.release).toHaveBeenCalled();
-  });
 
-  it('deshace la transacción si algo falla', async () => {
+    reiniciar();
+
     const error = new Error('Fallo');
 
     simulados.query.mockResolvedValue({
@@ -406,9 +428,9 @@ describe('editarReceta', () => {
 
     expect(client.query).toHaveBeenCalledWith('ROLLBACK');
     expect(client.release).toHaveBeenCalled();
-  });
 
-  it('conserva los pasos que ya existían, mantiene su temporizador si no llega otro y guarda los ingredientes nuevos', async () => {
+    reiniciar();
+
     simulados.query.mockResolvedValue({ rows: [{ autor_id: 7 }] });
     simulados.calcularIngredientesNuevos.mockResolvedValue(new Map([['leche', { kcal_100g: 64 }], ['agua', {}]]));
     const original = client.query.getMockImplementation();

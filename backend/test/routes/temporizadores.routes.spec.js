@@ -51,7 +51,7 @@ let res;
 let next;
 let respuesta;
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
 
   req = {
@@ -94,7 +94,13 @@ beforeEach(() => {
   ]) {
     simulados[nombre].mockResolvedValue(respuesta);
   }
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 // Ejecuta la cadena de middleware, no solo el último handler.
 async function ejecutar(metodo, ruta) {
@@ -120,19 +126,26 @@ async function ejecutar(metodo, ruta) {
 }
 
 describe.each(CASOS)('%s %s', (metodo, ruta, servicio) => {
-  beforeEach(() => {
+  const prepararPrueba = () => {
     if (servicio === 'ampliarTemporizador') {
       req.body = { minutos: 2 };
     }
-  });
+  };
+  beforeEach(prepararPrueba);
 
-  it('está protegida con autenticación', () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+    prepararPrueba();
+  }
+
+  it('está protegida con autenticación, llama al servicio y devuelve su respuesta y no ejecuta el servicio si la autenticación detiene la petición', async () => {
     const handlers = simulados.rutas.get(`${metodo} ${ruta}`);
 
     expect(handlers[0]).toBe(simulados.requerirAutenticacion);
-  });
 
-  it('llama al servicio y devuelve su respuesta', async () => {
+    reiniciar();
+
     await ejecutar(metodo, ruta);
 
     expect(simulados[servicio]).toHaveBeenCalledExactlyOnceWith(
@@ -151,9 +164,9 @@ describe.each(CASOS)('%s %s', (metodo, ruta, servicio) => {
     );
 
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('no ejecuta el servicio si la autenticación detiene la petición', async () => {
+    reiniciar();
+
     simulados.requerirAutenticacion.mockImplementation(
       (_req, respuestaHttp) =>
         respuestaHttp.status(401).json({
@@ -167,16 +180,17 @@ describe.each(CASOS)('%s %s', (metodo, ruta, servicio) => {
     expect(simulados[servicio]).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['id', '0'],
-    ['id', 'abc'],
-    ['id', '9007199254740992'],
-    ['pasoId', '-1'],
-    ['pasoId', '1.5'],
-    ['pasoId', '01'],
-  ])(
-    'rechaza %s=%s antes de llamar al servicio',
-    async (campo, valor) => {
+  it('rechaza = antes de llamar al servicio', async () => {
+    for (const [campo, valor] of [
+      ['id', '0'],
+      ['id', 'abc'],
+      ['id', '9007199254740992'],
+      ['pasoId', '-1'],
+      ['pasoId', '1.5'],
+      ['pasoId', '01'],
+    ]) {
+      reiniciar();
+
       req.params[campo] = valor;
 
       await ejecutar(metodo, ruta);
@@ -184,11 +198,12 @@ describe.each(CASOS)('%s %s', (metodo, ruta, servicio) => {
       expect(res.status).toHaveBeenCalledWith(400);
       expect(simulados[servicio]).not.toHaveBeenCalled();
     }
-  );
+  });
 
-  it.each([400, 404, 409])(
-    'devuelve el error controlado %i',
-    async status => {
+  it('devuelve el error controlado', async () => {
+    for (const status of [400, 404, 409]) {
+      reiniciar();
+
       const error = Object.assign(
         new Error('Operación rechazada.'),
         { status }
@@ -205,7 +220,7 @@ describe.each(CASOS)('%s %s', (metodo, ruta, servicio) => {
 
       expect(next).not.toHaveBeenCalled();
     }
-  );
+  });
 
   it('envía los errores inesperados a next', async () => {
     const error = new Error('BD caída');
@@ -220,12 +235,13 @@ describe.each(CASOS)('%s %s', (metodo, ruta, servicio) => {
 });
 
 describe('cuerpo de iniciar y pausar', () => {
-  it.each([
-    [`${BASE}/iniciar`, 'iniciarTemporizador'],
-    [`${BASE}/pausar`, 'pausarTemporizador'],
-  ])(
-    '%s admite una petición sin cuerpo',
-    async (ruta, servicio) => {
+  it('admite una petición sin cuerpo', async () => {
+    for (const [ruta, servicio] of [
+      [`${BASE}/iniciar`, 'iniciarTemporizador'],
+      [`${BASE}/pausar`, 'pausarTemporizador'],
+    ]) {
+      reiniciar();
+
       req.body = undefined;
 
       await ejecutar('patch', ruta);
@@ -233,20 +249,24 @@ describe('cuerpo de iniciar y pausar', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(simulados[servicio]).toHaveBeenCalledOnce();
     }
-  );
+  });
 
-  it.each([
-    null,
-    [],
-    'texto',
-    { minutos: 2 },
-  ])('rechaza campos o cuerpos no válidos: %j', async body => {
-    req.body = body;
+  it('rechaza campos o cuerpos no válidos', async () => {
+    for (const body of [
+      null,
+      [],
+      'texto',
+      { minutos: 2 },
+    ]) {
+      reiniciar();
 
-    await ejecutar('patch', `${BASE}/iniciar`);
+      req.body = body;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.iniciarTemporizador).not.toHaveBeenCalled();
+      await ejecutar('patch', `${BASE}/iniciar`);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.iniciarTemporizador).not.toHaveBeenCalled();
+    }
   });
 
   it('pausar también rechaza campos adicionales', async () => {
@@ -260,23 +280,41 @@ describe('cuerpo de iniciar y pausar', () => {
 });
 
 describe('cuerpo de ampliar', () => {
-  it.each([
-    undefined,
-    null,
-    [],
-    {},
-    { minutos: 0 },
-    { minutos: -1 },
-    { minutos: 1.5 },
-    { minutos: 1441 },
-    { minutos: '2' },
-    { minutos: 2, estado: 'en_marcha' },
-  ])('rechaza una ampliación no válida: %j', async body => {
-    req.body = body;
+  it('rechaza una ampliación no válida (parte 1 de 2)', async () => {
+    for (const body of [
+      undefined,
+      null,
+      [],
+      {},
+      { minutos: 0 },
+    ]) {
+      reiniciar();
 
-    await ejecutar('patch', `${BASE}/ampliar`);
+      req.body = body;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.ampliarTemporizador).not.toHaveBeenCalled();
+      await ejecutar('patch', `${BASE}/ampliar`);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.ampliarTemporizador).not.toHaveBeenCalled();
+    }
+  });
+
+  it('rechaza una ampliación no válida (parte 2 de 2)', async () => {
+    for (const body of [
+      { minutos: -1 },
+      { minutos: 1.5 },
+      { minutos: 1441 },
+      { minutos: '2' },
+      { minutos: 2, estado: 'en_marcha' },
+    ]) {
+      reiniciar();
+
+      req.body = body;
+
+      await ejecutar('patch', `${BASE}/ampliar`);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.ampliarTemporizador).not.toHaveBeenCalled();
+    }
   });
 });

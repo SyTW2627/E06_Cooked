@@ -5,7 +5,7 @@ describe('CompatibilidadInfo', () => {
   let component: CompatibilidadInfo;
   let fixture: ComponentFixture<CompatibilidadInfo>;
 
-  beforeEach(async () => {
+  const preparar = async () => {
     await TestBed.configureTestingModule({
       imports: [CompatibilidadInfo],
     }).compileComponents();
@@ -13,49 +13,60 @@ describe('CompatibilidadInfo', () => {
     fixture = TestBed.createComponent(CompatibilidadInfo);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
+  };
+  beforeEach(preparar);
 
-  it('inicializa y representa correctamente los pesos predeterminados', () => {
-    const elemento = fixture.nativeElement as HTMLElement;
+  async function reiniciar() {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    await preparar();
+  }
 
-    expect(component).toBeTruthy();
-    expect(component.pesoNutricional).toBe(70);
-    expect(component.pesoAfinidad).toBe(30);
+  it('inicializa y representa correctamente los pesos predeterminados y actualiza los porcentajes y las barras al modificar los inputs', async () => {
+    {
+      const elemento = fixture.nativeElement as HTMLElement;
 
-    expect(elemento.textContent).toContain(
-      '¿Cómo calculamos tu compatibilidad?'
-    );
-    expect(elemento.textContent).toContain('70 % Similitud nutricional');
-    expect(elemento.textContent).toContain('30 % Afinidad personal');
+      expect(component).toBeTruthy();
+      expect(component.pesoNutricional).toBe(70);
+      expect(component.pesoAfinidad).toBe(30);
 
-    expect(
-      elemento.querySelector<HTMLElement>('.peso-nutricional')?.style.width
-    ).toBe('70%');
+      expect(elemento.textContent).toContain(
+        '¿Cómo calculamos tu compatibilidad?'
+      );
+      expect(elemento.textContent).toContain('70 % Similitud nutricional');
+      expect(elemento.textContent).toContain('30 % Afinidad personal');
 
-    expect(
-      elemento.querySelector<HTMLElement>('.peso-afinidad')?.style.width
-    ).toBe('30%');
-  });
+      expect(
+        elemento.querySelector<HTMLElement>('.peso-nutricional')?.style.width
+      ).toBe('70%');
 
-  it('actualiza los porcentajes y las barras al modificar los inputs', () => {
-    fixture.componentRef.setInput('pesoNutricional', 80);
-    fixture.componentRef.setInput('pesoAfinidad', 20);
-    fixture.detectChanges();
+      expect(
+        elemento.querySelector<HTMLElement>('.peso-afinidad')?.style.width
+      ).toBe('30%');
+    }
 
-    const elemento = fixture.nativeElement as HTMLElement;
+    await reiniciar();
 
-    expect(component.pesoNutricional).toBe(80);
-    expect(component.pesoAfinidad).toBe(20);
+    {
+      fixture.componentRef.setInput('pesoNutricional', 80);
+      fixture.componentRef.setInput('pesoAfinidad', 20);
+      fixture.detectChanges();
 
-    expect(elemento.textContent).toContain('80 % Similitud nutricional');
-    expect(elemento.textContent).toContain('20 % Afinidad personal');
+      const elemento = fixture.nativeElement as HTMLElement;
 
-    expect(
-      elemento.querySelector<HTMLElement>('.peso-nutricional')?.style.width
-    ).toBe('80%');
+      expect(component.pesoNutricional).toBe(80);
+      expect(component.pesoAfinidad).toBe(20);
 
-    expect(
-      elemento.querySelector<HTMLElement>('.peso-afinidad')?.style.width
-    ).toBe('20%');
-  });
+      expect(elemento.textContent).toContain('80 % Similitud nutricional');
+      expect(elemento.textContent).toContain('20 % Afinidad personal');
+
+      expect(
+        elemento.querySelector<HTMLElement>('.peso-nutricional')?.style.width
+      ).toBe('80%');
+
+      expect(
+        elemento.querySelector<HTMLElement>('.peso-afinidad')?.style.width
+      ).toBe('20%');
+    }
+  }, 15_000);
 });

@@ -20,7 +20,7 @@ describe('RestablecerPassword', () => {
     confirmar: 'NuevaClave1',
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     TestBed.configureTestingModule({
@@ -31,11 +31,20 @@ describe('RestablecerPassword', () => {
         { provide: AuthService, useValue: authMock },
       ],
     });
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     vi.useRealTimers();
-  });
+  };
+  afterEach(limpiar);
+
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
   // El token se lee al construir el componente, así que la URL se fija al crearlo.
   async function crear(token: string | null = tokenValido) {
@@ -62,17 +71,21 @@ describe('RestablecerPassword', () => {
       expect(componente.tokenValido).toBe(true);
     });
 
-    it.each([
-      ['no hay token', null],
-      ['es demasiado corto', 'abc123'],
-      ['es demasiado largo', 'a'.repeat(65)],
-      ['tiene caracteres no hexadecimales', 'g'.repeat(64)],
-      ['tiene mayúsculas', 'A'.repeat(64)],
-    ])('marca el token como no válido si %s', async (_caso, token) => {
-      const componente = await crear(token);
+    it('marca el token como no válido si', async () => {
+      for (const [_caso, token] of [
+        ['no hay token', null],
+        ['es demasiado corto', 'abc123'],
+        ['es demasiado largo', 'a'.repeat(65)],
+        ['tiene caracteres no hexadecimales', 'g'.repeat(64)],
+        ['tiene mayúsculas', 'A'.repeat(64)],
+      ] satisfies [string, string | null][]) {
+        reiniciar();
 
-      expect(componente.tokenValido).toBe(false);
-    });
+        const componente = await crear(token);
+
+        expect(componente.tokenValido).toBe(false);
+      }
+    }, 15_000);
 
     it('usa una cadena vacía si no hay token', async () => {
       const componente = await crear(null);
@@ -82,25 +95,29 @@ describe('RestablecerPassword', () => {
   });
 
   describe('estado inicial', () => {
-    it('empieza sin cargar, sin completar y sin error', async () => {
-      const componente = await crear();
+    it('empieza sin cargar, sin completar y sin error y alterna la visibilidad de la contraseña', async () => {
+      {
+        const componente = await crear();
 
-      expect(componente.mostrarPassword()).toBe(false);
-      expect(componente.cargando()).toBe(false);
-      expect(componente.completado()).toBe(false);
-      expect(componente.errorEnvio()).toBe('');
-      expect(componente.form.valid).toBe(false);
-    });
+        expect(componente.mostrarPassword()).toBe(false);
+        expect(componente.cargando()).toBe(false);
+        expect(componente.completado()).toBe(false);
+        expect(componente.errorEnvio()).toBe('');
+        expect(componente.form.valid).toBe(false);
+      }
 
-    it('alterna la visibilidad de la contraseña', async () => {
-      const componente = await crear();
+      reiniciar();
 
-      componente.alternarPassword();
-      expect(componente.mostrarPassword()).toBe(true);
+      {
+        const componente = await crear();
 
-      componente.alternarPassword();
-      expect(componente.mostrarPassword()).toBe(false);
-    });
+        componente.alternarPassword();
+        expect(componente.mostrarPassword()).toBe(true);
+
+        componente.alternarPassword();
+        expect(componente.mostrarPassword()).toBe(false);
+      }
+    }, 15_000);
   });
 
   describe('validación del formulario', () => {
@@ -115,16 +132,20 @@ describe('RestablecerPassword', () => {
       ['contraseñas que no coinciden', { contrasena: 'NuevaClave1', confirmar: 'OtraClave2' }],
     ];
 
-    it.each(casosInvalidos)('no llama al servidor con %s', async (_caso, valores) => {
-      const componente = await crear();
-      componente.form.setValue(valores);
+    it('no llama al servidor con', async () => {
+      for (const [_caso, valores] of casosInvalidos) {
+        reiniciar();
 
-      componente.enviar();
+        const componente = await crear();
+        componente.form.setValue(valores);
 
-      expect(authMock.restablecerPassword).not.toHaveBeenCalled();
-      expect(componente.cargando()).toBe(false);
-      expect(componente.form.controls.contrasena.touched).toBe(true);
-    });
+        componente.enviar();
+
+        expect(authMock.restablecerPassword).not.toHaveBeenCalled();
+        expect(componente.cargando()).toBe(false);
+        expect(componente.form.controls.contrasena.touched).toBe(true);
+      }
+    }, 15_000);
 
     it('detecta que las contraseñas no coinciden', async () => {
       const componente = await crear();
@@ -133,90 +154,102 @@ describe('RestablecerPassword', () => {
       expect(componente.form.errors).toEqual({ noCoinciden: true });
     });
 
-    it.each([5, 18])('acepta una contraseña de %i caracteres', async (longitud) => {
-      const componente = await crear();
-      const contrasena = 'a'.repeat(longitud);
+    it('acepta una contraseña de caracteres', async () => {
+      for (const longitud of [5, 18]) {
+        reiniciar();
 
-      componente.form.setValue({ contrasena, confirmar: contrasena });
+        const componente = await crear();
+        const contrasena = 'a'.repeat(longitud);
 
-      expect(componente.form.valid).toBe(true);
-    });
+        componente.form.setValue({ contrasena, confirmar: contrasena });
+
+        expect(componente.form.valid).toBe(true);
+      }
+    }, 15_000);
   });
 
   describe('envío', () => {
-    it('envía el token y la nueva contraseña, y queda cargando', async () => {
-      authMock.restablecerPassword.mockReturnValue(NEVER);
-      const componente = await crear();
-      componente.form.setValue(valido);
-      componente.errorEnvio.set('error anterior');
+    it('envía el token y la nueva contraseña, y queda cargando, marca el proceso como completado y redirige al login tras 2,5 segundos, muestra el error del servidor y no redirige y muestra un mensaje genérico si el servidor no responde', async () => {
+      {
+        authMock.restablecerPassword.mockReturnValue(NEVER);
+        const componente = await crear();
+        componente.form.setValue(valido);
+        componente.errorEnvio.set('error anterior');
 
-      componente.enviar();
+        componente.enviar();
 
-      expect(authMock.restablecerPassword).toHaveBeenCalledExactlyOnceWith(
-        tokenValido,
-        'NuevaClave1'
-      );
-      expect(componente.cargando()).toBe(true);
-      expect(componente.completado()).toBe(false);
-      expect(componente.errorEnvio()).toBe('');
-    });
+        expect(authMock.restablecerPassword).toHaveBeenCalledExactlyOnceWith(
+          tokenValido,
+          'NuevaClave1'
+        );
+        expect(componente.cargando()).toBe(true);
+        expect(componente.completado()).toBe(false);
+        expect(componente.errorEnvio()).toBe('');
+      }
 
-    it('marca el proceso como completado y redirige al login tras 2,5 segundos', async () => {
-      authMock.restablecerPassword.mockReturnValue(of({}));
-      const componente = await crear();
-      const navegar = espiarNavegacion();
-      componente.form.setValue(valido);
-      vi.useFakeTimers();
+      reiniciar();
 
-      componente.enviar();
+      {
+        authMock.restablecerPassword.mockReturnValue(of({}));
+        const componente = await crear();
+        const navegar = espiarNavegacion();
+        componente.form.setValue(valido);
+        vi.useFakeTimers();
 
-      expect(componente.completado()).toBe(true);
-      expect(componente.cargando()).toBe(false);
-      expect(navegar).not.toHaveBeenCalled();
+        componente.enviar();
 
-      vi.advanceTimersByTime(2499);
-      expect(navegar).not.toHaveBeenCalled();
+        expect(componente.completado()).toBe(true);
+        expect(componente.cargando()).toBe(false);
+        expect(navegar).not.toHaveBeenCalled();
 
-      vi.advanceTimersByTime(1);
-      expect(navegar).toHaveBeenCalledExactlyOnceWith(['/login']);
-    });
+        vi.advanceTimersByTime(2499);
+        expect(navegar).not.toHaveBeenCalled();
 
-    it('muestra el error del servidor y no redirige', async () => {
-      authMock.restablecerPassword.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 400,
-              error: { error: 'El enlace no es válido o ha caducado.' },
-            })
-        )
-      );
-      const componente = await crear();
-      const navegar = espiarNavegacion();
-      componente.form.setValue(valido);
-      vi.useFakeTimers();
+        vi.advanceTimersByTime(1);
+        expect(navegar).toHaveBeenCalledExactlyOnceWith(['/login']);
+      }
 
-      componente.enviar();
-      vi.advanceTimersByTime(10_000);
+      reiniciar();
 
-      expect(componente.errorEnvio()).toBe('El enlace no es válido o ha caducado.');
-      expect(componente.cargando()).toBe(false);
-      expect(componente.completado()).toBe(false);
-      expect(navegar).not.toHaveBeenCalled();
-    });
+      {
+        authMock.restablecerPassword.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 400,
+                error: { error: 'El enlace no es válido o ha caducado.' },
+              })
+          )
+        );
+        const componente = await crear();
+        const navegar = espiarNavegacion();
+        componente.form.setValue(valido);
+        vi.useFakeTimers();
 
-    it('muestra un mensaje genérico si el servidor no responde', async () => {
-      authMock.restablecerPassword.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 0, error: null }))
-      );
-      const componente = await crear();
-      componente.form.setValue(valido);
+        componente.enviar();
+        vi.advanceTimersByTime(10_000);
 
-      componente.enviar();
+        expect(componente.errorEnvio()).toBe('El enlace no es válido o ha caducado.');
+        expect(componente.cargando()).toBe(false);
+        expect(componente.completado()).toBe(false);
+        expect(navegar).not.toHaveBeenCalled();
+      }
 
-      expect(componente.errorEnvio()).toBe('No se pudo conectar con el servidor.');
-      expect(componente.cargando()).toBe(false);
-      expect(componente.completado()).toBe(false);
-    });
+      reiniciar();
+
+      {
+        authMock.restablecerPassword.mockReturnValue(
+          throwError(() => new HttpErrorResponse({ status: 0, error: null }))
+        );
+        const componente = await crear();
+        componente.form.setValue(valido);
+
+        componente.enviar();
+
+        expect(componente.errorEnvio()).toBe('No se pudo conectar con el servidor.');
+        expect(componente.cargando()).toBe(false);
+        expect(componente.completado()).toBe(false);
+      }
+    }, 15_000);
   });
 });

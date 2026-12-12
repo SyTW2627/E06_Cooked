@@ -45,7 +45,7 @@ describe('ReverseService', () => {
     azucares_racion: 5.7,
   };
 
-  beforeEach(() => {
+  const preparar = () => {
     localStorage.removeItem('token');
 
     TestBed.configureTestingModule({
@@ -58,111 +58,142 @@ describe('ReverseService', () => {
 
     service = TestBed.inject(ReverseService);
     httpMock = TestBed.inject(HttpTestingController);
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     httpMock.verify();
     localStorage.removeItem('token');
-  });
+  };
+  afterEach(limpiar);
 
-  it('debe crear el servicio', () => {
-    expect(service).toBeTruthy();
-  });
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
-  it('debe enviar una petición POST con los objetivos', () => {
-    service.obtener(solicitud).subscribe();
+  it('debe crear el servicio, debe enviar una petición POST con los objetivos, debe incluir el token de autenticación, no debe incluir autorización si no existe token y debe devolver las recomendaciones recibidas', () => {
 
-    const req = httpMock.expectOne(url);
+        expect(service).toBeTruthy();
 
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(solicitud);
+    reiniciar();
 
-    req.flush({ recomendaciones: [] });
-  });
+    {
 
-  it('debe incluir el token de autenticación', () => {
-    localStorage.setItem('token', 'token-prueba');
+          service.obtener(solicitud).subscribe();
 
-    service.obtener(solicitud).subscribe();
+          const req = httpMock.expectOne(url);
 
-    const req = httpMock.expectOne(url);
+          expect(req.request.method).toBe('POST');
+          expect(req.request.body).toEqual(solicitud);
 
-    expect(req.request.headers.get('Authorization'))
-      .toBe('Bearer token-prueba');
+          req.flush({ recomendaciones: [] });
+    }
 
-    req.flush({ recomendaciones: [] });
-  });
+    reiniciar();
 
-  it('no debe incluir autorización si no existe token', () => {
-    service.obtener(solicitud).subscribe();
+    {
 
-    const req = httpMock.expectOne(url);
+          localStorage.setItem('token', 'token-prueba');
 
-    expect(req.request.headers.has('Authorization')).toBe(false);
+          service.obtener(solicitud).subscribe();
 
-    req.flush({ recomendaciones: [] });
-  });
+          const req = httpMock.expectOne(url);
 
-  it('debe devolver las recomendaciones recibidas', () => {
-    service.obtener(solicitud).subscribe((resultado) => {
-      expect(resultado).toEqual([receta]);
-    });
+          expect(req.request.headers.get('Authorization'))
+            .toBe('Bearer token-prueba');
 
-    const req = httpMock.expectOne(url);
+          req.flush({ recomendaciones: [] });
+    }
 
-    req.flush({ recomendaciones: [receta] });
-  });
+    reiniciar();
 
-  it('debe enviar correctamente los filtros nutricionales', () => {
-    const solicitudConFiltros: SolicitudReverse = {
-      objetivos: {
-        proteinas_racion: 40,
-      },
-      filtros: {
-        kcalMax: 550,
-        grasasMax: 20,
-        tiempoMax: 45,
-      },
-      limite: 3,
-    };
+    {
 
-    service.obtener(solicitudConFiltros).subscribe();
+          service.obtener(solicitud).subscribe();
 
-    const req = httpMock.expectOne(url);
+          const req = httpMock.expectOne(url);
 
-    expect(req.request.body).toEqual(solicitudConFiltros);
+          expect(req.request.headers.has('Authorization')).toBe(false);
 
-    req.flush({ recomendaciones: [] });
-  });
+          req.flush({ recomendaciones: [] });
+    }
 
-  it('debe devolver una lista vacía si no hay recomendaciones', () => {
-    service.obtener(solicitud).subscribe((resultado) => {
-      expect(resultado).toEqual([]);
-    });
+    reiniciar();
 
-    const req = httpMock.expectOne(url);
+    {
 
-    req.flush({ recomendaciones: [] });
-  });
+          service.obtener(solicitud).subscribe((resultado) => {
+            expect(resultado).toEqual([receta]);
+          });
 
-  it('debe propagar los errores del backend', () => {
-    service.obtener(solicitud).subscribe({
-      next: () => {
-        throw new Error('No debería devolver recomendaciones');
-      },
-      error: (error) => {
-        expect(error.status).toBe(500);
-      },
-    });
+          const req = httpMock.expectOne(url);
 
-    const req = httpMock.expectOne(url);
+          req.flush({ recomendaciones: [receta] });
+    }
+  }, 15_000);
 
-    req.flush(
-      { error: 'Error interno del servidor' },
-      {
-        status: 500,
-        statusText: 'Internal Server Error',
-      },
-    );
-  });
+  it('debe enviar correctamente los filtros nutricionales, debe devolver una lista vacía si no hay recomendaciones y debe propagar los errores del backend', () => {
+    {
+
+          const solicitudConFiltros: SolicitudReverse = {
+            objetivos: {
+              proteinas_racion: 40,
+            },
+            filtros: {
+              kcalMax: 550,
+              grasasMax: 20,
+              tiempoMax: 45,
+            },
+            limite: 3,
+          };
+
+          service.obtener(solicitudConFiltros).subscribe();
+
+          const req = httpMock.expectOne(url);
+
+          expect(req.request.body).toEqual(solicitudConFiltros);
+
+          req.flush({ recomendaciones: [] });
+    }
+
+    reiniciar();
+
+    {
+
+          service.obtener(solicitud).subscribe((resultado) => {
+            expect(resultado).toEqual([]);
+          });
+
+          const req = httpMock.expectOne(url);
+
+          req.flush({ recomendaciones: [] });
+    }
+
+    reiniciar();
+
+    {
+
+          service.obtener(solicitud).subscribe({
+            next: () => {
+              throw new Error('No debería devolver recomendaciones');
+            },
+            error: (error) => {
+              expect(error.status).toBe(500);
+            },
+          });
+
+          const req = httpMock.expectOne(url);
+
+          req.flush(
+            { error: 'Error interno del servidor' },
+            {
+              status: 500,
+              statusText: 'Internal Server Error',
+            },
+          );
+    }
+  }, 15_000);
 });

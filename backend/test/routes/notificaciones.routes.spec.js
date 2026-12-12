@@ -39,7 +39,7 @@ const req = { usuario: { id: 7 } };
 
 const ejecutar = (clave) => simulados.rutas.get(clave)(req, res, next);
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
   next = vi.fn();
   res = {
@@ -47,7 +47,13 @@ beforeEach(() => {
     json: vi.fn().mockReturnThis(),
     send: vi.fn().mockReturnThis(),
   };
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 it('todas las rutas exigen sesión', () => {
   expect(simulados.middlewares).toEqual([simulados.requerirAutenticacion]);
@@ -89,17 +95,21 @@ describe('POST /leidas', () => {
 });
 
 describe('errores de la base de datos', () => {
-  it.each([
-    ['get /', 'listarNotificaciones'],
-    ['get /no-leidas', 'contarNoLeidas'],
-    ['post /leidas', 'marcarLeidas'],
-  ])('%s pasa el error al manejador general', async (clave, funcion) => {
-    const error = new Error('BD caída');
-    simulados[funcion].mockRejectedValue(error);
+  it('pasa el error al manejador general', async () => {
+    for (const [clave, funcion] of [
+      ['get /', 'listarNotificaciones'],
+      ['get /no-leidas', 'contarNoLeidas'],
+      ['post /leidas', 'marcarLeidas'],
+    ]) {
+      reiniciar();
 
-    await ejecutar(clave);
+      const error = new Error('BD caída');
+      simulados[funcion].mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledWith(error);
-    expect(res.json).not.toHaveBeenCalled();
+      await ejecutar(clave);
+
+      expect(next).toHaveBeenCalledWith(error);
+      expect(res.json).not.toHaveBeenCalled();
+    }
   });
 });

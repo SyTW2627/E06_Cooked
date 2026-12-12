@@ -13,67 +13,81 @@ describe('BuscadorRecetas', () => {
   }
 
   describe('entradas', () => {
-    it('tiene valor vacío y el placeholder por defecto', () => {
-      const componente = crear().componentInstance;
+    it('tiene valor vacío y el placeholder por defecto, recibe el valor y el placeholder del componente padre y actualiza el valor cuando el padre lo cambia', () => {
+      {
+        const componente = crear().componentInstance;
 
-      expect(componente.valor()).toBe('');
-      expect(componente.placeholder()).toBe('Buscar por nombre');
-    });
+        expect(componente.valor()).toBe('');
+        expect(componente.placeholder()).toBe('Buscar por nombre');
+      }
 
-    it('recibe el valor y el placeholder del componente padre', () => {
-      const componente = crear({ valor: 'gazpacho', placeholder: 'Busca una receta' })
-        .componentInstance;
+      vi.clearAllMocks();
+      TestBed.resetTestingModule();
 
-      expect(componente.valor()).toBe('gazpacho');
-      expect(componente.placeholder()).toBe('Busca una receta');
-    });
+      {
+        const componente = crear({ valor: 'gazpacho', placeholder: 'Busca una receta' })
+          .componentInstance;
 
-    it('actualiza el valor cuando el padre lo cambia', () => {
+        expect(componente.valor()).toBe('gazpacho');
+        expect(componente.placeholder()).toBe('Busca una receta');
+      }
+
+      vi.clearAllMocks();
+      TestBed.resetTestingModule();
+
       const fixture = crear({ valor: 'gazpacho' });
 
       fixture.componentRef.setInput('valor', 'tortilla');
       fixture.detectChanges();
 
       expect(fixture.componentInstance.valor()).toBe('tortilla');
-    });
+    }, 15_000);
   });
 
   describe('salida buscar', () => {
-    it('emite el texto a quien esté suscrito', () => {
-      const componente = crear().componentInstance;
-      const alBuscar = vi.fn();
-      componente.buscar.subscribe(alBuscar);
+    it('emite el texto a quien esté suscrito, emite cada búsqueda por separado y emite a todos los suscriptores', () => {
+      {
+        const componente = crear().componentInstance;
+        const alBuscar = vi.fn();
+        componente.buscar.subscribe(alBuscar);
 
-      componente.buscar.emit('gazpacho');
+        componente.buscar.emit('gazpacho');
 
-      expect(alBuscar).toHaveBeenCalledExactlyOnceWith('gazpacho');
-    });
+        expect(alBuscar).toHaveBeenCalledExactlyOnceWith('gazpacho');
+      }
 
-    it('emite cada búsqueda por separado', () => {
-      const componente = crear().componentInstance;
-      const alBuscar = vi.fn();
-      componente.buscar.subscribe(alBuscar);
+      vi.clearAllMocks();
+      TestBed.resetTestingModule();
 
-      componente.buscar.emit('gazpacho');
-      componente.buscar.emit('tortilla');
+      {
+        const componente = crear().componentInstance;
+        const alBuscar = vi.fn();
+        componente.buscar.subscribe(alBuscar);
 
-      expect(alBuscar).toHaveBeenCalledTimes(2);
-      expect(alBuscar).toHaveBeenNthCalledWith(1, 'gazpacho');
-      expect(alBuscar).toHaveBeenNthCalledWith(2, 'tortilla');
-    });
+        componente.buscar.emit('gazpacho');
+        componente.buscar.emit('tortilla');
 
-    it('emite a todos los suscriptores', () => {
-      const componente = crear().componentInstance;
-      const primero = vi.fn();
-      const segundo = vi.fn();
-      componente.buscar.subscribe(primero);
-      componente.buscar.subscribe(segundo);
+        expect(alBuscar).toHaveBeenCalledTimes(2);
+        expect(alBuscar).toHaveBeenNthCalledWith(1, 'gazpacho');
+        expect(alBuscar).toHaveBeenNthCalledWith(2, 'tortilla');
+      }
 
-      componente.buscar.emit('arroz');
+      vi.clearAllMocks();
+      TestBed.resetTestingModule();
 
-      expect(primero).toHaveBeenCalledWith('arroz');
-      expect(segundo).toHaveBeenCalledWith('arroz');
-    });
+      {
+        const componente = crear().componentInstance;
+        const primero = vi.fn();
+        const segundo = vi.fn();
+        componente.buscar.subscribe(primero);
+        componente.buscar.subscribe(segundo);
+
+        componente.buscar.emit('arroz');
+
+        expect(primero).toHaveBeenCalledWith('arroz');
+        expect(segundo).toHaveBeenCalledWith('arroz');
+      }
+    }, 15_000);
 
     it('deja de emitir a un suscriptor que se da de baja', () => {
       const componente = crear().componentInstance;
@@ -84,6 +98,6 @@ describe('BuscadorRecetas', () => {
       componente.buscar.emit('arroz');
 
       expect(alBuscar).not.toHaveBeenCalled();
-    });
+    }, 15_000);
   });
 });

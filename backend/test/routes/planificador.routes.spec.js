@@ -58,7 +58,7 @@ let req;
 let res;
 let next;
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
 
   simulados.validarFechaInicio.mockReturnValue(true);
@@ -76,14 +76,20 @@ beforeEach(() => {
   };
 
   next = vi.fn();
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 const llamar = (ruta) => simulados.rutas.get(ruta)(req, res, next);
 
 describe('GET /propuestas', () => {
   const ejecutar = () => llamar('get /propuestas');
 
-  it('usa los valores por defecto', async () => {
+  it('usa los valores por defecto, convierte los parámetros recibidos, acepta los valores máximos permitidos y rechaza parámetros no permitidos', async () => {
     simulados.obtenerPropuestas.mockResolvedValue([{ id: 1 }]);
 
     await ejecutar();
@@ -97,9 +103,9 @@ describe('GET /propuestas', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ propuestas: [{ id: 1 }] });
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('convierte los parámetros recibidos', async () => {
+    reiniciar();
+
     simulados.obtenerPropuestas.mockResolvedValue([]);
     req.query = {
       limite: '5',
@@ -116,9 +122,9 @@ describe('GET /propuestas', () => {
       priorizarDespensa: false,
       personas: 4,
     });
-  });
 
-  it('acepta los valores máximos permitidos', async () => {
+    reiniciar();
+
     simulados.obtenerPropuestas.mockResolvedValue([]);
     req.query = {
       limite: '14',
@@ -129,9 +135,9 @@ describe('GET /propuestas', () => {
     await ejecutar();
 
     expect(res.status).toHaveBeenCalledWith(200);
-  });
 
-  it('rechaza parámetros no permitidos', async () => {
+    reiniciar();
+
     req.query = { otro: '1' };
 
     await ejecutar();
@@ -143,9 +149,10 @@ describe('GET /propuestas', () => {
     expect(simulados.obtenerPropuestas).not.toHaveBeenCalled();
   });
 
-  it.each(['abc', '0', '-1', '1.5', '15', '99999999999999999999'])(
-    'rechaza el límite %s',
-    async (limite) => {
+  it('rechaza el límite', async () => {
+    for (const limite of ['abc', '0', '-1', '1.5', '15', '99999999999999999999']) {
+      reiniciar();
+
       req.query = { limite };
 
       await ejecutar();
@@ -156,7 +163,7 @@ describe('GET /propuestas', () => {
       });
       expect(simulados.obtenerPropuestas).not.toHaveBeenCalled();
     }
-  );
+  });
 
   it('rechaza un límite repetido en la URL', async () => {
     req.query = { limite: ['1', '2'] };
@@ -167,40 +174,48 @@ describe('GET /propuestas', () => {
     expect(simulados.obtenerPropuestas).not.toHaveBeenCalled();
   });
 
-  it.each(['abc', '0', '21', '1.5'])('rechaza las personas %s', async (personas) => {
-    req.query = { personas };
+  it('rechaza las personas', async () => {
+    for (const personas of ['abc', '0', '21', '1.5']) {
+      reiniciar();
 
-    await ejecutar();
+      req.query = { personas };
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Las personas deben ser un entero entre 1 y 20.',
-    });
-    expect(simulados.obtenerPropuestas).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Las personas deben ser un entero entre 1 y 20.',
+      });
+      expect(simulados.obtenerPropuestas).not.toHaveBeenCalled();
+    }
   });
 
-  it.each(['a,b', '1,,2', '0,1', ''])('rechaza excluir "%s"', async (excluir) => {
-    req.query = { excluir };
+  it('rechaza excluir ""', async () => {
+    for (const excluir of ['a,b', '1,,2', '0,1', '']) {
+      reiniciar();
 
-    await ejecutar();
+      req.query = { excluir };
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'excluir debe ser una lista de ids separados por comas.',
-    });
-    expect(simulados.obtenerPropuestas).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'excluir debe ser una lista de ids separados por comas.',
+      });
+      expect(simulados.obtenerPropuestas).not.toHaveBeenCalled();
+    }
   });
 
-  it('rechaza más de 14 ids en excluir', async () => {
+  it('rechaza más de 14 ids en excluir, rechaza priorizar_despensa si no es true o false y envía los errores inesperados al gestor de errores', async () => {
     req.query = { excluir: Array.from({ length: 15 }, (_, i) => i + 1).join(',') };
 
     await ejecutar();
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(simulados.obtenerPropuestas).not.toHaveBeenCalled();
-  });
 
-  it('rechaza priorizar_despensa si no es true o false', async () => {
+    reiniciar();
+
     req.query = { priorizar_despensa: 'si' };
 
     await ejecutar();
@@ -210,24 +225,26 @@ describe('GET /propuestas', () => {
       error: 'priorizar_despensa debe ser true o false.',
     });
     expect(simulados.obtenerPropuestas).not.toHaveBeenCalled();
-  });
 
-  it('envía los errores inesperados al gestor de errores', async () => {
-    const error = new Error('Fallo de base de datos');
-    simulados.obtenerPropuestas.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar();
+    {
+      const error = new Error('Fallo de base de datos');
+      simulados.obtenerPropuestas.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-    expect(res.json).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(res.json).not.toHaveBeenCalled();
+    }
   });
 });
 
 describe('GET /:fechaInicio', () => {
   const ejecutar = () => llamar('get /:fechaInicio');
 
-  it('devuelve el menú de la semana del usuario autenticado', async () => {
+  it('devuelve el menú de la semana del usuario autenticado, rechaza una fecha que no es un lunes válido y envía los errores inesperados al gestor de errores', async () => {
     const menu = { fecha_inicio: FECHA, num_personas: 2, platos: [] };
     simulados.obtenerMenuSemana.mockResolvedValue(menu);
 
@@ -237,9 +254,9 @@ describe('GET /:fechaInicio', () => {
     expect(simulados.obtenerMenuSemana).toHaveBeenCalledExactlyOnceWith(USUARIO, FECHA);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ menu });
-  });
 
-  it('rechaza una fecha que no es un lunes válido', async () => {
+    reiniciar();
+
     simulados.validarFechaInicio.mockReturnValue(false);
 
     await ejecutar();
@@ -247,16 +264,18 @@ describe('GET /:fechaInicio', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({ error: ERROR_FECHA });
     expect(simulados.obtenerMenuSemana).not.toHaveBeenCalled();
-  });
 
-  it('envía los errores inesperados al gestor de errores', async () => {
-    const error = new Error('Fallo de base de datos');
-    simulados.obtenerMenuSemana.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar();
+    {
+      const error = new Error('Fallo de base de datos');
+      simulados.obtenerMenuSemana.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -268,11 +287,18 @@ describe('PUT /:fechaInicio', () => {
     { dia: 1, franja: 'cena', receta_id: 6 },
   ];
 
-  beforeEach(() => {
+  const prepararPrueba = () => {
     req.body = { num_personas: 2, platos: platosValidos };
-  });
+  };
+  beforeEach(prepararPrueba);
 
-  it('guarda el menú y lo devuelve', async () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+    prepararPrueba();
+  }
+
+  it('guarda el menú y lo devuelve, permite guardar un menú sin platos, permite la misma receta en huecos distintos y rechaza una fecha que no es un lunes válido', async () => {
     const menu = { fecha_inicio: FECHA, num_personas: 2, platos: [] };
     simulados.guardarMenuSemana.mockResolvedValue(menu);
 
@@ -286,18 +312,18 @@ describe('PUT /:fechaInicio', () => {
     );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ menu });
-  });
 
-  it('permite guardar un menú sin platos', async () => {
+    reiniciar();
+
     simulados.guardarMenuSemana.mockResolvedValue({ platos: [] });
     req.body = { num_personas: 1, platos: [] };
 
     await ejecutar();
 
     expect(res.status).toHaveBeenCalledWith(200);
-  });
 
-  it('permite la misma receta en huecos distintos', async () => {
+    reiniciar();
+
     simulados.guardarMenuSemana.mockResolvedValue({ platos: [] });
     req.body.platos = [
       { dia: 1, franja: 'comida', receta_id: 5 },
@@ -307,9 +333,9 @@ describe('PUT /:fechaInicio', () => {
     await ejecutar();
 
     expect(res.status).toHaveBeenCalledWith(200);
-  });
 
-  it('rechaza una fecha que no es un lunes válido', async () => {
+    reiniciar();
+
     simulados.validarFechaInicio.mockReturnValue(false);
 
     await ejecutar();
@@ -319,9 +345,10 @@ describe('PUT /:fechaInicio', () => {
     expect(simulados.guardarMenuSemana).not.toHaveBeenCalled();
   });
 
-  it.each([0, -1, 1.5, '2', null, undefined])(
-    'rechaza num_personas = %s',
-    async (numPersonas) => {
+  it('rechaza num_personas =', async () => {
+    for (const numPersonas of [0, -1, 1.5, '2', null, undefined]) {
+      reiniciar();
+
       req.body.num_personas = numPersonas;
 
       await ejecutar();
@@ -332,7 +359,7 @@ describe('PUT /:fechaInicio', () => {
       });
       expect(simulados.guardarMenuSemana).not.toHaveBeenCalled();
     }
-  );
+  });
 
   it('rechaza platos que no son un array', async () => {
     req.body.platos = 'comida';
@@ -346,28 +373,32 @@ describe('PUT /:fechaInicio', () => {
     expect(simulados.guardarMenuSemana).not.toHaveBeenCalled();
   });
 
-  it.each([
-    { dia: 0, franja: 'comida', receta_id: 1 },
-    { dia: 8, franja: 'comida', receta_id: 1 },
-    { dia: 1.5, franja: 'comida', receta_id: 1 },
-    { dia: '1', franja: 'comida', receta_id: 1 },
-    { dia: 1, franja: 'desayuno', receta_id: 1 },
-    { dia: 1, franja: 'comida', receta_id: 0 },
-    { dia: 1, franja: 'comida', receta_id: '1' },
-    { dia: 1, franja: 'comida' },
-  ])('rechaza el plato %j', async (plato) => {
-    req.body.platos = [plato];
+  it('rechaza el plato', async () => {
+    for (const plato of [
+      { dia: 0, franja: 'comida', receta_id: 1 },
+      { dia: 8, franja: 'comida', receta_id: 1 },
+      { dia: 1.5, franja: 'comida', receta_id: 1 },
+      { dia: '1', franja: 'comida', receta_id: 1 },
+      { dia: 1, franja: 'desayuno', receta_id: 1 },
+      { dia: 1, franja: 'comida', receta_id: 0 },
+      { dia: 1, franja: 'comida', receta_id: '1' },
+      { dia: 1, franja: 'comida' },
+    ]) {
+      reiniciar();
 
-    await ejecutar();
+      req.body.platos = [plato];
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Uno o varios platos no son válidos',
-    });
-    expect(simulados.guardarMenuSemana).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Uno o varios platos no son válidos',
+      });
+      expect(simulados.guardarMenuSemana).not.toHaveBeenCalled();
+    }
   });
 
-  it('rechaza dos recetas en el mismo día y franja', async () => {
+  it('rechaza dos recetas en el mismo día y franja y envía los errores inesperados al gestor de errores', async () => {
     req.body.platos = [
       { dia: 1, franja: 'comida', receta_id: 5 },
       { dia: 1, franja: 'comida', receta_id: 6 },
@@ -380,23 +411,25 @@ describe('PUT /:fechaInicio', () => {
       error: 'No puede haber dos recetas en el mismo día y franja',
     });
     expect(simulados.guardarMenuSemana).not.toHaveBeenCalled();
-  });
 
-  it('envía los errores inesperados al gestor de errores', async () => {
-    const error = new Error('Fallo de base de datos');
-    simulados.guardarMenuSemana.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar();
+    {
+      const error = new Error('Fallo de base de datos');
+      simulados.guardarMenuSemana.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+    }
   });
 });
 
 describe('POST /:fechaInicio/lista', () => {
   const ejecutar = () => llamar('post /:fechaInicio/lista');
 
-  it('usa la despensa por defecto', async () => {
+  it('usa la despensa por defecto, usa la despensa por defecto si la petición no tiene cuerpo, respeta usar_despensa = false y rechaza una fecha que no es un lunes válido', async () => {
     const lista = { fecha_inicio: FECHA, items: [] };
     simulados.generarListaCompra.mockResolvedValue(lista);
 
@@ -409,27 +442,27 @@ describe('POST /:fechaInicio/lista', () => {
     );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ lista });
-  });
 
-  it('usa la despensa por defecto si la petición no tiene cuerpo', async () => {
+    reiniciar();
+
     simulados.generarListaCompra.mockResolvedValue({ items: [] });
     req.body = undefined;
 
     await ejecutar();
 
     expect(simulados.generarListaCompra).toHaveBeenCalledWith(USUARIO, FECHA, true);
-  });
 
-  it('respeta usar_despensa = false', async () => {
+    reiniciar();
+
     simulados.generarListaCompra.mockResolvedValue({ items: [] });
     req.body = { usar_despensa: false };
 
     await ejecutar();
 
     expect(simulados.generarListaCompra).toHaveBeenCalledWith(USUARIO, FECHA, false);
-  });
 
-  it('rechaza una fecha que no es un lunes válido', async () => {
+    reiniciar();
+
     simulados.validarFechaInicio.mockReturnValue(false);
 
     await ejecutar();
@@ -439,19 +472,23 @@ describe('POST /:fechaInicio/lista', () => {
     expect(simulados.generarListaCompra).not.toHaveBeenCalled();
   });
 
-  it.each(['si', 'true', 1])('rechaza usar_despensa = %s', async (valor) => {
-    req.body = { usar_despensa: valor };
+  it('rechaza usar_despensa =', async () => {
+    for (const valor of ['si', 'true', 1]) {
+      reiniciar();
 
-    await ejecutar();
+      req.body = { usar_despensa: valor };
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'usar_despensa debe ser true o false.',
-    });
-    expect(simulados.generarListaCompra).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'usar_despensa debe ser true o false.',
+      });
+      expect(simulados.generarListaCompra).not.toHaveBeenCalled();
+    }
   });
 
-  it('devuelve 404 si la semana no tiene menú guardado', async () => {
+  it('devuelve 404 si la semana no tiene menú guardado y envía los errores inesperados al gestor de errores', async () => {
     simulados.generarListaCompra.mockResolvedValue(null);
 
     await ejecutar();
@@ -460,23 +497,25 @@ describe('POST /:fechaInicio/lista', () => {
     expect(res.json).toHaveBeenCalledWith({
       error: 'Guarda el menú de esta semana antes de generar la lista.',
     });
-  });
 
-  it('envía los errores inesperados al gestor de errores', async () => {
-    const error = new Error('Fallo de base de datos');
-    simulados.generarListaCompra.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar();
+    {
+      const error = new Error('Fallo de base de datos');
+      simulados.generarListaCompra.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+    }
   });
 });
 
 describe('GET /:fechaInicio/lista', () => {
   const ejecutar = () => llamar('get /:fechaInicio/lista');
 
-  it('devuelve la lista guardada', async () => {
+  it('devuelve la lista guardada, rechaza una fecha que no es un lunes válido y envía los errores inesperados al gestor de errores', async () => {
     const lista = { fecha_inicio: FECHA, items: [{ id: 1 }] };
     simulados.obtenerListaCompra.mockResolvedValue(lista);
 
@@ -485,9 +524,9 @@ describe('GET /:fechaInicio/lista', () => {
     expect(simulados.obtenerListaCompra).toHaveBeenCalledExactlyOnceWith(USUARIO, FECHA);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ lista });
-  });
 
-  it('rechaza una fecha que no es un lunes válido', async () => {
+    reiniciar();
+
     simulados.validarFechaInicio.mockReturnValue(false);
 
     await ejecutar();
@@ -495,28 +534,37 @@ describe('GET /:fechaInicio/lista', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({ error: ERROR_FECHA });
     expect(simulados.obtenerListaCompra).not.toHaveBeenCalled();
-  });
 
-  it('envía los errores inesperados al gestor de errores', async () => {
-    const error = new Error('Fallo de base de datos');
-    simulados.obtenerListaCompra.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar();
+    {
+      const error = new Error('Fallo de base de datos');
+      simulados.obtenerListaCompra.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+    }
   });
 });
 
 describe('PATCH /:fechaInicio/lista/:itemId', () => {
   const ejecutar = () => llamar('patch /:fechaInicio/lista/:itemId');
 
-  beforeEach(() => {
+  const preparar2 = () => {
     req.params = { fechaInicio: FECHA, itemId: '5' };
     req.body = { comprado: true };
-  });
+  };
+  beforeEach(preparar2);
 
-  it('marca una línea como comprada', async () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+    preparar2();
+  }
+
+  it('marca una línea como comprada, cambia la cantidad de una línea, acepta comprado y cantidad a la vez, acepta el identificador máximo y rechaza una fecha que no es un lunes válido', async () => {
     const lista = { fecha_inicio: FECHA, items: [] };
     simulados.actualizarItemLista.mockResolvedValue(lista);
 
@@ -530,9 +578,9 @@ describe('PATCH /:fechaInicio/lista/:itemId', () => {
     );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ lista });
-  });
 
-  it('cambia la cantidad de una línea', async () => {
+    reiniciar();
+
     simulados.actualizarItemLista.mockResolvedValue({ items: [] });
     req.body = { cantidad: 2.5 };
 
@@ -544,9 +592,9 @@ describe('PATCH /:fechaInicio/lista/:itemId', () => {
       5,
       { cantidad: 2.5 }
     );
-  });
 
-  it('acepta comprado y cantidad a la vez', async () => {
+    reiniciar();
+
     simulados.actualizarItemLista.mockResolvedValue({ items: [] });
     req.body = { comprado: false, cantidad: 3 };
 
@@ -558,9 +606,9 @@ describe('PATCH /:fechaInicio/lista/:itemId', () => {
       5,
       { comprado: false, cantidad: 3 }
     );
-  });
 
-  it('acepta el identificador máximo', async () => {
+    reiniciar();
+
     simulados.actualizarItemLista.mockResolvedValue({ items: [] });
     req.params.itemId = '2147483647';
 
@@ -573,9 +621,9 @@ describe('PATCH /:fechaInicio/lista/:itemId', () => {
       2147483647,
       { comprado: true }
     );
-  });
 
-  it('rechaza una fecha que no es un lunes válido', async () => {
+    reiniciar();
+
     simulados.validarFechaInicio.mockReturnValue(false);
 
     await ejecutar();
@@ -585,9 +633,10 @@ describe('PATCH /:fechaInicio/lista/:itemId', () => {
     expect(simulados.actualizarItemLista).not.toHaveBeenCalled();
   });
 
-  it.each(['abc', '0', '-1', '1.5', '2147483648'])(
-    'rechaza el identificador %s',
-    async (itemId) => {
+  it('rechaza el identificador', async () => {
+    for (const itemId of ['abc', '0', '-1', '1.5', '2147483648']) {
+      reiniciar();
+
       req.params.itemId = itemId;
 
       await ejecutar();
@@ -598,16 +647,20 @@ describe('PATCH /:fechaInicio/lista/:itemId', () => {
       });
       expect(simulados.actualizarItemLista).not.toHaveBeenCalled();
     }
-  );
+  });
 
-  it.each([{}, undefined])('rechaza un cuerpo vacío (%j)', async (cuerpo) => {
-    req.body = cuerpo;
+  it('rechaza un cuerpo vacío', async () => {
+    for (const cuerpo of [{}, undefined]) {
+      reiniciar();
 
-    await ejecutar();
+      req.body = cuerpo;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Envía comprado o cantidad.' });
-    expect(simulados.actualizarItemLista).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Envía comprado o cantidad.' });
+      expect(simulados.actualizarItemLista).not.toHaveBeenCalled();
+    }
   });
 
   it('rechaza campos desconocidos', async () => {
@@ -620,21 +673,26 @@ describe('PATCH /:fechaInicio/lista/:itemId', () => {
     expect(simulados.actualizarItemLista).not.toHaveBeenCalled();
   });
 
-  it.each(['true', 1, null])('rechaza comprado = %s', async (comprado) => {
-    req.body = { comprado };
+  it('rechaza comprado =', async () => {
+    for (const comprado of ['true', 1, null]) {
+      reiniciar();
 
-    await ejecutar();
+      req.body = { comprado };
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'comprado debe ser true o false.',
-    });
-    expect(simulados.actualizarItemLista).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'comprado debe ser true o false.',
+      });
+      expect(simulados.actualizarItemLista).not.toHaveBeenCalled();
+    }
   });
 
-  it.each([0, -1, '3', null, NaN, Infinity, 100000000])(
-    'rechaza cantidad = %s',
-    async (cantidad) => {
+  it('rechaza cantidad =', async () => {
+    for (const cantidad of [0, -1, '3', null, NaN, Infinity, 100000000]) {
+      reiniciar();
+
       req.body = { cantidad };
 
       await ejecutar();
@@ -645,18 +703,18 @@ describe('PATCH /:fechaInicio/lista/:itemId', () => {
       });
       expect(simulados.actualizarItemLista).not.toHaveBeenCalled();
     }
-  );
+  });
 
-  it('devuelve 404 si la línea no existe', async () => {
+  it('devuelve 404 si la línea no existe, devuelve 400 si la línea no admite cantidad y envía los errores inesperados al gestor de errores', async () => {
     simulados.actualizarItemLista.mockResolvedValue(null);
 
     await ejecutar();
 
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ error: 'No se ha encontrado esa línea.' });
-  });
 
-  it('devuelve 400 si la línea no admite cantidad', async () => {
+    reiniciar();
+
     simulados.actualizarItemLista.mockRejectedValue({ code: '23514' });
     req.body = { cantidad: 2 };
 
@@ -665,27 +723,36 @@ describe('PATCH /:fechaInicio/lista/:itemId', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({ error: 'Esa línea no admite cantidad.' });
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('envía los errores inesperados al gestor de errores', async () => {
-    const error = new Error('Fallo de base de datos');
-    simulados.actualizarItemLista.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar();
+    {
+      const error = new Error('Fallo de base de datos');
+      simulados.actualizarItemLista.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+    }
   });
 });
 
 describe('DELETE /:fechaInicio/lista/:itemId', () => {
   const ejecutar = () => llamar('delete /:fechaInicio/lista/:itemId');
 
-  beforeEach(() => {
+  const preparar3 = () => {
     req.params = { fechaInicio: FECHA, itemId: '5' };
-  });
+  };
+  beforeEach(preparar3);
 
-  it('elimina la línea y devuelve la lista', async () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+    preparar3();
+  }
+
+  it('elimina la línea y devuelve la lista y rechaza una fecha que no es un lunes válido', async () => {
     const lista = { fecha_inicio: FECHA, items: [] };
     simulados.eliminarItemLista.mockResolvedValue(lista);
 
@@ -694,9 +761,9 @@ describe('DELETE /:fechaInicio/lista/:itemId', () => {
     expect(simulados.eliminarItemLista).toHaveBeenCalledExactlyOnceWith(USUARIO, FECHA, 5);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ lista });
-  });
 
-  it('rechaza una fecha que no es un lunes válido', async () => {
+    reiniciar();
+
     simulados.validarFechaInicio.mockReturnValue(false);
 
     await ejecutar();
@@ -706,9 +773,10 @@ describe('DELETE /:fechaInicio/lista/:itemId', () => {
     expect(simulados.eliminarItemLista).not.toHaveBeenCalled();
   });
 
-  it.each(['abc', '0', '1.5', '2147483648'])(
-    'rechaza el identificador %s',
-    async (itemId) => {
+  it('rechaza el identificador', async () => {
+    for (const itemId of ['abc', '0', '1.5', '2147483648']) {
+      reiniciar();
+
       req.params.itemId = itemId;
 
       await ejecutar();
@@ -719,36 +787,45 @@ describe('DELETE /:fechaInicio/lista/:itemId', () => {
       });
       expect(simulados.eliminarItemLista).not.toHaveBeenCalled();
     }
-  );
+  });
 
-  it('devuelve 404 si la línea no existe', async () => {
+  it('devuelve 404 si la línea no existe y envía los errores inesperados al gestor de errores', async () => {
     simulados.eliminarItemLista.mockResolvedValue(null);
 
     await ejecutar();
 
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ error: 'No se ha encontrado esa línea.' });
-  });
 
-  it('envía los errores inesperados al gestor de errores', async () => {
-    const error = new Error('Fallo de base de datos');
-    simulados.eliminarItemLista.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar();
+    {
+      const error = new Error('Fallo de base de datos');
+      simulados.eliminarItemLista.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+    }
   });
 });
 
 describe('POST /:fechaInicio/platos/:dia/:franja/completar', () => {
   const ejecutar = () => llamar('post /:fechaInicio/platos/:dia/:franja/completar');
 
-  beforeEach(() => {
+  const preparar4 = () => {
     req.params = { fechaInicio: FECHA, dia: '2', franja: 'comida' };
-  });
+  };
+  beforeEach(preparar4);
 
-  it('completa el plato y devuelve el resultado', async () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+    preparar4();
+  }
+
+  it('completa el plato y devuelve el resultado, acepta la franja cena y rechaza una fecha que no es un lunes válido', async () => {
     const resultado = {
       menu: { platos: [] },
       despensa: { actualizados: 1, agotados: 0 },
@@ -765,18 +842,18 @@ describe('POST /:fechaInicio/platos/:dia/:franja/completar', () => {
     );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith(resultado);
-  });
 
-  it('acepta la franja cena', async () => {
+    reiniciar();
+
     simulados.completarPlato.mockResolvedValue({});
     req.params = { fechaInicio: FECHA, dia: '7', franja: 'cena' };
 
     await ejecutar();
 
     expect(simulados.completarPlato).toHaveBeenCalledWith(USUARIO, FECHA, 7, 'cena');
-  });
 
-  it('rechaza una fecha que no es un lunes válido', async () => {
+    reiniciar();
+
     simulados.validarFechaInicio.mockReturnValue(false);
 
     await ejecutar();
@@ -786,17 +863,21 @@ describe('POST /:fechaInicio/platos/:dia/:franja/completar', () => {
     expect(simulados.completarPlato).not.toHaveBeenCalled();
   });
 
-  it.each(['0', '8', 'a', '10'])('rechaza el día %s', async (dia) => {
-    req.params.dia = dia;
+  it('rechaza el día', async () => {
+    for (const dia of ['0', '8', 'a', '10']) {
+      reiniciar();
 
-    await ejecutar();
+      req.params.dia = dia;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Día o franja no válidos.' });
-    expect(simulados.completarPlato).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Día o franja no válidos.' });
+      expect(simulados.completarPlato).not.toHaveBeenCalled();
+    }
   });
 
-  it('rechaza una franja no válida', async () => {
+  it('rechaza una franja no válida, devuelve 404 si el plato no existe y envía los errores inesperados al gestor de errores', async () => {
     req.params.franja = 'desayuno';
 
     await ejecutar();
@@ -804,9 +885,9 @@ describe('POST /:fechaInicio/platos/:dia/:franja/completar', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({ error: 'Día o franja no válidos.' });
     expect(simulados.completarPlato).not.toHaveBeenCalled();
-  });
 
-  it('devuelve 404 si el plato no existe', async () => {
+    reiniciar();
+
     simulados.completarPlato.mockResolvedValue(null);
 
     await ejecutar();
@@ -815,23 +896,25 @@ describe('POST /:fechaInicio/platos/:dia/:franja/completar', () => {
     expect(res.json).toHaveBeenCalledWith({
       error: 'No se ha encontrado ese plato. Guarda el menú antes de completarlo.',
     });
-  });
 
-  it('envía los errores inesperados al gestor de errores', async () => {
-    const error = new Error('Fallo de base de datos');
-    simulados.completarPlato.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar();
+    {
+      const error = new Error('Fallo de base de datos');
+      simulados.completarPlato.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+    }
   });
 });
 
 describe('POST /:fechaInicio/completar', () => {
   const ejecutar = () => llamar('post /:fechaInicio/completar');
 
-  it('completa la semana y devuelve el resultado', async () => {
+  it('completa la semana y devuelve el resultado, rechaza una fecha que no es un lunes válido, devuelve 404 si la semana no tiene menú guardado y envía los errores inesperados al gestor de errores', async () => {
     const resultado = {
       menu: { platos: [] },
       despensa: { actualizados: 2, agotados: 1 },
@@ -843,9 +926,9 @@ describe('POST /:fechaInicio/completar', () => {
     expect(simulados.completarSemana).toHaveBeenCalledExactlyOnceWith(USUARIO, FECHA);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith(resultado);
-  });
 
-  it('rechaza una fecha que no es un lunes válido', async () => {
+    reiniciar();
+
     simulados.validarFechaInicio.mockReturnValue(false);
 
     await ejecutar();
@@ -853,9 +936,9 @@ describe('POST /:fechaInicio/completar', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({ error: ERROR_FECHA });
     expect(simulados.completarSemana).not.toHaveBeenCalled();
-  });
 
-  it('devuelve 404 si la semana no tiene menú guardado', async () => {
+    reiniciar();
+
     simulados.completarSemana.mockResolvedValue(null);
 
     await ejecutar();
@@ -864,15 +947,17 @@ describe('POST /:fechaInicio/completar', () => {
     expect(res.json).toHaveBeenCalledWith({
       error: 'Guarda el menú de esta semana antes de completarlo.',
     });
-  });
 
-  it('envía los errores inesperados al gestor de errores', async () => {
-    const error = new Error('Fallo de base de datos');
-    simulados.completarSemana.mockRejectedValue(error);
+    reiniciar();
 
-    await ejecutar();
+    {
+      const error = new Error('Fallo de base de datos');
+      simulados.completarSemana.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
+      await ejecutar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+    }
   });
 });

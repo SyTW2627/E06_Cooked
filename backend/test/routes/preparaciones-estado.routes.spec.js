@@ -49,7 +49,7 @@ let req;
 let res;
 let next;
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
 
   req = {
@@ -71,7 +71,13 @@ beforeEach(() => {
   simulados.autenticar.mockImplementation(
     (_req, _res, continuar) => continuar()
   );
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 async function ejecutar(ruta, metodo = 'patch') {
   const handlers = simulados.rutas.get(`${metodo} ${ruta}`);
@@ -101,17 +107,24 @@ describe.each([
     mensaje: 'Preparación reanudada.',
   },
 ])('PATCH $ruta', ({ ruta, servicio, estado, mensaje }) => {
-  beforeEach(() => {
+  const prepararPrueba = () => {
     servicio.mockResolvedValue({ id: 12, estado });
-  });
+  };
+  beforeEach(prepararPrueba);
 
-  it('utiliza el middleware de autenticación', () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+    prepararPrueba();
+  }
+
+  it('utiliza el middleware de autenticación, envía el usuario y el identificador al servicio, admite una petición sin cuerpo y no ejecuta el servicio si la autenticación rechaza el acceso', async () => {
     expect(
       simulados.rutas.get(`patch ${ruta}`)[0]
     ).toBe(simulados.autenticar);
-  });
 
-  it('envía el usuario y el identificador al servicio', async () => {
+    reiniciar();
+
     await ejecutar(ruta);
 
     expect(servicio).toHaveBeenCalledExactlyOnceWith(7, 12);
@@ -128,18 +141,18 @@ describe.each([
     );
 
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('admite una petición sin cuerpo', async () => {
+    reiniciar();
+
     req.body = undefined;
 
     await ejecutar(ruta);
 
     expect(res.status).toHaveBeenCalledWith(200);
     expect(servicio).toHaveBeenCalledOnce();
-  });
 
-  it('no ejecuta el servicio si la autenticación rechaza el acceso', async () => {
+    reiniciar();
+
     simulados.autenticar.mockImplementation((_req, respuesta) =>
       respuesta.status(401).json({ error: 'No autenticado.' })
     );
@@ -150,9 +163,10 @@ describe.each([
     expect(servicio).not.toHaveBeenCalled();
   });
 
-  it.each(['0', '-1', '1.5', 'abc', '9007199254740992'])(
-    'rechaza el identificador %s',
-    async id => {
+  it('rechaza el identificador', async () => {
+    for (const id of ['0', '-1', '1.5', 'abc', '9007199254740992']) {
+      reiniciar();
+
       req.params.id = id;
 
       await ejecutar(ruta);
@@ -160,35 +174,43 @@ describe.each([
       expect(res.status).toHaveBeenCalledWith(400);
       expect(servicio).not.toHaveBeenCalled();
     }
-  );
-
-  it.each([
-    { body: null },
-    { body: [] },
-    { body: 'texto' },
-    { body: { estado: 'pausada' } },
-  ])('rechaza un cuerpo no permitido: $body', async ({ body }) => {
-    req.body = body;
-
-    await ejecutar(ruta);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(servicio).not.toHaveBeenCalled();
   });
 
-  it.each([404, 409])('devuelve el error controlado %i', async status => {
-    servicio.mockRejectedValue(
-      Object.assign(new Error('Operación rechazada.'), { status })
-    );
+  it('rechaza un cuerpo no permitido', async () => {
+    for (const { body } of [
+      { body: null },
+      { body: [] },
+      { body: 'texto' },
+      { body: { estado: 'pausada' } },
+    ]) {
+      reiniciar();
 
-    await ejecutar(ruta);
+      req.body = body;
 
-    expect(res.status).toHaveBeenCalledWith(status);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Operación rechazada.',
-    });
+      await ejecutar(ruta);
 
-    expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(servicio).not.toHaveBeenCalled();
+    }
+  });
+
+  it('devuelve el error controlado', async () => {
+    for (const status of [404, 409]) {
+      reiniciar();
+
+      servicio.mockRejectedValue(
+        Object.assign(new Error('Operación rechazada.'), { status })
+      );
+
+      await ejecutar(ruta);
+
+      expect(res.status).toHaveBeenCalledWith(status);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Operación rechazada.',
+      });
+
+      expect(next).not.toHaveBeenCalled();
+    }
   });
 
   it('envía los errores inesperados a next', async () => {
@@ -234,38 +256,50 @@ describe('rutas de consulta y edición', () => {
     expect(next).toHaveBeenLastCalledWith(fallo);
   }
 
-  it.each([
-    {
-      metodo: 'post', ruta: '/', servicio: 'iniciarPreparacion', exito: 201, controlado: 409,
-      valido: { body: { receta_id: 3, raciones: 2 } },
-      invalidos: [{ body: null }, { body: { receta_id: 3, raciones: 2, extra: 1 } }, { body: { receta_id: 0, raciones: 2 } }, { body: { receta_id: 3, raciones: 101 } }],
-    },
-    { metodo: 'get', ruta: '/:id', servicio: 'obtenerPreparacion', exito: 200, controlado: 404, valido: {}, invalidos: [{ params: { id: 'abc' } }] },
-    {
-      metodo: 'patch', ruta: '/:id/raciones', servicio: 'cambiarRaciones', exito: 200, controlado: 409,
-      valido: { body: { raciones: 4 } }, invalidos: [{ params: { id: '0' } }, { body: [] }, { body: { raciones: 0 } }],
-    },
-    {
-      metodo: 'patch', ruta: '/:id/pasos/:numero/completar', servicio: 'completarPaso', exito: 200, controlado: 404,
-      valido: { params: { id: '12', numero: '2' }, body: undefined },
-      invalidos: [{ params: { id: 'x', numero: '2' } }, { params: { id: '12', numero: '40000' } }, { params: { id: '12', numero: '2' }, body: { x: 1 } }],
-    },
-    { metodo: 'delete', ruta: '/:id', servicio: 'eliminarPreparacion', exito: 204, controlado: 409, valido: {}, invalidos: [{ params: { id: '-1' } }] },
-  ])('$metodo $ruta valida, delega y traduce los errores', comprobarRuta);
+  it('valida, delega y traduce los errores', async () => {
+    for (const fila of [
+      {
+        metodo: 'post', ruta: '/', servicio: 'iniciarPreparacion', exito: 201, controlado: 409,
+        valido: { body: { receta_id: 3, raciones: 2 } },
+        invalidos: [{ body: null }, { body: { receta_id: 3, raciones: 2, extra: 1 } }, { body: { receta_id: 0, raciones: 2 } }, { body: { receta_id: 3, raciones: 101 } }],
+      },
+      { metodo: 'get', ruta: '/:id', servicio: 'obtenerPreparacion', exito: 200, controlado: 404, valido: {}, invalidos: [{ params: { id: 'abc' } }] },
+      {
+        metodo: 'patch', ruta: '/:id/raciones', servicio: 'cambiarRaciones', exito: 200, controlado: 409,
+        valido: { body: { raciones: 4 } }, invalidos: [{ params: { id: '0' } }, { body: [] }, { body: { raciones: 0 } }],
+      },
+      {
+        metodo: 'patch', ruta: '/:id/pasos/:numero/completar', servicio: 'completarPaso', exito: 200, controlado: 404,
+        valido: { params: { id: '12', numero: '2' }, body: undefined },
+        invalidos: [{ params: { id: 'x', numero: '2' } }, { params: { id: '12', numero: '40000' } }, { params: { id: '12', numero: '2' }, body: { x: 1 } }],
+      },
+      { metodo: 'delete', ruta: '/:id', servicio: 'eliminarPreparacion', exito: 204, controlado: 409, valido: {}, invalidos: [{ params: { id: '-1' } }] },
+    ]) {
+      reiniciar();
 
-  it.each([
-    {
-      metodo: 'get', ruta: '/pendiente/:recetaId', servicio: 'buscarPreparacionPendiente', exito: 200,
-      valido: { params: { recetaId: '3' } }, invalidos: [{ params: { recetaId: '0' } }],
-    },
-    { metodo: 'get', ruta: '/pendientes', servicio: 'listarPreparacionesPendientes', exito: 200, valido: {}, invalidos: [] },
-    {
-      metodo: 'get', ruta: '/historial', servicio: 'listarHistorialPreparaciones', exito: 200, controlado: 400,
-      valido: { query: { pagina: '2' } }, invalidos: [{ query: { pagina: '0' } }, { query: { pagina: '2000000' } }],
-    },
-    {
-      metodo: 'get', ruta: '/:id/pasos/:pasoId/imagen', servicio: 'obtenerImagenPasoPreparacion', exito: 200, controlado: 404,
-      valido: { params: { id: '12', pasoId: '3' } }, invalidos: [{ params: { id: '12', pasoId: 'x' } }],
-    },
-  ])('$metodo $ruta valida, consulta y traduce los errores', comprobarRuta);
+      await comprobarRuta(fila);
+    }
+  });
+
+  it('valida, consulta y traduce los errores', async () => {
+    for (const fila of [
+      {
+        metodo: 'get', ruta: '/pendiente/:recetaId', servicio: 'buscarPreparacionPendiente', exito: 200,
+        valido: { params: { recetaId: '3' } }, invalidos: [{ params: { recetaId: '0' } }],
+      },
+      { metodo: 'get', ruta: '/pendientes', servicio: 'listarPreparacionesPendientes', exito: 200, valido: {}, invalidos: [] },
+      {
+        metodo: 'get', ruta: '/historial', servicio: 'listarHistorialPreparaciones', exito: 200, controlado: 400,
+        valido: { query: { pagina: '2' } }, invalidos: [{ query: { pagina: '0' } }, { query: { pagina: '2000000' } }],
+      },
+      {
+        metodo: 'get', ruta: '/:id/pasos/:pasoId/imagen', servicio: 'obtenerImagenPasoPreparacion', exito: 200, controlado: 404,
+        valido: { params: { id: '12', pasoId: '3' } }, invalidos: [{ params: { id: '12', pasoId: 'x' } }],
+      },
+    ]) {
+      reiniciar();
+
+      await comprobarRuta(fila);
+    }
+  });
 });

@@ -23,7 +23,7 @@ describe('Servicio de correo', () => {
   const destino = 'prueba@example.com';
   const enlace = 'http://localhost:4200/restablecer-password?token=abc123';
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     for (const variable of VARIABLES) {
@@ -33,9 +33,10 @@ describe('Servicio de correo', () => {
 
     simulados.createTransport.mockReturnValue({ sendMail: simulados.sendMail });
     simulados.sendMail.mockResolvedValue({});
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     for (const variable of VARIABLES) {
       if (entornoOriginal[variable] === undefined) {
         delete process.env[variable];
@@ -44,7 +45,14 @@ describe('Servicio de correo', () => {
       }
     }
     vi.restoreAllMocks();
-  });
+  };
+  afterEach(limpiar);
+
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    preparar();
+  }
 
   // El transporte se crea al importar el módulo, así que cada test
   // fija su entorno y vuelve a importarlo desde cero.
@@ -63,7 +71,7 @@ describe('Servicio de correo', () => {
       MAIL_FROM: 'Cooked <no-reply@example.com>',
     };
 
-    it('crea el transporte con host, puerto numérico y credenciales', async () => {
+    it('crea el transporte con host, puerto numérico y credenciales, usa el puerto 587 si no se indica SMTP_PORT, envía el correo con el enlace en texto y en HTML y propaga el error si falla el envío', async () => {
       await cargarServicio(entornoSmtp);
 
       expect(simulados.createTransport).toHaveBeenCalledExactlyOnceWith({
@@ -71,9 +79,9 @@ describe('Servicio de correo', () => {
         port: 2525,
         auth: { user: 'usuario-smtp', pass: 'clave-smtp' },
       });
-    });
 
-    it('usa el puerto 587 si no se indica SMTP_PORT', async () => {
+      reiniciar();
+
       const { SMTP_PORT, ...sinPuerto } = entornoSmtp;
 
       await cargarServicio(sinPuerto);
@@ -81,65 +89,73 @@ describe('Servicio de correo', () => {
       expect(simulados.createTransport).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ port: 587 })
       );
-    });
 
-    it('envía el correo con el enlace en texto y en HTML', async () => {
-      const consola = vi.spyOn(console, 'log').mockImplementation(() => {});
-      const { enviarCorreoRecuperacion } = await cargarServicio(entornoSmtp);
+      reiniciar();
 
-      await enviarCorreoRecuperacion(destino, enlace);
+      {
+        const consola = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const { enviarCorreoRecuperacion } = await cargarServicio(entornoSmtp);
 
-      expect(simulados.sendMail).toHaveBeenCalledExactlyOnceWith({
-        from: 'Cooked <no-reply@example.com>',
-        to: destino,
-        subject: 'Restablece tu contraseña de Cooked',
-        text: expect.stringContaining(enlace),
-        html: expect.stringContaining(`<a href="${enlace}">`),
-      });
+        await enviarCorreoRecuperacion(destino, enlace);
 
-      const { text, html } = simulados.sendMail.mock.calls[0][0];
-      expect(text).toContain('30 minutos');
-      expect(html).toContain('30 minutos');
+        expect(simulados.sendMail).toHaveBeenCalledExactlyOnceWith({
+          from: 'Cooked <no-reply@example.com>',
+          to: destino,
+          subject: 'Restablece tu contraseña de Cooked',
+          text: expect.stringContaining(enlace),
+          html: expect.stringContaining(`<a href="${enlace}">`),
+        });
 
-      expect(consola).not.toHaveBeenCalled();
-    });
+        const { text, html } = simulados.sendMail.mock.calls[0][0];
+        expect(text).toContain('30 minutos');
+        expect(html).toContain('30 minutos');
 
-    it('propaga el error si falla el envío', async () => {
-      const error = new Error('SMTP caído');
-      simulados.sendMail.mockRejectedValue(error);
-      const { enviarCorreoRecuperacion } = await cargarServicio(entornoSmtp);
+        expect(consola).not.toHaveBeenCalled();
+      }
 
-      await expect(enviarCorreoRecuperacion(destino, enlace)).rejects.toBe(error);
+      reiniciar();
+
+      {
+        const error = new Error('SMTP caído');
+        simulados.sendMail.mockRejectedValue(error);
+        const { enviarCorreoRecuperacion } = await cargarServicio(entornoSmtp);
+
+        await expect(enviarCorreoRecuperacion(destino, enlace)).rejects.toBe(error);
+      }
     });
   });
 
   describe('sin SMTP configurado (desarrollo)', () => {
-    it('no crea el transporte', async () => {
+    it('no crea el transporte, muestra el enlace en la consola y no envía ningún correo y trata un SMTP_HOST vacío como no configurado', async () => {
       await cargarServicio();
 
       expect(simulados.createTransport).not.toHaveBeenCalled();
-    });
 
-    it('muestra el enlace en la consola y no envía ningún correo', async () => {
-      const consola = vi.spyOn(console, 'log').mockImplementation(() => {});
-      const { enviarCorreoRecuperacion } = await cargarServicio();
+      reiniciar();
 
-      await enviarCorreoRecuperacion(destino, enlace);
+      {
+        const consola = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const { enviarCorreoRecuperacion } = await cargarServicio();
 
-      expect(consola).toHaveBeenCalledExactlyOnceWith(
-        `[DEV] Enlace de recuperación para ${destino}: ${enlace}`
-      );
-      expect(simulados.sendMail).not.toHaveBeenCalled();
-    });
+        await enviarCorreoRecuperacion(destino, enlace);
 
-    it('trata un SMTP_HOST vacío como no configurado', async () => {
-      const consola = vi.spyOn(console, 'log').mockImplementation(() => {});
-      const { enviarCorreoRecuperacion } = await cargarServicio({ SMTP_HOST: '' });
+        expect(consola).toHaveBeenCalledExactlyOnceWith(
+          `[DEV] Enlace de recuperación para ${destino}: ${enlace}`
+        );
+        expect(simulados.sendMail).not.toHaveBeenCalled();
+      }
 
-      await enviarCorreoRecuperacion(destino, enlace);
+      reiniciar();
 
-      expect(simulados.createTransport).not.toHaveBeenCalled();
-      expect(consola).toHaveBeenCalledOnce();
+      {
+        const consola = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const { enviarCorreoRecuperacion } = await cargarServicio({ SMTP_HOST: '' });
+
+        await enviarCorreoRecuperacion(destino, enlace);
+
+        expect(simulados.createTransport).not.toHaveBeenCalled();
+        expect(consola).toHaveBeenCalledOnce();
+      }
     });
   });
 });

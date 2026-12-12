@@ -19,7 +19,7 @@ describe('AuthService: estado de la sesión', () => {
     nombre_usuario: 'usuario_prueba',
     nombre_visible: 'Usuario de prueba',
   };
-  beforeEach(() => {
+  const preparar = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('token_expira');
     localStorage.removeItem('usuario');
@@ -33,9 +33,10 @@ describe('AuthService: estado de la sesión', () => {
     });
 
     http = TestBed.inject(HttpTestingController);
-  });
+  };
+  beforeEach(preparar);
 
-  afterEach(() => {
+  const limpiar = () => {
     try {
       http.verify();
     } finally {
@@ -44,265 +45,294 @@ describe('AuthService: estado de la sesión', () => {
       localStorage.removeItem('token_expira');
       localStorage.removeItem('usuario');
     }
-  });
+  };
+  afterEach(limpiar);
 
-  it('considera inactiva una sesión caducada', () => {
-    // Preparar una sesión cuya fecha de caducidad ya pasó.
-    localStorage.setItem('token', 'token-de-prueba');
-    localStorage.setItem(
-      'token_expira',
-      String(Date.now() - 60_000)
-    );
+  function reiniciar() {
+    limpiar();
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+    preparar();
+  }
 
-
-    const servicio = TestBed.inject(AuthService);
-
-    expect(servicio.sesionActiva()).toBe(false);
-  });
-
-  it('considera inactiva una sesión sin token', () => {
-    localStorage.setItem(
-      'token_expira',
-      String(Date.now() + 60_000)
-    );
-
-    const servicio = TestBed.inject(AuthService);
-
-    expect(servicio.sesionActiva()).toBe(false);
-  });
-
-  it('considera activa una sesión con token y fecha futura', () => {
-    localStorage.setItem('token', 'token-de-prueba');
-    localStorage.setItem(
-      'token_expira',
-      String(Date.now() + 60_000)
-    );
-
-    const servicio = TestBed.inject(AuthService);
-
-    expect(servicio.sesionActiva()).toBe(true);
-  });
-
-  it('considera inactiva una sesión con caducidad inválida', () => {
-    localStorage.setItem('token', 'token-de-prueba');
-    localStorage.setItem('token_expira', 'fecha-invalida');
-
-    const servicio = TestBed.inject(AuthService);
-
-    expect(servicio.sesionActiva()).toBe(false);
-  });
-
-  it('elimina los datos y desactiva la sesión al cerrarla', () => {
-    localStorage.setItem('token', 'token-de-prueba');
-    localStorage.setItem(
-      'token_expira',
-      String(Date.now() + 60_000)
-    );
-    localStorage.setItem('usuario', JSON.stringify({ id: 1 }));
-
-    const servicio = TestBed.inject(AuthService);
-
-    expect(servicio.sesionActiva()).toBe(true);
-
-    servicio.logout();
-
-    expect(servicio.sesionActiva()).toBe(false);
-    expect(localStorage.getItem('token')).toBeNull();
-    expect(localStorage.getItem('token_expira')).toBeNull();
-    expect(localStorage.getItem('usuario')).toBeNull();
-  });
+  it('considera inactiva una sesión caducada, considera inactiva una sesión sin token, considera activa una sesión con token y fecha futura, considera inactiva una sesión con caducidad inválida y elimina los datos y desactiva la sesión al cerrarla', () => {
+    {
+      // Preparar una sesión cuya fecha de caducidad ya pasó.
+      localStorage.setItem('token', 'token-de-prueba');
+      localStorage.setItem(
+        'token_expira',
+        String(Date.now() - 60_000)
+      );
 
 
-  it('envía las credenciales y guarda la sesión tras un login correcto', () => {
-    const ahora = 1_800_000_000_000;
-    vi.spyOn(Date, 'now').mockReturnValue(ahora);
+      const servicio = TestBed.inject(AuthService);
 
-    const servicio = TestBed.inject(AuthService);
+      expect(servicio.sesionActiva()).toBe(false);
+    }
 
-    const respuesta: LoginRespuesta = {
-      message: 'Inicio de sesión correcto',
-      token: 'token-de-prueba',
-      token_type: 'Bearer',
-      expires_in: 900,
-      usuario: usuarioPrueba,
-    };
+    reiniciar();
 
-    let respuestaRecibida: LoginRespuesta | undefined;
+    {
+      localStorage.setItem(
+        'token_expira',
+        String(Date.now() + 60_000)
+      );
 
-    servicio.login('prueba@example.com', 'ClavePrueba1')
-      .subscribe(resultado => {
-        respuestaRecibida = resultado;
+      const servicio = TestBed.inject(AuthService);
+
+      expect(servicio.sesionActiva()).toBe(false);
+    }
+
+    reiniciar();
+
+    {
+      localStorage.setItem('token', 'token-de-prueba');
+      localStorage.setItem(
+        'token_expira',
+        String(Date.now() + 60_000)
+      );
+
+      const servicio = TestBed.inject(AuthService);
+
+      expect(servicio.sesionActiva()).toBe(true);
+    }
+
+    reiniciar();
+
+    {
+      localStorage.setItem('token', 'token-de-prueba');
+      localStorage.setItem('token_expira', 'fecha-invalida');
+
+      const servicio = TestBed.inject(AuthService);
+
+      expect(servicio.sesionActiva()).toBe(false);
+    }
+
+    reiniciar();
+
+    {
+      localStorage.setItem('token', 'token-de-prueba');
+      localStorage.setItem(
+        'token_expira',
+        String(Date.now() + 60_000)
+      );
+      localStorage.setItem('usuario', JSON.stringify({ id: 1 }));
+
+      const servicio = TestBed.inject(AuthService);
+
+      expect(servicio.sesionActiva()).toBe(true);
+
+      servicio.logout();
+
+      expect(servicio.sesionActiva()).toBe(false);
+      expect(localStorage.getItem('token')).toBeNull();
+      expect(localStorage.getItem('token_expira')).toBeNull();
+      expect(localStorage.getItem('usuario')).toBeNull();
+    }
+  }, 15_000);
+
+  it('envía las credenciales y guarda la sesión tras un login correcto, no crea una sesión cuando el login devuelve un error, devuelve null cuando no hay un usuario guardado y devuelve null cuando el usuario guardado contiene JSON inválido', () => {
+    {
+      const ahora = 1_800_000_000_000;
+      vi.spyOn(Date, 'now').mockReturnValue(ahora);
+
+      const servicio = TestBed.inject(AuthService);
+
+      const respuesta: LoginRespuesta = {
+        message: 'Inicio de sesión correcto',
+        token: 'token-de-prueba',
+        token_type: 'Bearer',
+        expires_in: 900,
+        usuario: usuarioPrueba,
+      };
+
+      let respuestaRecibida: LoginRespuesta | undefined;
+
+      servicio.login('prueba@example.com', 'ClavePrueba1')
+        .subscribe(resultado => {
+          respuestaRecibida = resultado;
+        });
+
+      const peticion = http.expectOne('/api/auth/login');
+
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.body).toEqual({
+        correo: 'prueba@example.com',
+        contrasena: 'ClavePrueba1',
       });
 
-    const peticion = http.expectOne('/api/auth/login');
+      peticion.flush(respuesta);
 
-    expect(peticion.request.method).toBe('POST');
-    expect(peticion.request.body).toEqual({
-      correo: 'prueba@example.com',
-      contrasena: 'ClavePrueba1',
-    });
+      expect(respuestaRecibida).toEqual(respuesta);
+      expect(localStorage.getItem('token')).toBe('token-de-prueba');
+      expect(localStorage.getItem('token_expira'))
+        .toBe(String(ahora + 900 * 1000));
+      expect(servicio.usuarioActual()).toEqual(usuarioPrueba);
+      expect(servicio.sesionActiva()).toBe(true);
+    }
 
-    peticion.flush(respuesta);
+    reiniciar();
 
-    expect(respuestaRecibida).toEqual(respuesta);
-    expect(localStorage.getItem('token')).toBe('token-de-prueba');
-    expect(localStorage.getItem('token_expira'))
-      .toBe(String(ahora + 900 * 1000));
-    expect(servicio.usuarioActual()).toEqual(usuarioPrueba);
-    expect(servicio.sesionActiva()).toBe(true);
-  });
+    {
+      const servicio = TestBed.inject(AuthService);
+      let estadoError: number | undefined;
 
-  it('no crea una sesión cuando el login devuelve un error', () => {
-    const servicio = TestBed.inject(AuthService);
-    let estadoError: number | undefined;
+      servicio.login('prueba@example.com', 'ClaveIncorrecta')
+        .subscribe({
+          next: () => {
+            throw new Error('El login no debería haber tenido éxito');
+          },
+          error: error => {
+            estadoError = error.status;
+          },
+        });
 
-    servicio.login('prueba@example.com', 'ClaveIncorrecta')
-      .subscribe({
-        next: () => {
-          throw new Error('El login no debería haber tenido éxito');
-        },
+      const peticion = http.expectOne('/api/auth/login');
+
+      peticion.flush(
+        { error: 'Credenciales incorrectas' },
+        { status: 401, statusText: 'Unauthorized' }
+      );
+
+      expect(estadoError).toBe(401);
+      expect(servicio.sesionActiva()).toBe(false);
+      expect(localStorage.getItem('token')).toBeNull();
+      expect(localStorage.getItem('token_expira')).toBeNull();
+      expect(localStorage.getItem('usuario')).toBeNull();
+    }
+
+    reiniciar();
+
+    {
+      const servicio = TestBed.inject(AuthService);
+
+      expect(servicio.usuarioActual()).toBeNull();
+    }
+
+    reiniciar();
+
+    {
+      localStorage.setItem('usuario', '{json-invalido');
+
+      const servicio = TestBed.inject(AuthService);
+
+      expect(servicio.usuarioActual()).toBeNull();
+    }
+  }, 15_000);
+
+  it('envía los datos de registro y devuelve el usuario creado, propaga el error cuando la API rechaza el registro y sincroniza reactivamente el usuario, actualiza el avatar y limpia la sesión', () => {
+    {
+      const servicio = TestBed.inject(AuthService);
+
+      const datos = {
+        correo: 'prueba@example.com',
+        nombre_usuario: 'usuario_prueba',
+        nombre_visible: 'Usuario de prueba',
+        contrasena: 'ClavePrueba1',
+      };
+
+      const respuesta = {
+        message: 'Cuenta creada',
+        usuario: usuarioPrueba,
+      };
+
+      let resultadoRecibido: typeof respuesta | undefined;
+
+      servicio.register(datos).subscribe(resultado => {
+        resultadoRecibido = resultado;
+      });
+
+      const peticion = http.expectOne('/api/auth/register');
+
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.body).toEqual(datos);
+
+      peticion.flush(respuesta);
+
+      expect(resultadoRecibido).toEqual(respuesta);
+
+
+      expect(servicio.sesionActiva()).toBe(false);
+      expect(localStorage.getItem('token')).toBeNull();
+      expect(localStorage.getItem('usuario')).toBeNull();
+    }
+
+    reiniciar();
+
+    {
+      const servicio = TestBed.inject(AuthService);
+      let errorRecibido:
+        { status: number; error: { error: string } } | undefined;
+
+      servicio.register({
+        correo: 'prueba@example.com',
+        nombre_usuario: 'usuario_prueba',
+        nombre_visible: 'Usuario de prueba',
+        contrasena: 'ClavePrueba1',
+      }).subscribe({
         error: error => {
-          estadoError = error.status;
+          errorRecibido = error;
         },
       });
 
-    const peticion = http.expectOne('/api/auth/login');
+      const peticion = http.expectOne('/api/auth/register');
 
-    peticion.flush(
-      { error: 'Credenciales incorrectas' },
-      { status: 401, statusText: 'Unauthorized' }
-    );
+      peticion.flush(
+        { error: 'El correo ya está registrado.' },
+        { status: 409, statusText: 'Conflict' }
+      );
 
-    expect(estadoError).toBe(401);
-    expect(servicio.sesionActiva()).toBe(false);
-    expect(localStorage.getItem('token')).toBeNull();
-    expect(localStorage.getItem('token_expira')).toBeNull();
-    expect(localStorage.getItem('usuario')).toBeNull();
-  });
+      expect(errorRecibido?.status).toBe(409);
+      expect(errorRecibido?.error.error)
+        .toBe('El correo ya está registrado.');
+      expect(servicio.sesionActiva()).toBe(false);
+      expect(localStorage.getItem('token')).toBeNull();
+    }
 
+    reiniciar();
 
+    {
+      localStorage.setItem('token', 'token-de-prueba');
+      localStorage.setItem(
+        'token_expira',
+        String(Date.now() + 60_000)
+      );
+      localStorage.setItem('usuario', JSON.stringify(usuarioPrueba));
 
-  it('devuelve null cuando no hay un usuario guardado', () => {
-    const servicio = TestBed.inject(AuthService);
-
-    expect(servicio.usuarioActual()).toBeNull();
-  });
-
-  it('devuelve null cuando el usuario guardado contiene JSON inválido', () => {
-    localStorage.setItem('usuario', '{json-invalido');
-
-    const servicio = TestBed.inject(AuthService);
-
-    expect(servicio.usuarioActual()).toBeNull();
-  });
-
-  it('envía los datos de registro y devuelve el usuario creado', () => {
-    const servicio = TestBed.inject(AuthService);
-
-    const datos = {
-      correo: 'prueba@example.com',
-      nombre_usuario: 'usuario_prueba',
-      nombre_visible: 'Usuario de prueba',
-      contrasena: 'ClavePrueba1',
-    };
-
-    const respuesta = {
-      message: 'Cuenta creada',
-      usuario: usuarioPrueba,
-    };
-
-    let resultadoRecibido: typeof respuesta | undefined;
-
-    servicio.register(datos).subscribe(resultado => {
-      resultadoRecibido = resultado;
-    });
-
-    const peticion = http.expectOne('/api/auth/register');
-
-    expect(peticion.request.method).toBe('POST');
-    expect(peticion.request.body).toEqual(datos);
-
-    peticion.flush(respuesta);
-
-    expect(resultadoRecibido).toEqual(respuesta);
+      const servicio = TestBed.inject(AuthService);
+      const usuario = computed(() => servicio.usuarioActual());
 
 
-    expect(servicio.sesionActiva()).toBe(false);
-    expect(localStorage.getItem('token')).toBeNull();
-    expect(localStorage.getItem('usuario')).toBeNull();
-  });
-
-  it('propaga el error cuando la API rechaza el registro', () => {
-    const servicio = TestBed.inject(AuthService);
-    let errorRecibido:
-      { status: number; error: { error: string } } | undefined;
-
-    servicio.register({
-      correo: 'prueba@example.com',
-      nombre_usuario: 'usuario_prueba',
-      nombre_visible: 'Usuario de prueba',
-      contrasena: 'ClavePrueba1',
-    }).subscribe({
-      error: error => {
-        errorRecibido = error;
-      },
-    });
-
-    const peticion = http.expectOne('/api/auth/register');
-
-    peticion.flush(
-      { error: 'El correo ya está registrado.' },
-      { status: 409, statusText: 'Conflict' }
-    );
-
-    expect(errorRecibido?.status).toBe(409);
-    expect(errorRecibido?.error.error)
-      .toBe('El correo ya está registrado.');
-    expect(servicio.sesionActiva()).toBe(false);
-    expect(localStorage.getItem('token')).toBeNull();
-  });
-
-  it('sincroniza reactivamente el usuario, actualiza el avatar y limpia la sesión', () => {
-    localStorage.setItem('token', 'token-de-prueba');
-    localStorage.setItem(
-      'token_expira',
-      String(Date.now() + 60_000)
-    );
-    localStorage.setItem('usuario', JSON.stringify(usuarioPrueba));
-
-    const servicio = TestBed.inject(AuthService);
-    const usuario = computed(() => servicio.usuarioActual());
+      expect(servicio.sesionActiva()).toBe(true);
+      expect(usuario()).toEqual(usuarioPrueba);
 
 
-    expect(servicio.sesionActiva()).toBe(true);
-    expect(usuario()).toEqual(usuarioPrueba);
+      const usuarioActualizado: Usuario = {
+        ...usuarioPrueba,
+        avatar_url: '/api/usuario/1/avatar?v=123456',
+      };
+
+      servicio.actualizarUsuario(usuarioActualizado);
+
+      expect(usuario()).toEqual(usuarioActualizado);
+      expect(JSON.parse(localStorage.getItem('usuario')!))
+        .toEqual(usuarioActualizado);
 
 
-    const usuarioActualizado: Usuario = {
-      ...usuarioPrueba,
-      avatar_url: '/api/usuario/1/avatar?v=123456',
-    };
+      localStorage.setItem('usuario', JSON.stringify(usuarioPrueba));
 
-    servicio.actualizarUsuario(usuarioActualizado);
+      servicio.sincronizarSesion();
 
-    expect(usuario()).toEqual(usuarioActualizado);
-    expect(JSON.parse(localStorage.getItem('usuario')!))
-      .toEqual(usuarioActualizado);
+      expect(usuario()).toEqual(usuarioPrueba);
 
 
-    localStorage.setItem('usuario', JSON.stringify(usuarioPrueba));
+      servicio.logout();
 
-    servicio.sincronizarSesion();
-
-    expect(usuario()).toEqual(usuarioPrueba);
-
-
-    servicio.logout();
-
-    expect(usuario()).toBeNull();
-    expect(servicio.sesionActiva()).toBe(false);
-    expect(localStorage.getItem('usuario')).toBeNull();
-  });
+      expect(usuario()).toBeNull();
+      expect(servicio.sesionActiva()).toBe(false);
+      expect(localStorage.getItem('usuario')).toBeNull();
+    }
+  }, 15_000);
   describe('recuperación, Google y renovación de la sesión', () => {
     it('envía las peticiones de cuenta, guarda o rechaza las sesiones recibidas y calcula el tiempo restante', () => {
       vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);

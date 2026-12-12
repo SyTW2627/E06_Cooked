@@ -36,7 +36,7 @@ function crearTemporizador(cambios = {}) {
   };
 }
 
-beforeEach(() => {
+const preparar = () => {
   vi.resetAllMocks();
 
   preparacion = {
@@ -123,87 +123,103 @@ beforeEach(() => {
 
     throw new Error(`Consulta no prevista en el test: ${consulta}`);
   });
-});
+};
+beforeEach(preparar);
+
+function reiniciar() {
+  vi.clearAllMocks();
+  preparar();
+}
 
 describe('obtenerTemporizador', () => {
-  it('consulta el temporizador usando la hora del servidor', async () => {
-    const resultado = await obtenerTemporizador(7, 12, 54);
+  it('consulta el temporizador usando la hora del servidor, devuelve null si el paso no necesita temporizador, calcula los segundos restantes de una cuenta en marcha, redondea hacia arriba las fracciones de segundo y reconoce y guarda que una cuenta ha terminado', async () => {
+    {
+      const resultado = await obtenerTemporizador(7, 12, 54);
 
-    expect(resultado).toEqual({
-      temporizador: crearTemporizador(),
-      servidor_ahora: AHORA,
-    });
+      expect(resultado).toEqual({
+        temporizador: crearTemporizador(),
+        servidor_ahora: AHORA,
+      });
 
-    expect(client.query).toHaveBeenCalledWith(
-      expect.stringContaining('WHERE id = $1 AND usuario_id = $2'),
-      [12, 7]
-    );
+      expect(client.query).toHaveBeenCalledWith(
+        expect.stringContaining('WHERE id = $1 AND usuario_id = $2'),
+        [12, 7]
+      );
 
-    expect(client.query).toHaveBeenCalledWith(
-      expect.stringContaining('WHERE id = $1 AND preparacion_id = $2'),
-      [54, 12]
-    );
+      expect(client.query).toHaveBeenCalledWith(
+        expect.stringContaining('WHERE id = $1 AND preparacion_id = $2'),
+        [54, 12]
+      );
 
-    expect(client.query).toHaveBeenLastCalledWith('COMMIT');
-    expect(client.release).toHaveBeenCalledOnce();
+      expect(client.query).toHaveBeenLastCalledWith('COMMIT');
+      expect(client.release).toHaveBeenCalledOnce();
+    }
+
+    reiniciar();
+
+    {
+      paso.temporizador_segundos = null;
+      temporizador = null;
+
+      const resultado = await obtenerTemporizador(7, 12, 54);
+
+      expect(resultado).toEqual({
+        temporizador: null,
+        servidor_ahora: AHORA,
+      });
+
+      expect(client.query).toHaveBeenLastCalledWith('COMMIT');
+    }
+
+    reiniciar();
+
+    {
+      temporizador = crearTemporizador({
+        estado: 'en_marcha',
+        termina_en: '2030-01-01T12:01:30.000Z',
+      });
+
+      const resultado = await obtenerTemporizador(7, 12, 54);
+
+      expect(resultado.temporizador.restantes_segundos).toBe(90);
+      expect(resultado.temporizador.estado).toBe('en_marcha');
+    }
+
+    reiniciar();
+
+    {
+      temporizador = crearTemporizador({
+        estado: 'en_marcha',
+        termina_en: '2030-01-01T12:00:00.250Z',
+      });
+
+      const resultado = await obtenerTemporizador(7, 12, 54);
+
+      expect(resultado.temporizador.restantes_segundos).toBe(1);
+    }
+
+    reiniciar();
+
+    {
+      temporizador = crearTemporizador({
+        estado: 'en_marcha',
+        termina_en: '2030-01-01T11:59:59.000Z',
+      });
+
+      const resultado = await obtenerTemporizador(7, 12, 54);
+
+      expect(resultado.temporizador).toMatchObject({
+        estado: 'finalizado',
+        restantes_segundos: 0,
+        termina_en: null,
+      });
+
+      expect(temporizador.estado).toBe('finalizado');
+      expect(client.query).toHaveBeenLastCalledWith('COMMIT');
+    }
   });
 
-  it('devuelve null si el paso no necesita temporizador', async () => {
-    paso.temporizador_segundos = null;
-    temporizador = null;
-
-    const resultado = await obtenerTemporizador(7, 12, 54);
-
-    expect(resultado).toEqual({
-      temporizador: null,
-      servidor_ahora: AHORA,
-    });
-
-    expect(client.query).toHaveBeenLastCalledWith('COMMIT');
-  });
-
-  it('calcula los segundos restantes de una cuenta en marcha', async () => {
-    temporizador = crearTemporizador({
-      estado: 'en_marcha',
-      termina_en: '2030-01-01T12:01:30.000Z',
-    });
-
-    const resultado = await obtenerTemporizador(7, 12, 54);
-
-    expect(resultado.temporizador.restantes_segundos).toBe(90);
-    expect(resultado.temporizador.estado).toBe('en_marcha');
-  });
-
-  it('redondea hacia arriba las fracciones de segundo', async () => {
-    temporizador = crearTemporizador({
-      estado: 'en_marcha',
-      termina_en: '2030-01-01T12:00:00.250Z',
-    });
-
-    const resultado = await obtenerTemporizador(7, 12, 54);
-
-    expect(resultado.temporizador.restantes_segundos).toBe(1);
-  });
-
-  it('reconoce y guarda que una cuenta ha terminado', async () => {
-    temporizador = crearTemporizador({
-      estado: 'en_marcha',
-      termina_en: '2030-01-01T11:59:59.000Z',
-    });
-
-    const resultado = await obtenerTemporizador(7, 12, 54);
-
-    expect(resultado.temporizador).toMatchObject({
-      estado: 'finalizado',
-      restantes_segundos: 0,
-      termina_en: null,
-    });
-
-    expect(temporizador.estado).toBe('finalizado');
-    expect(client.query).toHaveBeenLastCalledWith('COMMIT');
-  });
-
-  it('rechaza una preparación inexistente o ajena', async () => {
+  it('rechaza una preparación inexistente o ajena, rechaza un paso que no pertenece a la preparación y detecta que falta un temporizador que debería existir', async () => {
     preparacion = null;
 
     await expect(
@@ -212,9 +228,9 @@ describe('obtenerTemporizador', () => {
 
     expect(client.query).toHaveBeenLastCalledWith('ROLLBACK');
     expect(client.release).toHaveBeenCalledOnce();
-  });
 
-  it('rechaza un paso que no pertenece a la preparación', async () => {
+    reiniciar();
+
     paso = null;
 
     await expect(
@@ -222,9 +238,9 @@ describe('obtenerTemporizador', () => {
     ).rejects.toMatchObject({ status: 404 });
 
     expect(client.query).toHaveBeenLastCalledWith('ROLLBACK');
-  });
 
-  it('detecta que falta un temporizador que debería existir', async () => {
+    reiniciar();
+
     temporizador = null;
 
     await expect(
@@ -234,54 +250,60 @@ describe('obtenerTemporizador', () => {
 });
 
 describe('iniciarTemporizador', () => {
-  it('inicia una cuenta lista', async () => {
-    const resultado = await iniciarTemporizador(7, 12, 54);
+  it('inicia una cuenta lista, reanuda una cuenta con el tiempo que quedaba, no reinicia una cuenta que ya está en marcha y rechaza reiniciar un temporizador finalizado sin añadir tiempo', async () => {
+    {
+      const resultado = await iniciarTemporizador(7, 12, 54);
 
-    expect(resultado.temporizador.estado).toBe('en_marcha');
-    expect(resultado.temporizador.restantes_segundos).toBe(300);
+      expect(resultado.temporizador.estado).toBe('en_marcha');
+      expect(resultado.temporizador.restantes_segundos).toBe(300);
 
-    expect(
-      new Date(resultado.temporizador.termina_en).toISOString()
-    ).toBe('2030-01-01T12:05:00.000Z');
-  });
+      expect(
+        new Date(resultado.temporizador.termina_en).toISOString()
+      ).toBe('2030-01-01T12:05:00.000Z');
+    }
 
-  it('reanuda una cuenta con el tiempo que quedaba', async () => {
-    temporizador = crearTemporizador({
-      estado: 'pausado',
-      restantes_segundos: 75,
-    });
+    reiniciar();
 
-    const resultado = await iniciarTemporizador(7, 12, 54);
+    {
+      temporizador = crearTemporizador({
+        estado: 'pausado',
+        restantes_segundos: 75,
+      });
 
-    expect(resultado.temporizador.estado).toBe('en_marcha');
-    expect(resultado.temporizador.restantes_segundos).toBe(75);
+      const resultado = await iniciarTemporizador(7, 12, 54);
 
-    expect(
-      new Date(resultado.temporizador.termina_en).toISOString()
-    ).toBe('2030-01-01T12:01:15.000Z');
-  });
+      expect(resultado.temporizador.estado).toBe('en_marcha');
+      expect(resultado.temporizador.restantes_segundos).toBe(75);
 
-  it('no reinicia una cuenta que ya está en marcha', async () => {
-    const fechaFinal = '2030-01-01T12:02:00.000Z';
+      expect(
+        new Date(resultado.temporizador.termina_en).toISOString()
+      ).toBe('2030-01-01T12:01:15.000Z');
+    }
 
-    temporizador = crearTemporizador({
-      estado: 'en_marcha',
-      termina_en: fechaFinal,
-    });
+    reiniciar();
 
-    const resultado = await iniciarTemporizador(7, 12, 54);
+    {
+      const fechaFinal = '2030-01-01T12:02:00.000Z';
 
-    expect(resultado.temporizador.termina_en).toBe(fechaFinal);
-    expect(resultado.temporizador.restantes_segundos).toBe(120);
+      temporizador = crearTemporizador({
+        estado: 'en_marcha',
+        termina_en: fechaFinal,
+      });
 
-    expect(
-      client.query.mock.calls.some(([sql]) =>
-        /^\s*UPDATE public\.preparacion_temporizadores/i.test(sql)
-      )
-    ).toBe(false);
-  });
+      const resultado = await iniciarTemporizador(7, 12, 54);
 
-  it('rechaza reiniciar un temporizador finalizado sin añadir tiempo', async () => {
+      expect(resultado.temporizador.termina_en).toBe(fechaFinal);
+      expect(resultado.temporizador.restantes_segundos).toBe(120);
+
+      expect(
+        client.query.mock.calls.some(([sql]) =>
+          /^\s*UPDATE public\.preparacion_temporizadores/i.test(sql)
+        )
+      ).toBe(false);
+    }
+
+    reiniciar();
+
     temporizador = crearTemporizador({
       estado: 'finalizado',
       restantes_segundos: 0,
@@ -294,117 +316,131 @@ describe('iniciarTemporizador', () => {
 });
 
 describe('pausarTemporizador', () => {
-  it('guarda el tiempo restante y elimina la fecha de finalización', async () => {
-    temporizador = crearTemporizador({
-      estado: 'en_marcha',
-      termina_en: '2030-01-01T12:01:30.000Z',
-    });
+  it('guarda el tiempo restante y elimina la fecha de finalización, mantiene el tiempo si ya estaba pausado, rechaza pausar un temporizador que todavía no se ha iniciado y devuelve finalizado si el tiempo ya ha vencido', async () => {
+    {
+      temporizador = crearTemporizador({
+        estado: 'en_marcha',
+        termina_en: '2030-01-01T12:01:30.000Z',
+      });
 
-    const resultado = await pausarTemporizador(7, 12, 54);
+      const resultado = await pausarTemporizador(7, 12, 54);
 
-    expect(resultado.temporizador).toMatchObject({
-      estado: 'pausado',
-      restantes_segundos: 90,
-      termina_en: null,
-    });
-  });
+      expect(resultado.temporizador).toMatchObject({
+        estado: 'pausado',
+        restantes_segundos: 90,
+        termina_en: null,
+      });
+    }
 
-  it('mantiene el tiempo si ya estaba pausado', async () => {
-    temporizador = crearTemporizador({
-      estado: 'pausado',
-      restantes_segundos: 90,
-    });
+    reiniciar();
 
-    const resultado = await pausarTemporizador(7, 12, 54);
+    {
+      temporizador = crearTemporizador({
+        estado: 'pausado',
+        restantes_segundos: 90,
+      });
 
-    expect(resultado.temporizador).toMatchObject({
-      estado: 'pausado',
-      restantes_segundos: 90,
-      termina_en: null,
-    });
-  });
+      const resultado = await pausarTemporizador(7, 12, 54);
 
-  it('rechaza pausar un temporizador que todavía no se ha iniciado', async () => {
+      expect(resultado.temporizador).toMatchObject({
+        estado: 'pausado',
+        restantes_segundos: 90,
+        termina_en: null,
+      });
+    }
+
+    reiniciar();
+
     await expect(
       pausarTemporizador(7, 12, 54)
     ).rejects.toMatchObject({ status: 409 });
-  });
 
-  it('devuelve finalizado si el tiempo ya ha vencido', async () => {
-    temporizador = crearTemporizador({
-      estado: 'en_marcha',
-      termina_en: AHORA,
-    });
+    reiniciar();
 
-    const resultado = await pausarTemporizador(7, 12, 54);
+    {
+      temporizador = crearTemporizador({
+        estado: 'en_marcha',
+        termina_en: AHORA,
+      });
 
-    expect(resultado.temporizador).toMatchObject({
-      estado: 'finalizado',
-      restantes_segundos: 0,
-      termina_en: null,
-    });
+      const resultado = await pausarTemporizador(7, 12, 54);
+
+      expect(resultado.temporizador).toMatchObject({
+        estado: 'finalizado',
+        restantes_segundos: 0,
+        termina_en: null,
+      });
+    }
   });
 });
 
 describe('ampliarTemporizador', () => {
-  it('añade minutos a una cuenta lista sin iniciarla', async () => {
-    const resultado = await ampliarTemporizador(7, 12, 54, 2);
+  it('añade minutos a una cuenta lista sin iniciarla, amplía una cuenta en marcha conservando las fracciones de segundo, añade minutos a una cuenta pausada sin reanudarla y prepara tiempo adicional en una cuenta finalizada', async () => {
+    {
+      const resultado = await ampliarTemporizador(7, 12, 54, 2);
 
-    expect(resultado.temporizador).toMatchObject({
-      duracion_segundos: 420,
-      restantes_segundos: 420,
-      estado: 'listo',
-      termina_en: null,
-    });
-  });
+      expect(resultado.temporizador).toMatchObject({
+        duracion_segundos: 420,
+        restantes_segundos: 420,
+        estado: 'listo',
+        termina_en: null,
+      });
+    }
 
-  it('amplía una cuenta en marcha conservando las fracciones de segundo', async () => {
-    temporizador = crearTemporizador({
-      estado: 'en_marcha',
-      termina_en: '2030-01-01T12:01:30.250Z',
-    });
+    reiniciar();
 
-    const resultado = await ampliarTemporizador(7, 12, 54, 2);
+    {
+      temporizador = crearTemporizador({
+        estado: 'en_marcha',
+        termina_en: '2030-01-01T12:01:30.250Z',
+      });
 
-    expect(resultado.temporizador.duracion_segundos).toBe(420);
-    expect(resultado.temporizador.restantes_segundos).toBe(211);
-    expect(resultado.temporizador.estado).toBe('en_marcha');
+      const resultado = await ampliarTemporizador(7, 12, 54, 2);
 
-    expect(
-      new Date(resultado.temporizador.termina_en).toISOString()
-    ).toBe('2030-01-01T12:03:30.250Z');
-  });
+      expect(resultado.temporizador.duracion_segundos).toBe(420);
+      expect(resultado.temporizador.restantes_segundos).toBe(211);
+      expect(resultado.temporizador.estado).toBe('en_marcha');
 
-  it('añade minutos a una cuenta pausada sin reanudarla', async () => {
-    temporizador = crearTemporizador({
-      estado: 'pausado',
-      restantes_segundos: 90,
-    });
+      expect(
+        new Date(resultado.temporizador.termina_en).toISOString()
+      ).toBe('2030-01-01T12:03:30.250Z');
+    }
 
-    const resultado = await ampliarTemporizador(7, 12, 54, 2);
+    reiniciar();
 
-    expect(resultado.temporizador).toMatchObject({
-      duracion_segundos: 420,
-      restantes_segundos: 210,
-      estado: 'pausado',
-      termina_en: null,
-    });
-  });
+    {
+      temporizador = crearTemporizador({
+        estado: 'pausado',
+        restantes_segundos: 90,
+      });
 
-  it('prepara tiempo adicional en una cuenta finalizada', async () => {
-    temporizador = crearTemporizador({
-      estado: 'finalizado',
-      restantes_segundos: 0,
-    });
+      const resultado = await ampliarTemporizador(7, 12, 54, 2);
 
-    const resultado = await ampliarTemporizador(7, 12, 54, 2);
+      expect(resultado.temporizador).toMatchObject({
+        duracion_segundos: 420,
+        restantes_segundos: 210,
+        estado: 'pausado',
+        termina_en: null,
+      });
+    }
 
-    expect(resultado.temporizador).toMatchObject({
-      duracion_segundos: 420,
-      restantes_segundos: 120,
-      estado: 'pausado',
-      termina_en: null,
-    });
+    reiniciar();
+
+    {
+      temporizador = crearTemporizador({
+        estado: 'finalizado',
+        restantes_segundos: 0,
+      });
+
+      const resultado = await ampliarTemporizador(7, 12, 54, 2);
+
+      expect(resultado.temporizador).toMatchObject({
+        duracion_segundos: 420,
+        restantes_segundos: 120,
+        estado: 'pausado',
+        termina_en: null,
+      });
+    }
   });
 
   it('reconoce el vencimiento antes de añadir minutos', async () => {
@@ -423,16 +459,17 @@ describe('ampliarTemporizador', () => {
     });
   });
 
-  it.each([0, -1, 1.5, 1441, '2', null, undefined])(
-    'rechaza minutos no válidos: %j',
-    minutos => {
+  it('rechaza minutos no válidos', () => {
+    for (const minutos of [0, -1, 1.5, 1441, '2', null, undefined]) {
+      reiniciar();
+
       expect(() =>
         ampliarTemporizador(7, 12, 54, minutos)
       ).toThrow();
 
       expect(simulados.connect).not.toHaveBeenCalled();
     }
-  );
+  });
 
   it('impide superar la capacidad de la columna integer', async () => {
     temporizador = crearTemporizador({
@@ -455,9 +492,10 @@ describe('restricciones de modificación', () => {
     ['ampliar', () => ampliarTemporizador(7, 12, 54, 1)],
   ];
 
-  it.each(operaciones)(
-    '%s: rechaza una preparación pausada',
-    async (_nombre, ejecutar) => {
+  it('rechaza una preparación pausada', async () => {
+    for (const [_nombre, ejecutar] of operaciones) {
+      reiniciar();
+
       preparacion.estado = 'pausada';
 
       await expect(ejecutar()).rejects.toMatchObject({
@@ -467,29 +505,31 @@ describe('restricciones de modificación', () => {
       expect(client.query).toHaveBeenLastCalledWith('ROLLBACK');
       expect(client.release).toHaveBeenCalledOnce();
     }
-  );
+  });
 
-  it.each(operaciones)(
-    '%s: rechaza un paso posterior al actual',
-    async (_nombre, ejecutar) => {
+  it('rechaza un paso posterior al actual', async () => {
+    for (const [_nombre, ejecutar] of operaciones) {
+      reiniciar();
+
       paso.numero = 2;
 
       await expect(ejecutar()).rejects.toMatchObject({
         status: 409,
       });
     }
-  );
+  });
 
-  it.each(operaciones)(
-    '%s: rechaza un paso ya completado',
-    async (_nombre, ejecutar) => {
+  it('rechaza un paso ya completado', async () => {
+    for (const [_nombre, ejecutar] of operaciones) {
+      reiniciar();
+
       paso.completado_en = AHORA;
 
       await expect(ejecutar()).rejects.toMatchObject({
         status: 409,
       });
     }
-  );
+  });
 });
 
 describe('errores de base de datos', () => {

@@ -15,7 +15,7 @@ import {
 } from '../../src/services/preferencias.service.js';
 
 describe('Validación de preferencias', () => {
-  it('ordena las listas sin modificar los datos originales', () => {
+  it('ordena las listas sin modificar los datos originales y acepta ambas listas vacías', () => {
     const datos = {
       categorias_favoritas: [5, 2],
       ingredientes_excluidos: [12, 3],
@@ -30,9 +30,9 @@ describe('Validación de preferencias', () => {
       categorias_favoritas: [5, 2],
       ingredientes_excluidos: [12, 3],
     });
-  });
 
-  it('acepta ambas listas vacías', () => {
+    vi.clearAllMocks();
+
     expect(validarPreferencias({
       categorias_favoritas: [],
       ingredientes_excluidos: [],
@@ -42,13 +42,14 @@ describe('Validación de preferencias', () => {
     });
   });
 
-  it.each([null, undefined, [], 'texto'])(
-    'rechaza un cuerpo que no es un objeto: %j',
-    (datos) => {
+  it('rechaza un cuerpo que no es un objeto', () => {
+    for (const datos of [null, undefined, [], 'texto']) {
+      vi.clearAllMocks();
+
       expect(() => validarPreferencias(datos))
         .toThrow('Debes enviar un objeto JSON.');
     }
-  );
+  });
 
   it('rechaza campos adicionales, incluida la identidad', () => {
     expect(() => validarPreferencias({
@@ -60,23 +61,28 @@ describe('Validación de preferencias', () => {
     );
   });
 
-  it.each([
-    'categorias_favoritas',
-    'ingredientes_excluidos',
-  ])('exige la lista %s', (campo) => {
-    const datos = {
-      categorias_favoritas: [],
-      ingredientes_excluidos: [],
-    };
-    delete datos[campo];
+  it('exige la lista', () => {
+    for (const campo of [
+      'categorias_favoritas',
+      'ingredientes_excluidos',
+    ]) {
+      vi.clearAllMocks();
 
-    expect(() => validarPreferencias(datos))
-      .toThrow(`${campo} debe ser una lista.`);
+      const datos = {
+        categorias_favoritas: [],
+        ingredientes_excluidos: [],
+      };
+      delete datos[campo];
+
+      expect(() => validarPreferencias(datos))
+        .toThrow(`${campo} debe ser una lista.`);
+    }
   });
 
-  it.each([0, -1, 1.5, '2', null, Number.MAX_SAFE_INTEGER + 1])(
-    'rechaza un identificador inválido: %j',
-    (id) => {
+  it('rechaza un identificador inválido', () => {
+    for (const id of [0, -1, 1.5, '2', null, Number.MAX_SAFE_INTEGER + 1]) {
+      vi.clearAllMocks();
+
       expect(() => validarPreferencias({
         categorias_favoritas: [],
         ingredientes_excluidos: [id],
@@ -84,7 +90,7 @@ describe('Validación de preferencias', () => {
         'ingredientes_excluidos debe contener identificadores enteros positivos válidos.'
       );
     }
-  );
+  });
 
   it('rechaza una categoría fuera del rango INTEGER', () => {
     expect(() => validarPreferencias({
@@ -95,39 +101,47 @@ describe('Validación de preferencias', () => {
     );
   });
 
-  it.each([
-    'categorias_favoritas',
-    'ingredientes_excluidos',
-  ])('rechaza duplicados en %s', (campo) => {
-    const datos = {
-      categorias_favoritas: [],
-      ingredientes_excluidos: [],
-      [campo]: [2, 2],
-    };
+  it('rechaza duplicados en', () => {
+    for (const campo of [
+      'categorias_favoritas',
+      'ingredientes_excluidos',
+    ]) {
+      vi.clearAllMocks();
 
-    expect(() => validarPreferencias(datos))
-      .toThrow(`${campo} no puede contener duplicados.`);
+      const datos = {
+        categorias_favoritas: [],
+        ingredientes_excluidos: [],
+        [campo]: [2, 2],
+      };
+
+      expect(() => validarPreferencias(datos))
+        .toThrow(`${campo} no puede contener duplicados.`);
+    }
   });
 
-  it.each([
-    'categorias_favoritas',
-    'ingredientes_excluidos',
-  ])('rechaza más de 100 elementos en %s', (campo) => {
-    const datos = {
-      categorias_favoritas: [],
-      ingredientes_excluidos: [],
-      [campo]: Array.from({ length: 101 }, (_, i) => i + 1),
-    };
+  it('rechaza más de 100 elementos en', () => {
+    for (const campo of [
+      'categorias_favoritas',
+      'ingredientes_excluidos',
+    ]) {
+      vi.clearAllMocks();
 
-    expect(() => validarPreferencias(datos))
-      .toThrow(`${campo} no puede contener más de 100 elementos.`);
+      const datos = {
+        categorias_favoritas: [],
+        ingredientes_excluidos: [],
+        [campo]: Array.from({ length: 101 }, (_, i) => i + 1),
+      };
+
+      expect(() => validarPreferencias(datos))
+        .toThrow(`${campo} no puede contener más de 100 elementos.`);
+    }
   });
 });
 
 describe('Persistencia de preferencias', () => {
   let conexion;
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
 
     conexion = {
@@ -136,7 +150,13 @@ describe('Persistencia de preferencias', () => {
     };
 
     pool.connect.mockResolvedValue(conexion);
-  });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
 
   function prepararGuardado(categorias = [2], ingredientes = [12]) {
     conexion.query.mockImplementation(async (sql) => {
@@ -165,7 +185,7 @@ describe('Persistencia de preferencias', () => {
     return conexion.query.mock.calls.map(([sql]) => sql.trim());
   }
 
-  it('consulta las preferencias del usuario y convierte los IDs a números', async () => {
+  it('consulta las preferencias del usuario y convierte los IDs a números, devuelve listas vacías cuando no hay preferencias, rechaza datos inválidos sin solicitar una conexión y guarda ambas listas y confirma la transacción', async () => {
     pool.query.mockResolvedValue({
       rows: [{
         categorias_favoritas: [2],
@@ -182,9 +202,9 @@ describe('Persistencia de preferencias', () => {
       expect.any(String),
       [7]
     );
-  });
 
-  it('devuelve listas vacías cuando no hay preferencias', async () => {
+    reiniciar();
+
     pool.query.mockResolvedValue({
       rows: [{
         categorias_favoritas: [],
@@ -196,16 +216,16 @@ describe('Persistencia de preferencias', () => {
       categorias_favoritas: [],
       ingredientes_excluidos: [],
     });
-  });
 
-  it('rechaza datos inválidos sin solicitar una conexión', async () => {
+    reiniciar();
+
     await expect(guardarPreferencias(7, {}))
       .rejects.toMatchObject({ status: 400 });
 
     expect(pool.connect).not.toHaveBeenCalled();
-  });
 
-  it('guarda ambas listas y confirma la transacción', async () => {
+    reiniciar();
+
     prepararGuardado();
 
     const resultado = await guardarPreferencias(7, {
@@ -241,7 +261,7 @@ describe('Persistencia de preferencias', () => {
     expect(pool.query).not.toHaveBeenCalled();
   });
 
-  it('permite vaciar las preferencias y confirma la operación', async () => {
+  it('permite vaciar las preferencias y confirma la operación, revierte si una categoría no existe, revierte si un ingrediente no existe, revierte y libera la conexión si falla una inserción y descarta la conexión si también falla el rollback', async () => {
     prepararGuardado([], []);
 
     expect(await guardarPreferencias(7, {
@@ -268,9 +288,9 @@ describe('Persistencia de preferencias', () => {
 
     expect(sentencias().at(-1)).toBe('COMMIT');
     expect(conexion.release).toHaveBeenCalledTimes(1);
-  });
 
-  it('revierte si una categoría no existe', async () => {
+    reiniciar();
+
     prepararGuardado([], [12]);
 
     await expect(guardarPreferencias(7, {
@@ -286,9 +306,9 @@ describe('Persistencia de preferencias', () => {
     expect(sentencias().some(sql => sql.startsWith('DELETE')))
       .toBe(false);
     expect(conexion.release).toHaveBeenCalledTimes(1);
-  });
 
-  it('revierte si un ingrediente no existe', async () => {
+    reiniciar();
+
     prepararGuardado([2], []);
 
     await expect(guardarPreferencias(7, {
@@ -304,9 +324,9 @@ describe('Persistencia de preferencias', () => {
     expect(sentencias().some(sql => sql.startsWith('DELETE')))
       .toBe(false);
     expect(conexion.release).toHaveBeenCalledTimes(1);
-  });
 
-  it('revierte y libera la conexión si falla una inserción', async () => {
+    reiniciar();
+
     prepararGuardado();
     const funcionamientoNormal = conexion.query.getMockImplementation();
     const error = new Error('Fallo al insertar categorías');
@@ -332,9 +352,9 @@ describe('Persistencia de preferencias', () => {
     expect(sentencias()).not.toContain('COMMIT');
     expect(conexion.release)
       .toHaveBeenCalledExactlyOnceWith(undefined);
-  });
 
-  it('descarta la conexión si también falla el rollback', async () => {
+    reiniciar();
+
     const errorOriginal = new Error('Fallo de operación');
     const errorRollback = new Error('Fallo de rollback');
 

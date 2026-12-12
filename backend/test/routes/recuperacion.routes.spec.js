@@ -44,7 +44,7 @@ describe('Recuperar contraseña', () => {
   let res;
   let next;
 
-  beforeEach(() => {
+  const preparar = () => {
     vi.resetAllMocks();
     process.env.FRONTEND_URL = 'http://localhost:4200';
 
@@ -60,7 +60,13 @@ describe('Recuperar contraseña', () => {
     };
 
     next = vi.fn();
-  });
+  };
+  beforeEach(preparar);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    preparar();
+  }
 
   async function recuperar() {
     await simulados.rutasPost.get('/recuperar-password')(req, res, next);
@@ -72,7 +78,7 @@ describe('Recuperar contraseña', () => {
     });
   }
 
-  it('crea un token, guarda solo su hash y envía el enlace por correo', async () => {
+  it('crea un token, guarda solo su hash y envía el enlace por correo y responde igual si el correo no existe y no envía nada', async () => {
     simularUsuarioExistente();
 
     await recuperar();
@@ -111,9 +117,9 @@ describe('Recuperar contraseña', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith(RESPUESTA_GENERICA);
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('responde igual si el correo no existe y no envía nada', async () => {
+    reiniciar();
+
     await recuperar();
 
     expect(simulados.query).toHaveBeenCalledExactlyOnceWith(
@@ -126,35 +132,43 @@ describe('Recuperar contraseña', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it.each([
-    {},
-    { correo: 123 },
-    { correo: null },
-  ])('rechaza un correo ausente o de tipo incorrecto: %j', async (datos) => {
-    req.body = datos;
+  it('rechaza un correo ausente o de tipo incorrecto', async () => {
+    for (const datos of [
+      {},
+      { correo: 123 },
+      { correo: null },
+    ]) {
+      reiniciar();
 
-    await recuperar();
+      req.body = datos;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(simulados.query).not.toHaveBeenCalled();
-    expect(simulados.enviarCorreo).not.toHaveBeenCalled();
+      await recuperar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(simulados.query).not.toHaveBeenCalled();
+      expect(simulados.enviarCorreo).not.toHaveBeenCalled();
+    }
   });
 
-  it.each([
-    'correo-invalido',
-    `${'a'.repeat(250)}@example.com`,
-  ])('rechaza un correo con formato inválido', async (correo) => {
-    req.body.correo = correo;
+  it('rechaza un correo con formato inválido', async () => {
+    for (const correo of [
+      'correo-invalido',
+      `${'a'.repeat(250)}@example.com`,
+    ]) {
+      reiniciar();
 
-    await recuperar();
+      req.body.correo = correo;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Introduce un correo válido.' });
-    expect(simulados.query).not.toHaveBeenCalled();
-    expect(simulados.enviarCorreo).not.toHaveBeenCalled();
+      await recuperar();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Introduce un correo válido.' });
+      expect(simulados.query).not.toHaveBeenCalled();
+      expect(simulados.enviarCorreo).not.toHaveBeenCalled();
+    }
   });
 
-  it('responde 200 aunque falle el envío del correo y registra el error', async () => {
+  it('responde 200 aunque falle el envío del correo y registra el error, envía un fallo al buscar el usuario al gestor de errores y no envía el correo si falla al guardar el token', async () => {
     const consola = vi.spyOn(console, 'error').mockImplementation(() => {});
     const errorCorreo = new Error('SMTP caído');
     simularUsuarioExistente();
@@ -174,31 +188,35 @@ describe('Recuperar contraseña', () => {
     );
 
     consola.mockRestore();
-  });
 
-  it('envía un fallo al buscar el usuario al gestor de errores', async () => {
-    const error = new Error('Base de datos no disponible');
-    simulados.query.mockRejectedValue(error);
+    reiniciar();
 
-    await recuperar();
+    {
+      const error = new Error('Base de datos no disponible');
+      simulados.query.mockRejectedValue(error);
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-    expect(simulados.enviarCorreo).not.toHaveBeenCalled();
-  });
+      await recuperar();
 
-  it('no envía el correo si falla al guardar el token', async () => {
-    const error = new Error('Fallo en el INSERT');
-    simularUsuarioExistente();
-    simulados.query
-      .mockResolvedValueOnce({ rows: [] }) // DELETE
-      .mockRejectedValueOnce(error);       // INSERT
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(simulados.enviarCorreo).not.toHaveBeenCalled();
+    }
 
-    await recuperar();
+    reiniciar();
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-    expect(simulados.enviarCorreo).not.toHaveBeenCalled();
+    {
+      const error = new Error('Fallo en el INSERT');
+      simularUsuarioExistente();
+      simulados.query
+        .mockResolvedValueOnce({ rows: [] }) // DELETE
+        .mockRejectedValueOnce(error);       // INSERT
+
+      await recuperar();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(simulados.enviarCorreo).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -221,7 +239,7 @@ describe('Restablecer contraseña', () => {
     });
   }
 
-  beforeEach(() => {
+  const prepararPrueba = () => {
     vi.resetAllMocks();
 
     cliente = { query: vi.fn(), release: vi.fn() };
@@ -238,13 +256,19 @@ describe('Restablecer contraseña', () => {
     };
 
     next = vi.fn();
-  });
+  };
+  beforeEach(prepararPrueba);
+
+  function reiniciar() {
+    vi.clearAllMocks();
+    prepararPrueba();
+  }
 
   async function restablecer() {
     await simulados.rutasPost.get('/restablecer-password')(req, res, next);
   }
 
-  it('cambia la contraseña, invalida el enlace y cierra las sesiones', async () => {
+  it('cambia la contraseña, invalida el enlace y cierra las sesiones y busca el token por su hash y nunca por el token en claro', async () => {
     await restablecer();
 
     const consultas = cliente.query.mock.calls.map(([consulta]) => consulta);
@@ -273,9 +297,9 @@ describe('Restablecer contraseña', () => {
     });
     expect(cliente.release).toHaveBeenCalledOnce();
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('busca el token por su hash y nunca por el token en claro', async () => {
+    reiniciar();
+
     await restablecer();
 
     const parametros = cliente.query.mock.calls.flatMap(([, valores]) => valores ?? []);
@@ -284,72 +308,88 @@ describe('Restablecer contraseña', () => {
     expect(parametros).not.toContain(TOKEN);
   });
 
-  it.each([
-    {},
-    { token: TOKEN },
-    { contrasena_nueva: 'nueva123' },
-    { token: 123, contrasena_nueva: 'nueva123' },
-    { token: TOKEN, contrasena_nueva: null },
-  ])('rechaza datos ausentes o de tipo incorrecto: %j', async (datos) => {
-    req.body = datos;
+  it('rechaza datos ausentes o de tipo incorrecto', async () => {
+    for (const datos of [
+      {},
+      { token: TOKEN },
+      { contrasena_nueva: 'nueva123' },
+      { token: 123, contrasena_nueva: 'nueva123' },
+      { token: TOKEN, contrasena_nueva: null },
+    ]) {
+      reiniciar();
 
-    await restablecer();
+      req.body = datos;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'El token y la nueva contraseña son obligatorios.',
-    });
-    expect(simulados.connect).not.toHaveBeenCalled();
+      await restablecer();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'El token y la nueva contraseña son obligatorios.',
+      });
+      expect(simulados.connect).not.toHaveBeenCalled();
+    }
   });
 
-  it.each([
-    'corto',
-    'z'.repeat(64),
-    'A'.repeat(64),
-    'a'.repeat(65),
-  ])('rechaza un token con formato inválido: %s', async (token) => {
-    req.body.token = token;
+  it('rechaza un token con formato inválido', async () => {
+    for (const token of [
+      'corto',
+      'z'.repeat(64),
+      'A'.repeat(64),
+      'a'.repeat(65),
+    ]) {
+      reiniciar();
 
-    await restablecer();
+      req.body.token = token;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: MENSAJE_INVALIDO });
-    expect(simulados.connect).not.toHaveBeenCalled();
+      await restablecer();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: MENSAJE_INVALIDO });
+      expect(simulados.connect).not.toHaveBeenCalled();
+    }
   });
 
-  it.each([
-    'abcd',
-    'a'.repeat(19),
-    '😀'.repeat(4),
-    '😀'.repeat(19),
-  ])('rechaza una contraseña de longitud no permitida', async (contrasena) => {
-    req.body.contrasena_nueva = contrasena;
+  it('rechaza una contraseña de longitud no permitida', async () => {
+    for (const contrasena of [
+      'abcd',
+      'a'.repeat(19),
+      '😀'.repeat(4),
+      '😀'.repeat(19),
+    ]) {
+      reiniciar();
 
-    await restablecer();
+      req.body.contrasena_nueva = contrasena;
 
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'La nueva contraseña debe tener entre 5 y 18 caracteres.',
-    });
-    expect(simulados.connect).not.toHaveBeenCalled();
-    expect(simulados.hash).not.toHaveBeenCalled();
+      await restablecer();
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'La nueva contraseña debe tener entre 5 y 18 caracteres.',
+      });
+      expect(simulados.connect).not.toHaveBeenCalled();
+      expect(simulados.hash).not.toHaveBeenCalled();
+    }
   });
 
-  it.each([
-    'a'.repeat(5),
-    'a'.repeat(18),
-    '😀'.repeat(5),
-    '😀'.repeat(18),
-  ])('acepta una contraseña en los límites de longitud', async (contrasena) => {
-    req.body.contrasena_nueva = contrasena;
+  it('acepta una contraseña en los límites de longitud', async () => {
+    for (const contrasena of [
+      'a'.repeat(5),
+      'a'.repeat(18),
+      '😀'.repeat(5),
+      '😀'.repeat(18),
+    ]) {
+      reiniciar();
 
-    await restablecer();
+      req.body.contrasena_nueva = contrasena;
 
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(simulados.hash).toHaveBeenCalledWith(contrasena, { type: 2 });
+      await restablecer();
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(simulados.hash).toHaveBeenCalledWith(contrasena, { type: 2 });
+    }
   });
 
-  it('responde 400 y hace rollback si el token no existe, ya se usó o ha caducado', async () => {
+  it('responde 400 y hace rollback si el token no existe, ya se usó o ha caducado, hace rollback y envía el error al gestor si falla la actualización y envía el error original aunque falle también el rollback', async () => {
     simularConsultas([]);
 
     await restablecer();
@@ -363,38 +403,42 @@ describe('Restablecer contraseña', () => {
     expect(res.json).toHaveBeenCalledWith({ error: MENSAJE_INVALIDO });
     expect(cliente.release).toHaveBeenCalledOnce();
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('hace rollback y envía el error al gestor si falla la actualización', async () => {
-    const error = new Error('Fallo en el UPDATE');
-    cliente.query.mockImplementation(async (consulta) => {
-      if (consulta.includes('SELECT')) return { rows: [{ id: 9, usuario_id: 5 }] };
-      if (consulta.includes('UPDATE public.usuarios')) throw error;
-      return { rows: [] };
-    });
+    reiniciar();
 
-    await restablecer();
+    {
+      const error = new Error('Fallo en el UPDATE');
+      cliente.query.mockImplementation(async (consulta) => {
+        if (consulta.includes('SELECT')) return { rows: [{ id: 9, usuario_id: 5 }] };
+        if (consulta.includes('UPDATE public.usuarios')) throw error;
+        return { rows: [] };
+      });
 
-    expect(cliente.query).toHaveBeenLastCalledWith('ROLLBACK');
-    expect(cliente.query).not.toHaveBeenCalledWith('COMMIT');
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-    expect(cliente.release).toHaveBeenCalledOnce();
-  });
+      await restablecer();
 
-  it('envía el error original aunque falle también el rollback', async () => {
-    const error = new Error('Fallo al hashear');
-    simulados.hash.mockRejectedValue(error);
-    cliente.query.mockImplementation(async (consulta) => {
-      if (consulta.includes('SELECT')) return { rows: [{ id: 9, usuario_id: 5 }] };
-      if (consulta === 'ROLLBACK') throw new Error('Conexión perdida');
-      return { rows: [] };
-    });
+      expect(cliente.query).toHaveBeenLastCalledWith('ROLLBACK');
+      expect(cliente.query).not.toHaveBeenCalledWith('COMMIT');
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(cliente.release).toHaveBeenCalledOnce();
+    }
 
-    await restablecer();
+    reiniciar();
 
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-    expect(cliente.release).toHaveBeenCalledOnce();
+    {
+      const error = new Error('Fallo al hashear');
+      simulados.hash.mockRejectedValue(error);
+      cliente.query.mockImplementation(async (consulta) => {
+        if (consulta.includes('SELECT')) return { rows: [{ id: 9, usuario_id: 5 }] };
+        if (consulta === 'ROLLBACK') throw new Error('Conexión perdida');
+        return { rows: [] };
+      });
+
+      await restablecer();
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(cliente.release).toHaveBeenCalledOnce();
+    }
   });
 });

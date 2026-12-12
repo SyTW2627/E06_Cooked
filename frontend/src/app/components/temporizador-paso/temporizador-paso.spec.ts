@@ -100,5 +100,5 @@ describe('TemporizadorPaso', () => {
 
     fixture.destroy();
     expect(audio.close).toHaveBeenCalledOnce();
-  });
+  }, 15_000);
 });

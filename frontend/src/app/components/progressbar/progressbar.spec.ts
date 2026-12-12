@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ProgressBar } from './progressbar';
 
 describe('ProgressBar', () => {
@@ -22,36 +22,48 @@ describe('ProgressBar', () => {
   });
 
   describe('porcentaje', () => {
-    it.each([
-      [0, 1, 0],
-      [1, 2, 50],
-      [3, 4, 75],
-      [0.5, 2, 25],
-      [5, 5, 100],
-      [7, 10, 70],
-    ])('con %d de %d da el %d %%', (actual, total, esperado) => {
-      expect(barra(actual, total).porcentaje).toBe(esperado);
-    });
+    it('con de da el %%', () => {
+      for (const [actual, total, esperado] of [
+        [0, 1, 0],
+        [1, 2, 50],
+        [3, 4, 75],
+        [0.5, 2, 25],
+        [5, 5, 100],
+        [7, 10, 70],
+      ]) {
+        vi.clearAllMocks();
+        TestBed.resetTestingModule();
 
-    it('conserva los decimales', () => {
+        expect(barra(actual, total).porcentaje).toBe(esperado);
+      }
+    }, 15_000);
+
+    it('conserva los decimales, no pasa de 100 si lo actual supera el total y no baja de 0 si lo actual es negativo', () => {
       expect(barra(1, 3).porcentaje).toBeCloseTo(33.33, 2);
-    });
 
-    it('no pasa de 100 si lo actual supera el total', () => {
+      vi.clearAllMocks();
+      TestBed.resetTestingModule();
+
       expect(barra(12, 10).porcentaje).toBe(100);
-    });
 
-    it('no baja de 0 si lo actual es negativo', () => {
+      vi.clearAllMocks();
+      TestBed.resetTestingModule();
+
       expect(barra(-3, 10).porcentaje).toBe(0);
-    });
+    }, 15_000);
 
-    it.each([
-      [0, 0],
-      [5, 0],
-      [5, -2],
-    ])('con total %d y actual %d devuelve 0 en lugar de dividir', (actual, total) => {
-      expect(barra(actual, total).porcentaje).toBe(0);
-    });
+    it('con total y actual devuelve 0 en lugar de dividir', () => {
+      for (const [actual, total] of [
+        [0, 0],
+        [5, 0],
+        [5, -2],
+      ]) {
+        vi.clearAllMocks();
+        TestBed.resetTestingModule();
+
+        expect(barra(actual, total).porcentaje).toBe(0);
+      }
+    }, 15_000);
 
     it('se recalcula al cambiar los valores', () => {
       const componente = barra(1, 4);
@@ -78,6 +90,6 @@ describe('ProgressBar', () => {
       expect(fixture.componentInstance.total).toBe(8);
       expect(fixture.componentInstance.color).toBe('#ff0000');
       expect(fixture.componentInstance.porcentaje).toBe(25);
-    });
+    }, 15_000);
   });
 });

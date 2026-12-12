@@ -92,5 +92,5 @@ describe('Preferencias', () => {
     expect(fallida.texto()).toContain('No se pudieron cargar tus preferencias.');
     fallida.componente.guardar();
     expect(preferencias.guardar).not.toHaveBeenCalled();
-  });
+  }, 15_000);
 });

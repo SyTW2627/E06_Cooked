@@ -50,7 +50,7 @@ describe('Avatar del usuario', () => {
   let res;
   let next;
 
-  beforeEach(() => {
+  const prepararPrueba = () => {
     vi.resetAllMocks();
 
     req = {
@@ -91,16 +91,22 @@ describe('Avatar del usuario', () => {
     simulados.toBuffer.mockResolvedValue(
       Buffer.from('imagen-webp')
     );
-  });
+  };
+  beforeEach(prepararPrueba);
 
-  it('continúa cuando se recibe un archivo', () => {
+  function reiniciar() {
+    vi.clearAllMocks();
+    prepararPrueba();
+  }
+
+  it('continúa cuando se recibe un archivo, rechaza una petición sin archivo, devuelve 413 cuando Multer detecta un archivo demasiado grande, rechaza un campo de archivo no permitido y envía un error inesperado de recepción al gestor de errores', () => {
     recibirAvatar(req, res, next);
 
     expect(next).toHaveBeenCalledExactlyOnceWith();
     expect(res.status).not.toHaveBeenCalled();
-  });
 
-  it('rechaza una petición sin archivo', () => {
+    reiniciar();
+
     delete req.file;
 
     recibirAvatar(req, res, next);
@@ -110,9 +116,9 @@ describe('Avatar del usuario', () => {
       error: 'Debes seleccionar una imagen.',
     });
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('devuelve 413 cuando Multer detecta un archivo demasiado grande', () => {
+    reiniciar();
+
     simulados.recibirArchivo.mockImplementation(
       (_req, _res, callback) => {
         callback(new multer.MulterError('LIMIT_FILE_SIZE'));
@@ -126,9 +132,9 @@ describe('Avatar del usuario', () => {
       error: 'La imagen no puede superar los 2 MB.',
     });
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('rechaza un campo de archivo no permitido', () => {
+    reiniciar();
+
     simulados.recibirArchivo.mockImplementation(
       (_req, _res, callback) => {
         callback(new multer.MulterError('LIMIT_UNEXPECTED_FILE'));
@@ -142,24 +148,27 @@ describe('Avatar del usuario', () => {
       error: 'Envía únicamente una imagen en el campo avatar.',
     });
     expect(next).not.toHaveBeenCalled();
+
+    reiniciar();
+
+    {
+      const error = new Error('Fallo de recepción');
+
+      simulados.recibirArchivo.mockImplementation(
+        (_req, _res, callback) => callback(error)
+      );
+
+      recibirAvatar(req, res, next);
+
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.status).not.toHaveBeenCalled();
+    }
   });
 
-  it('envía un error inesperado de recepción al gestor de errores', () => {
-    const error = new Error('Fallo de recepción');
+  it('procesa una imagen y prepara el avatar WebP', async () => {
+    for (const format of ['jpeg', 'png', 'webp']) {
+      reiniciar();
 
-    simulados.recibirArchivo.mockImplementation(
-      (_req, _res, callback) => callback(error)
-    );
-
-    recibirAvatar(req, res, next);
-
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    expect(res.status).not.toHaveBeenCalled();
-  });
-
-  it.each(['jpeg', 'png', 'webp'])(
-    'procesa una imagen %s y prepara el avatar WebP',
-    async (format) => {
       simulados.metadata.mockResolvedValue({
         format,
         pages: 1,
@@ -194,9 +203,9 @@ describe('Avatar del usuario', () => {
       expect(next).toHaveBeenCalledExactlyOnceWith();
       expect(res.status).not.toHaveBeenCalled();
     }
-  );
+  });
 
-  it('rechaza un formato de imagen no permitido', async () => {
+  it('rechaza un formato de imagen no permitido, rechaza una imagen animada, rechaza una imagen que no puede leerse y rechaza la imagen si falla su conversión', async () => {
     simulados.metadata.mockResolvedValue({
       format: 'gif',
       pages: 1,
@@ -208,9 +217,9 @@ describe('Avatar del usuario', () => {
     expect(simulados.toBuffer).not.toHaveBeenCalled();
     expect(req.avatarGuardado).toBeUndefined();
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('rechaza una imagen animada', async () => {
+    reiniciar();
+
     simulados.metadata.mockResolvedValue({
       format: 'webp',
       pages: 2,
@@ -222,9 +231,9 @@ describe('Avatar del usuario', () => {
     expect(simulados.toBuffer).not.toHaveBeenCalled();
     expect(req.avatarGuardado).toBeUndefined();
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('rechaza una imagen que no puede leerse', async () => {
+    reiniciar();
+
     simulados.metadata.mockRejectedValue(
       new Error('Imagen inválida')
     );
@@ -238,9 +247,9 @@ describe('Avatar del usuario', () => {
     });
     expect(req.avatarGuardado).toBeUndefined();
     expect(next).not.toHaveBeenCalled();
-  });
 
-  it('rechaza la imagen si falla su conversión', async () => {
+    reiniciar();
+
     simulados.toBuffer.mockRejectedValue(
       new Error('Fallo de conversión')
     );
@@ -256,25 +265,29 @@ describe('Avatar del usuario', () => {
       (_req, _res, callback) => callback(new multer.MulterError(codigo))
     );
 
-    it.each([
-      { caso: 'una imagen de más de 5 MB', middleware: recibirImagenReceta, preparar: () => fallarRecepcion('LIMIT_FILE_SIZE'), status: 413 },
-      { caso: 'varios archivos', middleware: recibirImagenReceta, preparar: () => fallarRecepcion('LIMIT_FILE_COUNT'), status: 400 },
-      { caso: 'una petición sin imagen', middleware: recibirImagenReceta, preparar: () => delete req.file, status: 400 },
-      { caso: 'una imagen animada', middleware: guardarImagenReceta, preparar: () => simulados.metadata.mockResolvedValue({ format: 'webp', pages: 2 }), status: 400 },
-      { caso: 'una imagen corrupta', middleware: guardarImagenReceta, preparar: () => simulados.metadata.mockRejectedValue(new Error('corrupta')), status: 400 },
-      { caso: 'una imagen válida', middleware: guardarImagenReceta, preparar: () => undefined, status: null },
-    ])('responde a $caso', async ({ middleware, preparar, status }) => {
-      preparar();
+    it('responde a', async () => {
+      for (const { middleware, preparar, status } of [
+        { caso: 'una imagen de más de 5 MB', middleware: recibirImagenReceta, preparar: () => fallarRecepcion('LIMIT_FILE_SIZE'), status: 413 },
+        { caso: 'varios archivos', middleware: recibirImagenReceta, preparar: () => fallarRecepcion('LIMIT_FILE_COUNT'), status: 400 },
+        { caso: 'una petición sin imagen', middleware: recibirImagenReceta, preparar: () => delete req.file, status: 400 },
+        { caso: 'una imagen animada', middleware: guardarImagenReceta, preparar: () => simulados.metadata.mockResolvedValue({ format: 'webp', pages: 2 }), status: 400 },
+        { caso: 'una imagen corrupta', middleware: guardarImagenReceta, preparar: () => simulados.metadata.mockRejectedValue(new Error('corrupta')), status: 400 },
+        { caso: 'una imagen válida', middleware: guardarImagenReceta, preparar: () => undefined, status: null },
+      ]) {
+        reiniciar();
 
-      await middleware(req, res, next);
+        preparar();
 
-      if (status) {
-        expect(res.status).toHaveBeenCalledWith(status);
-        expect(next).not.toHaveBeenCalled();
-      } else {
-        expect(simulados.resize).toHaveBeenCalledWith({ width: 1600, height: 1200, fit: 'inside', withoutEnlargement: true });
-        expect(req.imagenRecetaGuardada).toEqual({ datos: Buffer.from('imagen-webp') });
-        expect(next).toHaveBeenCalledExactlyOnceWith();
+        await middleware(req, res, next);
+
+        if (status) {
+          expect(res.status).toHaveBeenCalledWith(status);
+          expect(next).not.toHaveBeenCalled();
+        } else {
+          expect(simulados.resize).toHaveBeenCalledWith({ width: 1600, height: 1200, fit: 'inside', withoutEnlargement: true });
+          expect(req.imagenRecetaGuardada).toEqual({ datos: Buffer.from('imagen-webp') });
+          expect(next).toHaveBeenCalledExactlyOnceWith();
+        }
       }
     });
   });
