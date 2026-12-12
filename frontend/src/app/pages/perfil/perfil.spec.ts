@@ -659,4 +659,76 @@ describe('Perfil: carga y edición', () => {
       }
     });
   });
+  describe('lógica restante', () => {
+    const fallo = (status: number, error: unknown = null) => throwError(() => new HttpErrorResponse({ status, error }));
+    const evento = (archivo?: File) => ({ target: { files: archivo ? [archivo] : [], value: 'foto.png' } }) as unknown as Event;
+    const cierresDeSesion = () => auth.logout.mock.calls.length;
+
+    it('protege las acciones en curso y traduce los errores de perfil, contraseña, avatar, estadísticas y reseñas', () => {
+      componente.abrirEdicion();
+      expect(componente.editandoPerfil()).toBe(false);
+
+      componente.ngOnInit();
+      componente.abrirEdicion();
+      componente.abrirCambioContrasena();
+      expect([componente.editandoPerfil(), componente.editandoContrasena()]).toEqual([true, false]);
+      componente.seleccionarAvatar(evento(new File(['x'], 'foto.png')));
+      expect(usuarios.subirAvatar).not.toHaveBeenCalled();
+
+      componente.guardandoPerfil.set(true);
+      componente.cancelarEdicion();
+      componente.guardarPerfil();
+      expect([componente.editandoPerfil(), usuarios.actualizarMiPerfil.mock.calls.length]).toEqual([true, 0]);
+      componente.guardandoPerfil.set(false);
+
+      usuarios.actualizarMiPerfil
+        .mockReturnValueOnce(fallo(409, { error: 'Nombre ocupado.' }))
+        .mockReturnValueOnce(fallo(500))
+        .mockReturnValueOnce(fallo(401));
+      componente.guardarPerfil();
+      expect(componente.errorEdicion()).toBe('Nombre ocupado.');
+      componente.guardarPerfil();
+      expect(componente.errorEdicion()).toBe('No se han podido guardar los cambios. Inténtalo de nuevo.');
+      componente.guardarPerfil();
+      expect(cierresDeSesion()).toBe(1);
+      componente.cancelarEdicion();
+      expect([componente.editandoPerfil(), componente.errorEdicion()]).toEqual([false, '']);
+
+      componente.abrirCambioContrasena();
+      componente.guardandoContrasena.set(true);
+      componente.cancelarCambioContrasena();
+      componente.guardarContrasena();
+      expect([componente.editandoContrasena(), usuarios.cambiarContrasena.mock.calls.length]).toEqual([true, 0]);
+      componente.guardandoContrasena.set(false);
+
+      componente.formContrasena.setValue({ contrasena_actual: 'a'.repeat(129), contrasena_nueva: 'nueva1', confirmacion: 'nueva1' });
+      componente.guardarContrasena();
+      expect(componente.errorContrasena()).toBe('La contraseña actual no puede superar los 128 caracteres.');
+      componente.formContrasena.setValue({ contrasena_actual: 'actual1', contrasena_nueva: 'nueva1', confirmacion: 'nueva1' });
+      usuarios.cambiarContrasena.mockReturnValueOnce(fallo(401));
+      componente.guardarContrasena();
+      expect([cierresDeSesion(), componente.formContrasena.getRawValue().contrasena_actual]).toEqual([2, '']);
+      componente.cancelarCambioContrasena();
+      expect(componente.editandoContrasena()).toBe(false);
+
+      usuarios.subirAvatar.mockReturnValueOnce(fallo(401));
+      componente.seleccionarAvatar(evento(new File(['x'], 'foto.png')));
+      expect([cierresDeSesion(), componente.subiendoAvatar()]).toEqual([3, false]);
+
+      componente.cargandoEstadisticas.set(true);
+      componente.cargarEstadisticas();
+      componente.cargandoEstadisticas.set(false);
+      usuarios.obtenerMisEstadisticas.mockReturnValueOnce(fallo(500)).mockReturnValueOnce(fallo(401));
+      componente.cargarEstadisticas();
+      expect(componente.errorEstadisticas()).toBe('No se han podido cargar las estadísticas.');
+      componente.cargarEstadisticas();
+      expect(cierresDeSesion()).toBe(4);
+      expect(usuarios.obtenerMisEstadisticas).toHaveBeenCalledTimes(3);
+
+      componente.cargarMisResenas(0);
+      componente.cargarMisResenas(1.5);
+      expect(resenas.listarMias).toHaveBeenCalledOnce();
+      expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    });
+  });
 });

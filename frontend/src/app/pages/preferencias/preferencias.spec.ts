@@ -15,10 +15,7 @@ describe('Preferencias', () => {
   const ingredientes = { buscar: vi.fn(), porIds: vi.fn(() => of([ajo])) };
   const router = { navigate: vi.fn() };
 
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
+  afterEach(() => vi.useRealTimers());
 
   function crear(modo: string | undefined, favoritas: number[], excluidos: number[]) {
     TestBed.resetTestingModule();
@@ -39,7 +36,6 @@ describe('Preferencias', () => {
 
   it('carga, edita, busca y guarda las preferencias en registro y en perfil', () => {
     vi.useFakeTimers();
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
 
     const registro = crear('registro', [1], [20]);
     expect(registro.componente.modo).toBe('registro');

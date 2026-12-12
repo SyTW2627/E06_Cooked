@@ -5,6 +5,7 @@ import { AuthService } from '../../app/services/auth.service';
 import { LoginRespuesta, Usuario } from '../../app/models/auth';
 import { vi } from 'vitest';
 import { computed } from '@angular/core';
+import { Observable } from 'rxjs';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -301,5 +302,50 @@ describe('AuthService: estado de la sesión', () => {
     expect(usuario()).toBeNull();
     expect(servicio.sesionActiva()).toBe(false);
     expect(localStorage.getItem('usuario')).toBeNull();
+  });
+  describe('recuperación, Google y renovación de la sesión', () => {
+    it('envía las peticiones de cuenta, guarda o rechaza las sesiones recibidas y calcula el tiempo restante', () => {
+      vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+      const servicio = TestBed.inject(AuthService);
+      const futuro = (segundos: number) => new Date(Date.now() + segundos * 1000).toISOString();
+      const sesion = (token: string, extra: object = {}) => ({ token, expires_in: 900, usuario: usuarioPrueba, ...extra }) as LoginRespuesta;
+
+      function enviar<T>(llamada: Observable<T>, url: string, cuerpo: unknown, respuesta: object) {
+        const resultado: { valor?: T; error?: string } = {};
+        llamada.subscribe({ next: valor => (resultado.valor = valor), error: (error: Error) => (resultado.error = error.message) });
+        const peticion = http.expectOne(`/api/auth/${url}`);
+        expect([peticion.request.method, peticion.request.body]).toEqual(['POST', cuerpo]);
+        peticion.flush(respuesta);
+        return { ...resultado, peticion };
+      }
+
+      expect(servicio.segundosRestantesSesion()).toBeNull();
+      expect(enviar(servicio.solicitarRecuperacion('a@b.es'), 'recuperar-password', { correo: 'a@b.es' }, { message: 'ok' }).valor)
+        .toEqual({ message: 'ok' });
+      expect(enviar(servicio.restablecerPassword('tk', 'nueva1'), 'restablecer-password', { token: 'tk', contrasena_nueva: 'nueva1' }, { message: 'ok' }).valor)
+        .toEqual({ message: 'ok' });
+
+      let errorSinSesion = '';
+      servicio.renovarSesion().subscribe({ error: (error: Error) => (errorSinSesion = error.message) });
+      expect(errorSinSesion).toBe('Tu sesión ha caducado. Inicia sesión de nuevo.');
+
+      expect(enviar(servicio.loginGoogle('cred'), 'google', { credential: 'cred' }, sesion('g', { expires_at: futuro(-5) })).error)
+        .toBe('La sesión recibida no es válida.');
+      expect(servicio.sesionActiva()).toBe(false);
+
+      enviar(servicio.loginGoogle('cred'), 'google', { credential: 'cred' }, sesion('g', { expires_at: futuro(90.5) }));
+      expect([servicio.sesionActiva(), servicio.usuarioActual(), servicio.segundosRestantesSesion()]).toEqual([true, usuarioPrueba, 91]);
+
+      const renovada = enviar(servicio.renovarSesion(), 'renovar', {}, sesion('r'));
+      expect(renovada.peticion.request.headers.get('Authorization')).toBe('Bearer g');
+      expect(localStorage.getItem('token')).toBe('r');
+
+      const pendiente = servicio.renovarSesion();
+      localStorage.setItem('token', 'otro');
+      expect(enviar(pendiente, 'renovar', {}, sesion('x')).error).toBe('La sesión ha cambiado o ha caducado.');
+
+      localStorage.setItem('token_expira', 'nunca');
+      expect(servicio.segundosRestantesSesion()).toBe(0);
+    });
   });
 });

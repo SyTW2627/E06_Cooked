@@ -108,8 +108,6 @@ export class Preferencias implements OnInit{
   }
 
  anadirIngrediente(ingrediente: IngredienteBusqueda): void {
-  console.log('Ingrediente seleccionado:', ingrediente);
-
   this.ingredientesExcluidos.update((lista) => {
     const nuevaLista = lista.some((i) => i.id === ingrediente.id)
       ? lista

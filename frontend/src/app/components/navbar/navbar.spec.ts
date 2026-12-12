@@ -1,4 +1,5 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { ElementRef, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Navbar } from './navbar';
@@ -195,5 +196,38 @@ describe('Navbar', () => {
       expect(componente.menuAbierto()).toBe(false);
       expect(router.navigate).toHaveBeenCalledWith(['/login']);
     });
+  });
+});
+
+describe('Navbar: avatar y menú de enlaces', () => {
+  it('usa el avatar por defecto sin sesión o si la foto falla y alterna el menú de enlaces', () => {
+    const usuario = signal<{ avatar_url: string | null } | null>({ avatar_url: '/fotos/ana.webp' });
+    const sesion = signal(false);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { sesionActiva: sesion, usuarioActual: usuario } },
+        { provide: Router, useValue: {} },
+        { provide: ElementRef, useValue: new ElementRef(document.createElement('nav')) },
+      ],
+    });
+    const barra = TestBed.runInInjectionContext(() => new Navbar());
+
+    expect(barra.avatarUrl()).toBe(barra.avatarPorDefecto);
+    sesion.set(true);
+    expect(barra.avatarUrl()).toBe('/fotos/ana.webp');
+    barra.avatarConError();
+    expect(barra.avatarUrl()).toBe(barra.avatarPorDefecto);
+    usuario.set({ avatar_url: '/fotos/nueva.webp' });
+    expect(barra.avatarUrl()).toBe('/fotos/nueva.webp');
+    usuario.set(null);
+    barra.avatarConError();
+    expect(barra.avatarUrl()).toBe(barra.avatarPorDefecto);
+
+    barra.alternarMenuLinks();
+    expect(barra.menuLinksAbierto()).toBe(true);
+    barra.alternarMenuLinks();
+    barra.alternarMenuLinks();
+    barra.cerrarMenuLinks();
+    expect(barra.menuLinksAbierto()).toBe(false);
   });
 });
